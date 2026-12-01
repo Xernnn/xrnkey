@@ -13,6 +13,7 @@
  * first on the line. */
 #include "xrnkey.h"
 #include "xrnkey_internal.h"
+#include "learn.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -234,22 +235,11 @@ int xk_shortcuts_load(XKShortcuts* sc, const char* path) {
 int xk_shortcuts_save(const XKShortcuts* sc, const char* path) {
     if (!sc || !path) return -1;
     const auto* s = reinterpret_cast<const Shortcuts*>(sc);
-    const std::string tmp = std::string(path) + ".part";
-    {
-        std::ofstream f(tmp, std::ios::trunc | std::ios::binary);
-        if (!f) return -1;
-        for (const auto& [abbr, exp] : s->table) f << abbr << '\t' << exp << '\n';
-        f.flush();
-        if (!f) {
-            std::remove(tmp.c_str());
-            return -1;
-        }
-    }
-    if (std::rename(tmp.c_str(), path) != 0) {
-        std::remove(tmp.c_str());
-        return -1;
-    }
-    return 0;
+    std::string text;
+    for (const auto& [abbr, exp] : s->table) text += abbr + '\t' + exp + '\n';
+    /* Whole or not at all, and on the disk before it replaces the old table:
+     * a phone switched off right after an edit keeps one table or the other. */
+    return xrnkey::write_whole(path, text) ? 0 : -1;
 }
 
 int xk_shortcuts_set(XKShortcuts* sc, const char* abbr, const char* expansion) {

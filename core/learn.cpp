@@ -64,6 +64,8 @@ void trim(std::unordered_map<std::string, double>& table, size_t cap) {
     }
 }
 
+}  // namespace
+
 /* `text` as the file at `path`, whole or not at all: written beside it,
  * flushed to the disk, renamed over it, and the folder flushed, so after a
  * power cut the path holds the old text or the new one. */
@@ -93,8 +95,6 @@ bool write_whole(const std::string& path, const std::string& text) {
     }
     return true;
 }
-
-}  // namespace
 
 void User::add_word(const std::string& word, double n) {
     words[word] += n;
