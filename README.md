@@ -5,7 +5,9 @@
 <h1 align="center">xrnkey</h1>
 
 A Vietnamese input method (Telex and VNI) for Fcitx5 on Linux, with an optional instant-commit
-mode that types each word straight into the field, without an underlined preedit.
+mode that types each word straight into the field, without an underlined preedit. The same engine
+drives an Android keyboard (Vietnamese, English and Japanese) in `android/`: see
+[its README](android/README.md).
 
 ## Features
 
@@ -45,6 +47,10 @@ sudo cmake --install build
 directories the running `fcitx5` scans (`/usr/lib/fcitx5`, `/usr/share/fcitx5/addon` and
 `/usr/share/fcitx5/inputmethod`). Any other prefix, including the default `/usr/local`, installs it
 where Fcitx5 never looks.
+
+The trained language models (`vi.xklm`, `en.xklm`) are not in git or in the package. Build them as
+[`data/lm/README.md`](data/lm/README.md) says, and add `-DXRNKEY_LM_DIR=<folder holding them>` to
+the first `cmake` command to install them (below, "Typing", says what they change).
 
 Or as a package, from the commit checked out here (tests run in `check()`; `pacman -R xrnkey`
 removes it again):
@@ -118,7 +124,8 @@ bamboo ''`). Ctrl+Space toggles between the keyboard layout and the input method
 
 An English word whose keys also spell an everyday Vietnamese syllable stays Vietnamese: `list` →
 `lít`, `turn` → `tủn`, `cups` → `cúp` (the word lists and their sources are in
-[`core/data/README.md`](core/data/README.md)).
+[`core/data/README.md`](core/data/README.md)). With the language models installed, the words
+before decide instead: `my list` stays English, and `hai list` gives `hai lít`.
 
 | Key | What it does |
 |-----|--------------|
@@ -201,7 +208,7 @@ xk-sync                     # Personal words with the phone keyboard (see below)
 The Android keyboard (`android/`) learns the words you type. Its hub app carries them through your
 own server (the keyboard has no network), and `xk-sync` brings them into the user dictionary here
 and sends back the words you add or remove with `xk-dict`, so a word removed on one device goes from
-both. Only single words in lower case sync; a phrase or a capitalised entry stays on the laptop. A
+both. A word the phone forgets by itself, unused for months, stays here. Only single words in lower case sync; a phrase or a capitalised entry stays on the laptop. A
 phone count becomes 1000 × that count here (`xk-dict add từ 9000` reaches the phone as typed 9
 times). On the phone, turn on Settings → Personal words → **Sync through xrnhub**.
 
@@ -240,8 +247,11 @@ xrnkey/
 ├── fcitx5-addon/   the Fcitx5 input method, and its end-to-end tests (tests/)
 ├── ibus-engine/    an old IBus engine (not built by the PKGBUILD; targets python-ibus)
 ├── cli-tools/      xk-setup, xk-diagnose, xk-dict, xk-macro, xk-sync (and its systemd timer)
-├── data/           dictionary, n-gram and emoji data, icon
+├── data/           dictionary, n-gram and emoji data, icon; the language models' and the Japanese
+│                   dictionary's build scripts (lm/, ja/)
+├── tools/          build-time tools: the language model builder, xk-eval, xk-typos, xk-bench
 ├── tests/          Catch2 tests of the core
+├── android/        the Android keyboard (its own README)
 └── packaging/      PKGBUILD
 ```
 
