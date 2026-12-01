@@ -1,5 +1,6 @@
 package com.xern.xrnkey.ja
 
+import com.xern.xrnkey.Durable
 import java.io.File
 import java.util.TreeMap
 
@@ -199,25 +200,17 @@ class UserHistory(private val most: Int = MOST) {
         version++
     }
 
-    /** Saves atomically (a temporary file, then rename); false when it couldn't (the old file stays). */
+    /** Saves it whole, flushed to the disk ([Durable]); false when it couldn't (the old file stays). */
     fun save(file: File): Boolean {
-        val tmp = File(file.path + ".tmp")
-        return try {
-            tmp.bufferedWriter(Charsets.UTF_8).use { out ->
-                out.write("$HEADER $stamp\n")
-                for (e in words.values) out.write("w\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
-                for ((k, e) in pairs) out.write("p\t${k.substringBefore(SEP)}\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
-            }
-            if (!tmp.renameTo(file)) {
-                tmp.delete()
-                return false
-            }
-            unsaved = 0
-            true
-        } catch (e: java.io.IOException) {
-            tmp.delete()
-            false
+        val ok = Durable.write(file) { stream ->
+            val out = stream.bufferedWriter(Charsets.UTF_8)
+            out.write("$HEADER $stamp\n")
+            for (e in words.values) out.write("w\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
+            for ((k, e) in pairs) out.write("p\t${k.substringBefore(SEP)}\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
+            out.flush()
         }
+        if (ok) unsaved = 0
+        return ok
     }
 
     companion object {

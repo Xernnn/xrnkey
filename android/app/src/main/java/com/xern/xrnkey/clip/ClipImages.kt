@@ -2,6 +2,7 @@ package com.xern.xrnkey.clip
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.xern.xrnkey.Durable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -91,13 +92,9 @@ class ClipImages(val dir: File) {
         }
     }
 
-    private inline fun write(f: File, body: (java.io.OutputStream) -> Unit) {
-        val tmp = File(f.path + TMP)
-        tmp.outputStream().use(body)
-        if (!tmp.renameTo(f)) {
-            tmp.delete()
-            throw IOException("can't keep ${f.name}")
-        }
+    /** Written whole, flushed to the disk and moved into place ([Durable]). */
+    private fun write(f: File, body: (java.io.OutputStream) -> Unit) {
+        if (!Durable.write(f, TMP, body)) throw IOException("can't keep ${f.name}")
     }
 
     companion object {

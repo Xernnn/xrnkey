@@ -1,5 +1,6 @@
 package com.xern.xrnkey.ja
 
+import com.xern.xrnkey.Durable
 import java.io.File
 
 /**
@@ -114,17 +115,8 @@ class UserDictionary {
         for (e in entries.values) append(e.reading).append('\t').append(e.surface).append('\n')
     }
 
-    /** Saves atomically (a temporary file, then rename); false when it couldn't (the old file stays). */
-    fun save(file: File): Boolean {
-        val tmp = File(file.path + ".tmp")
-        return try {
-            tmp.writeText(export(), Charsets.UTF_8)
-            if (tmp.renameTo(file)) true else tmp.delete().let { false }
-        } catch (e: java.io.IOException) {
-            tmp.delete()
-            false
-        }
-    }
+    /** Saves it whole, flushed to the disk ([Durable]); false when it couldn't (the old file stays). */
+    fun save(file: File): Boolean = Durable.writeText(file, export())
 
     companion object {
         /** Words kept at most. */

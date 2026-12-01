@@ -1,5 +1,6 @@
 package com.xern.xrnkey.ime
 
+import com.xern.xrnkey.Durable
 import java.io.File
 import java.io.IOException
 
@@ -89,21 +90,15 @@ class TouchSpots {
         }
     }
 
-    /** Writes to a temporary file and renames it; false when it couldn't (the old file stays). */
+    /** Writes it whole, flushed to the disk ([Durable]); false when it couldn't (the old file stays). */
     fun save(file: File): Boolean {
-        val tmp = File(file.path + ".tmp")
-        return try {
-            tmp.writeText(
-                (0 until 26).filter { n[it] > 0 }
-                    .joinToString("") { "${'a' + it}\t${x[it]}\t${y[it]}\t${n[it]}\n" },
-            )
-            val ok = tmp.renameTo(file)
-            if (ok) unsaved = 0
-            ok
-        } catch (e: IOException) {
-            tmp.delete()
-            false
-        }
+        val ok = Durable.writeText(
+            file,
+            (0 until 26).filter { n[it] > 0 }
+                .joinToString("") { "${'a' + it}\t${x[it]}\t${y[it]}\t${n[it]}\n" },
+        )
+        if (ok) unsaved = 0
+        return ok
     }
 
     companion object {

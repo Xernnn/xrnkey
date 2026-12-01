@@ -1,5 +1,6 @@
 package com.xern.xrnkey.ime
 
+import com.xern.xrnkey.Durable
 import java.io.File
 import java.util.Locale
 
@@ -36,14 +37,9 @@ class HiddenWords(private val file: File) {
         if (texts.remove(key(text))) save()
     }
 
-    /** Written whole and moved into place, so a half-written list is never read. */
+    /** Written whole, flushed to the disk and moved into place ([Durable]), so a half-written list is never read. */
     private fun save() {
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(texts.joinToString("") { "$it\n" })
-        if (!tmp.renameTo(file)) {
-            file.writeText(tmp.readText())
-            tmp.delete()
-        }
+        Durable.writeText(file, texts.joinToString("") { "$it\n" })
     }
 
     private fun key(text: String) = text.trim().lowercase(Locale.ROOT)
