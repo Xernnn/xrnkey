@@ -163,4 +163,17 @@ g.type("maatj")
 expect("a sensitive field gets the keys untouched", g.text, "maatj")
 g.close()
 
+# "fcitx5-remote -r" is Controller1.ReloadConfig: Fcitx5 reloads its own config, and the addon its
+# options and the user's words (xk-dict, xk-sync and the README rely on it). It used to reach only
+# Fcitx5 itself, so a changed option or a synced word waited for Fcitx5 to restart.
+with open(CONF, "w", encoding="utf-8") as fp:
+    fp.write("InputMode=VNI\n")
+call("/controller", CONTROLLER, "ReloadConfig")
+pump()
+h = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
+h.type("a1 ")
+expect("Fcitx5's own reload (fcitx5-remote -r) reloads the addon's options", h.text, "á ")
+h.close()
+set_options("")
+
 sys.exit(1 if failures else 0)

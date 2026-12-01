@@ -344,6 +344,13 @@ public:
                     takeWordCommittedByApp(ic, icState);
                 }
             });
+        /* Fcitx5's own reload ("fcitx5-remote -r", Controller1.ReloadConfig)
+         * re-reads only Fcitx5's config, not the addons'. xk-dict, xk-sync
+         * and the README use it to have the user's words and options read
+         * again, which used to wait for Fcitx5 to restart. */
+        globalReloadWatcher_ = instance_->watchEvent(
+            EventType::GlobalConfigReloaded, EventWatcherPhase::Default,
+            [this](Event &) { reloadConfig(); });
         reloadConfig();
     }
 
@@ -976,6 +983,7 @@ private:
     std::unique_ptr<XKModels, decltype(&xk_models_free)> models_{nullptr, &xk_models_free};
     FactoryFor<XrnkeyState> factory_;
     std::unique_ptr<HandlerTableEntry<EventHandler>> surroundingWatcher_;
+    std::unique_ptr<HandlerTableEntry<EventHandler>> globalReloadWatcher_;
     uint32_t notifyId_ = 0;
 };
 
