@@ -94,7 +94,7 @@ struct Models;
  * goes. Numbers and pauses have none. */
 enum Lang : uint8_t { LANG_NONE = 0, LANG_VI, LANG_EN };
 
-/* The words before the next one, as model tokens (bilingual.cpp), so the
+/* The words before the next one, as model tokens (bilingual_switch.cpp), so the
  * choice between a word's English and Vietnamese readings can use them. */
 struct Context {
     std::vector<std::string> tokens;  /* oldest first, at most kKeep */
@@ -154,7 +154,7 @@ std::string word_display(const Word& w, const Options& o);
 /* What to commit when the word ends (auto-restore decided here). */
 /* `s`, when given and holding both language models, decides between the
  * readings of keys that are both an attested syllable and an English word
- * (bilingual.cpp); without it the syllable always wins. */
+ * (bilingual_switch.cpp); without it the syllable always wins. */
 std::string word_final(const Word& w, const Options& o, const XKStateImpl* s = nullptr);
 /* BackSpace: delete the last character shown and recompose from the keys
  * that remain. */
@@ -218,7 +218,7 @@ std::string syllable_shape(const std::string& word);
  * placement). */
 const std::vector<std::string>& lexicon_attested_words();
 
-/* bilingual.cpp */
+/* bilingual_switch.cpp */
 /* `text` as a model token: a syllable lowercase with the engine's tone
  * placement, a-z words lowercase, digits "<num>", , ; : "<p>", else "<unk>". */
 std::string context_token(const std::string& text);

@@ -163,11 +163,10 @@ set in Fcitx5's global options), or `fcitx5-remote -s keyboard-us` / `fcitx5-rem
 
 **Symptom:** Noticeable delay between keypress and candidate display.
 
-**Fix:**
-```bash
-# Ensure dictionary is mmap'd (not loading from slow storage):
-ls -la /usr/share/xrnkey/dict/vi.dict
-```
+**Fix:** the suggestions are worked out on every key while they are on: turn them off with
+Ctrl+Alt+P (`TogglePrediction`) and compare. Without suggestions a key costs the engine
+microseconds; the rest is Fcitx5 and the app. `xk-diagnose` checks that the dictionary
+(`/usr/share/xrnkey/dict/vi.dict`, memory-mapped) and the other data files are installed.
 
 ## 15. IBus engine crashes on startup
 

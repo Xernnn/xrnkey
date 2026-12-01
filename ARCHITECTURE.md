@@ -11,9 +11,10 @@
            ▼                                ▼
 ┌──────────────────────┐         ┌──────────────────────┐
 │   Fcitx5 Framework   │         │    IBus Daemon       │
-│  (xrnkey addon)      │         │  (xrnkey_engine.py)  │
+│  (xrnkey addon)      │         │  (xrnkey_engine.py,  │
+│                      │         │   old, not packaged) │
 └──────────┬───────────┘         └──────────┬───────────┘
-           │ ctypes / direct link            │ ctypes
+           │ linked (C API)                  │ ctypes
            ▼                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                      libxrnkey.so                            │
@@ -38,7 +39,8 @@
    - Auto-restore: the word's raw keystrokes are kept, and it is shown as typed when it
      cannot be Vietnamese, or committed as typed when it is a common English word that is
      not an attested Vietnamese syllable
-5. **Tone placement** applies Unicode combining characters per Vietnamese orthographic rules
+5. **Tone placement** puts the tone on the vowel Vietnamese spelling picks (`hòa`, or `hoà` with
+   `ModernStyle`), and the word comes out as precomposed (NFC) characters
 6. **Candidate provider** queries dictionary + n-gram + autocorrect for suggestions (when on)
 7. **Output**, chosen per word:
    - *preedit*: the word is shown inline (underlined) and committed when it ends;
@@ -65,24 +67,34 @@ Pure C ABI (`xrnkey.h`) — no C++ in public headers. Internal implementation in
 | Dictionary | `dict.cpp` | Memory-mapped double-array trie |
 | N-gram | `ngram.cpp` | ARPA trigram model with 4-bit quantization |
 | Autocorrect | `autocorrect.cpp` | Damerau-Levenshtein + phonetic scoring |
-| Bilingual | `bilingual_switch.cpp` | English word detection, enable state |
-| Emoji | `emoji.cpp` | Fuzzy emoji search |
+| Bilingual | `bilingual_switch.cpp` | Keys that spell an English word and a syllable (`list`, `lít`): the language models decide in context |
+| Language models | `lm.cpp`, `lm_format.h` | Memory-mapped `.xklm` n-gram models (Vietnamese syllables, English words) |
+| Scoring | `score.cpp` | The models' mixture, with the personal words' pairs on top |
+| Accent restoration | `restore.cpp` | Words typed without marks, by ASCII shape, ranked in context, with look-back |
+| Completion, next word | `complete.cpp`, `predict.cpp` | The phone strip's completions and next-word suggestions |
+| Plain words | `plain.cpp` | What Space may change on the phone: a word that is no word gets a confident fix |
+| Typo fixes | `typos.cpp`, `keys.cpp` | Space's fixes from where each finger landed on the keys |
+| Personal words | `learn.cpp` | Words and word pairs learned on the phone (`user-dict.txt`'s format) |
+| Shortcuts | `shortcuts.cpp` | Abbreviations (`macros.txt`), for the addon and the phone |
+| Emoji | `emoji.cpp` | Emoji search by keyword (Vietnamese or English, with or without accents) and the strip's emoji |
 
-## Memory Budget
+## Memory
 
-| Component | Target |
-|-----------|--------|
-| libxrnkey core | < 8 MB |
-| Dictionary (mmap) | < 20 MB |
-| N-gram model | < 50 MB |
-
-Dictionary uses `mmap()` for zero-copy startup. N-gram scores use 4-bit quantization. Candidate generation uses arena allocation with a 512-entry LRU cache.
+The language models are memory-mapped where they lie (on the phone, inside the APK), so they cost
+no copy and only the pages in use take RAM: `vi.xklm` is about 81 MB (the laptop's),
+`vi-phone.xklm` about 23 MB, `en.xklm` about 6.5 MB (`data/lm/README.md`). The seed dictionary
+(`vi.dict`, a double-array trie) is memory-mapped too. The sample ARPA model behind the laptop's
+suggestions (`vi.arpa`) is read into hash tables, its scores quantized to 4 bits.
 
 ## Configuration Persistence
 
 - `~/.config/fcitx5/conf/xrnkey.conf` — Fcitx5 addon settings (re-read on "Reload Config")
 - `~/.local/share/xrnkey/user-dict.txt` — user dictionary (re-read on "Reload Config")
 - `~/.local/share/xrnkey/macros.txt` — abbreviations (re-read when the file changes)
+- `/usr/share/xrnkey/lm/vi.xklm`, `en.xklm` — the language models, when installed
+  (`-DXRNKEY_LM_DIR`); read once, when Fcitx5 loads the addon
+- `~/.config/xrnkey/sync.json`, `~/.local/state/xrnkey/words-sync.json` — `xk-sync`'s login and
+  what it last synced
 
 ## Tests
 

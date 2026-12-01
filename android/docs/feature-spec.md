@@ -1395,18 +1395,19 @@ Rules:
   - **train** runs `tools/lm/xk-lm-build`, this repo's own trainer: interpolated modified
     Kneser–Ney, count pruning, renormalised backoffs, written straight to the binary format. It
     needs no outside tool.
-- The outputs (`vi.xklm`, `en.xklm`) are **not in git**. They are rebuilt from the pinned
-  sources, and are proposed as release assets of this repo, with `data/lm/model.lock` pinning
-  their SHA-256 for the Android and Arch builds.
+- The outputs (`vi.xklm`, `vi-phone.xklm`, `en.xklm`) are **not in git** and not published
+  anywhere: they are rebuilt from the pinned sources into `~/.cache/xrnkey-lm/models`, where the
+  Android build takes them from. Release assets (with a lock file pinning their SHA-256) were
+  proposed and are not done.
 - CI builds small models from made-up text (`data/lm/test`) at build time.
 
 ### Size on the phone
 
 | File | Budget |
 |---|---|
-| `vi.lm` (about 4 M n-grams after pruning) | ≤ 25 MB |
-| `en.lm` | ≤ 6 MB |
-| `lexicon.bin`, `emoji.bin` | ≤ 3 MB |
+| `vi.xklm` (`vi-phone.xklm`, about 4 M n-grams after pruning; 22.6 MB built) | ≤ 25 MB |
+| `en.xklm` (6.5 MB built) | ≤ 6 MB |
+| `emoji-index.tsv`, `emoji-keywords.tsv`, `emoji-ja.tsv` (the lexicons are compiled into the core) | ≤ 3 MB |
 | `libxrnkey.so` + JNI (arm64) | ≤ 3 MB |
 | `ja.xkdic` (the Japanese dictionary; 6.8 MB built) | ≤ 10 MB |
 | APK total | ≤ 45 MB |
@@ -1414,7 +1415,8 @@ Rules:
 - The model files and the Japanese dictionary are stored uncompressed in the APK
   (`noCompress`). They are memory-mapped straight from it through the asset's file descriptor
   and offset, so nothing is copied and only the pages in use take RAM.
-- If that fails on some phone, the files are copied once to `noBackupFilesDir`.
+- If that fails on some phone, the keyboard types on without that model (logcat's "models:" line
+  says which one, and why); there is no copy to `noBackupFilesDir`.
 
 ## Data and privacy
 
@@ -1683,7 +1685,9 @@ Steps 1 to 10 are built, with these differences from the text above:
   or pair there, and English completions go to the sides ("cam" after an English word had
   "came"); an English word likelier as English stays itself ("the", "love").
 
-Step 11, the pass on the phone, has not started: nothing has run on a real phone yet.
+Step 11, the pass on the phone: the keyboard has been the owner's keyboard on the phone since
+24 Nov 2026 (Laban Key stays installed as the reference). `android/docs/status.md` and the parity
+run are not done.
 
 ## Risks
 
@@ -1703,8 +1707,10 @@ Step 11, the pass on the phone, has not started: nothing has run on a real phone
   touching it, and otherwise do nothing, as the laptop's instant commit does.
 - **The shared engine.** A change made for the phone can break the laptop. Every core PR runs the
   Catch2 suite, the Fcitx5 tests and the JVM tests.
-- **Model hosting.** The model lives as a release asset of a public repo. Losing the asset means
-  retraining from `sources.json`, which takes hours, not days.
+- **Model hosting.** The models live only in the build machine's cache
+  (`~/.cache/xrnkey-lm/models`); they are not published. Losing them means retraining from
+  `sources.json` (fetch about 800 MB, then a few minutes), and a source that has gone from its
+  URL can't be fetched again.
 - **Licences.** Leipzig's CC BY wording has to be confirmed on its own terms page before
   anything ships.
 
