@@ -126,17 +126,32 @@ check_wayland() {
     fi
 }
 
+# Where the addon reads its data (XRNKEY_DATA_DIR overrides it, as it does for the addon).
+DATA_DIR="${XRNKEY_DATA_DIR:-/usr/share/xrnkey}"
+
 check_data_files() {
     log "=== Data Files ==="
-    local data_dir="/usr/share/xrnkey"
     for f in dict/vi.dict ngram/vi.arpa emoji/emoji-index.tsv; do
-        if [ -f "$data_dir/$f" ]; then
-            ok "$data_dir/$f exists"
+        if [ -f "$DATA_DIR/$f" ]; then
+            ok "$DATA_DIR/$f exists"
         else
-            issue "Missing: $data_dir/$f"
+            issue "Missing: $DATA_DIR/$f"
             fix "Rebuild data: cd data && ./dict/build_dict.sh"
         fi
     done
+}
+
+# The language models are optional (not in git or the package). Without them the addon decides
+# each word alone: "my list" types "my lít".
+check_models() {
+    log "=== Language Models ==="
+    local lm="$DATA_DIR/lm"
+    if [ -f "$lm/vi.xklm" ] && [ -f "$lm/en.xklm" ]; then
+        ok "Language models: $lm/vi.xklm, $lm/en.xklm"
+    else
+        log "  [NOTE] No language models in $lm: each word is decided alone (\"my list\" types \"my lít\")"
+        fix "Build them (data/lm/README.md), then install with -DXRNKEY_LM_DIR=<their folder>"
+    fi
 }
 
 main() {
@@ -166,6 +181,7 @@ main() {
     check_fonts
     check_wayland
     check_data_files
+    check_models
 
     log ""
     log "=== Summary ==="

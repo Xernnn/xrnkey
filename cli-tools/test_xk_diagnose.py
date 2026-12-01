@@ -51,6 +51,21 @@ class XkDiagnoseTest(unittest.TestCase):
         self.assertIn("Report saved to: " + path, r.stdout)
         self.assertEqual(os.listdir(self.cwd), [])
 
+    def test_says_whether_the_language_models_are_installed(self):
+        # Without vi.xklm and en.xklm the addon decides each word alone ("my list" types "my lít"),
+        # and nothing else says that they are missing.
+        data = os.path.join(self.tmp.name, "data")
+        os.makedirs(os.path.join(data, "lm"))
+        env = dict(os.environ, XRNKEY_DATA_DIR=data)
+        out = subprocess.run(["bash", SCRIPT], cwd=self.cwd, env=env, capture_output=True, text=True).stdout
+        self.assertIn("[NOTE] No language models in " + os.path.join(data, "lm"), out)
+        for name in ("vi.xklm", "en.xklm"):
+            with open(os.path.join(data, "lm", name), "wb") as f:
+                f.write(b"made up")
+        out = subprocess.run(["bash", SCRIPT], cwd=self.cwd, env=env, capture_output=True, text=True).stdout
+        self.assertIn("[OK] Language models: " + os.path.join(data, "lm", "vi.xklm"), out)
+        self.assertNotIn("No language models", out)
+
     def test_rejects_unknown_arguments(self):
         self.assertEqual(self.run_cli("--bogus").returncode, 2)
         self.assertEqual(self.run_cli("--output").returncode, 2)
