@@ -1283,7 +1283,10 @@ class KeyboardView(context: Context) : View(context) {
                 // edge that used to type its neighbour ("e" became "r"). AOSP's keyboard has the
                 // same hysteresis.
                 val slid = Math.hypot((x - anchorX).toDouble(), (y - anchorY).toDouble()) > slideAway
-                if (h != null && h !== p && slid && (kind == KeyKind.CHAR || kind == KeyKind.EMOTICON) && !holdFired) {
+                // And only onto a key that types as it does: a roll onto ⌫ lost the letter, onto ↵
+                // it sent the message, onto the space bar it typed a space.
+                val types = { k: KeyKind? -> k == KeyKind.CHAR || k == KeyKind.EMOTICON }
+                if (h != null && h !== p && slid && types(kind) && types(h.key.kind) && !holdFired) {
                     removeCallbacks(hold)
                     pressed = h
                     if (h.key.hold != null) postDelayed(hold, holdMillis)
