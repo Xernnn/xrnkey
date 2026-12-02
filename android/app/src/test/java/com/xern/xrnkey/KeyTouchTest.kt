@@ -518,4 +518,57 @@ class KeyTouchTest {
         touch(v, MotionEvent.ACTION_UP, 270f, 387f)
         assertEquals(listOf("e"), events)
     }
+
+    /**
+     * A thumb that rolls off a letter onto a key that isn't one types the letter: from the bottom
+     * of l down onto ⌫ (or from n, m onto the bottom row's keys). The roll used to take ⌫'s place
+     * and type nothing, losing the l; onto ↵ it sent the message, onto the space bar it typed a
+     * space. Between letters a slide still moves the key (AOSP's keyboard does the same).
+     */
+    @Test
+    fun aRollOffALetterOntoAKeyThatIsntOneTypesTheLetter() {
+        val v = keyboard()
+        touch(v, MotionEvent.ACTION_DOWN, 972f, 640f)  // l, near its bottom edge
+        touch(v, MotionEvent.ACTION_MOVE, 972f, 690f)  // onto ⌫, past 0.4 of a key
+        touch(v, MotionEvent.ACTION_UP, 972f, 690f)
+        assertEquals(listOf("l"), events)
+        events.clear()
+        touch(v, MotionEvent.ACTION_DOWN, 864f, 820f)  // m, near its bottom edge
+        touch(v, MotionEvent.ACTION_MOVE, 1000f, 870f) // onto ↵
+        touch(v, MotionEvent.ACTION_UP, 1000f, 870f)
+        assertEquals(listOf("m"), events)
+        events.clear()
+        touch(v, MotionEvent.ACTION_DOWN, 270f, 387f)  // e
+        touch(v, MotionEvent.ACTION_MOVE, 380f, 387f)  // onto r: a slide between letters
+        touch(v, MotionEvent.ACTION_UP, 380f, 387f)
+        assertEquals(listOf("r"), events)
+    }
+
+    /**
+     * The keyboard hidden with the cursor pad open (Back, or the app closing it): it comes back as
+     * keys, and the first tap types. The pad used to stay open, so that tap only closed it.
+     */
+    @Test
+    fun theCursorPadClosesWithTheKeyboard() {
+        val v = keyboard()
+        v.openCursorPad()
+        v.dispatchWindowVisibilityChanged(View.GONE)
+        v.dispatchWindowVisibilityChanged(View.VISIBLE)
+        events.clear()
+        touch(v, MotionEvent.ACTION_DOWN, 270f, 387f)  // e
+        touch(v, MotionEvent.ACTION_UP, 270f, 387f)
+        assertEquals(listOf("e"), events)
+    }
+
+    /** ⌫ held as the keyboard hides: its repeat stops with it (the field may still be there). */
+    @Test
+    fun aHeldBackspaceStopsWhenTheKeyboardHides() {
+        val v = keyboard()
+        touch(v, MotionEvent.ACTION_DOWN, 999f, 748f)  // ⌫
+        hold(500)
+        val before = events.size
+        v.dispatchWindowVisibilityChanged(View.GONE)
+        hold(2000)
+        assertEquals(before, events.size)
+    }
 }

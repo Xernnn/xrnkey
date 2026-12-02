@@ -21,6 +21,11 @@ struct User {
     double blend(double p_models, const std::string& prev, const std::string& word) const;
 };
 
+/* `text` as the file at `path`, whole or not at all: written beside it,
+ * flushed to the disk, renamed over it, and the folder flushed, so after a
+ * power cut the path holds the old text or the new one. */
+bool write_whole(const std::string& path, const std::string& text);
+
 }  // namespace xrnkey
 
 #endif

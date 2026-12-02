@@ -1,9 +1,10 @@
 # Builds the Fcitx5 input method from the git checkout this file is in: its
-# committed HEAD, not uncommitted changes. From packaging/:
+# committed HEAD, not uncommitted changes, with the language models from
+# ~/.cache/xrnkey-lm/models when they are built there (see build()). From packaging/:
 #   makepkg -si          build, test and install (asks for sudo)
 #   makepkg              build and test only; install later with pacman -U
 pkgname=xrnkey
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="Vietnamese (Telex/VNI) input method for Fcitx5"
 arch=('x86_64' 'aarch64')
@@ -24,13 +25,27 @@ source=("$pkgname::git+file://${startdir%/packaging}")
 sha256sums=('SKIP')
 
 build() {
+    # The trained language models (data/lm/README.md), when this machine has built them: a copy
+    # goes into the package (/usr/share/xrnkey/lm), so the words before choose between a word's
+    # English and Vietnamese readings, as on the phone ("my list" stays English, "hai list" is
+    # "hai lít"). XRNKEY_LM_DIR names another folder. Without them it builds as before, and the
+    # syllable always wins.
+    local lm="${XRNKEY_LM_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/xrnkey-lm/models}"
+    local models=()
+    if [[ -f $lm/vi.xklm && -f $lm/en.xklm ]]; then
+        models=(-DXRNKEY_LM_DIR="$lm")
+        echo "xrnkey: the language models from $lm go into the package"
+    else
+        echo "xrnkey: no language models in $lm; building without them"
+    fi
     # The IBus engine is not built: it targets the long-gone python-ibus API.
     cmake -S "$pkgname" -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=None \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_REQUIRE_FIND_PACKAGE_Fcitx5Core=ON \
         -DXRNKEY_BUILD_IBUS=OFF \
-        -DXRNKEY_ENABLE_TESTS=ON
+        -DXRNKEY_ENABLE_TESTS=ON \
+        "${models[@]}"
     cmake --build build
 }
 

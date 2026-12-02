@@ -3,6 +3,7 @@ package com.xern.xrnkey
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.hasText
+import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
@@ -81,6 +82,27 @@ class SettingsPagesTest {
         rule.onNodeWithText("Version").assertIsDisplayed()
         back()
         rule.onNodeWithText("Theme").assertIsDisplayed()
+    }
+
+    /**
+     * The keyboard changes some settings itself while these stay open behind it (the comma's
+     * language, the tool row folded, one-handed). A change made here afterwards keeps them: the
+     * settings used to save what they had read when they opened, and the keyboard went back to
+     * Vietnamese, its tool row and full width at the next field.
+     */
+    @Test
+    fun aChangeHereKeepsWhatTheKeyboardChangedMeanwhile() {
+        rule.onNodeWithText("Keyboard").performClick()
+        // Meanwhile, on the keyboard: English from the comma's menu, the tool row folded away.
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        Options.load(prefs()).copy(language = "en", toolsHidden = true, oneHanded = true).save(prefs())
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.onNodeWithTag("Key popup").performScrollTo().performClick()
+        val o = Options.load(prefs())
+        assertFalse(o.keyPopup)
+        assertEquals("en", o.language)
+        assertTrue(o.toolsHidden)
+        assertTrue(o.oneHanded)
     }
 
     @Test

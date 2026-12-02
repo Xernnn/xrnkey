@@ -253,8 +253,10 @@ class SettingsActivity : ComponentActivity() {
     // ---- the frame ------------------------------------------------------------------------------
 
     @Composable
-    private fun Root(@Suppress("UNUSED_PARAMETER") tick: Int) {
-        var o by remember { mutableStateOf(Options.load(prefs)) }
+    private fun Root(tick: Int) {
+        // Read again each time the screen comes back: the keyboard saves some settings itself (the
+        // comma's language, the tool row folded, one-handed), and a change here saves them all.
+        var o by remember(tick) { mutableStateOf(Options.load(prefs)) }
         val set: (Options) -> Unit = { n -> o = n; n.save(prefs) }
         val dark = when (o.theme) {
             "light" -> false

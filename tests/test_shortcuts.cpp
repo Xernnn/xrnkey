@@ -1,13 +1,30 @@
 // Shortcuts in the core (the laptop's macros, the phone's "gõ tắt"), with
 // made-up tables only: the owner's own table is imported on their device.
 #include <catch2/catch_test_macros.hpp>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
+
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include "xrnkey.h"
+
+/* Every fsync the library makes, by what the descriptor names: the test's own
+ * fsync stands in for libc's (the executable's symbol wins), records the path,
+ * and does the real one. */
+static std::vector<std::string> g_synced;
+extern "C" int fsync(int fd) {
+    char link[64], target[PATH_MAX];
+    std::snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+    const ssize_t n = readlink(link, target, sizeof target - 1);
+    g_synced.emplace_back(n > 0 ? std::string(target, static_cast<size_t>(n)) : std::string());
+    return static_cast<int>(syscall(SYS_fsync, fd));
+}
 
 namespace {
 
@@ -119,5 +136,24 @@ TEST_CASE("the table is the laptop's macros.txt, saved atomically", "[shortcuts]
     CHECK(std::string(a) == "hn");
     CHECK(xk_shortcuts_at(sc, 2, &a, &e) == 0);
     xk_shortcuts_free(back);
+    xk_shortcuts_free(sc);
+}
+
+TEST_CASE("a saved table reaches the disk before it replaces the old one, and the rename does too", "[shortcuts]") {
+    // The phone saves the table when the owner adds, removes or imports one in
+    // the settings. Switched off right after, it must find the old table or
+    // the new one, never an empty file: the new file is flushed to the disk
+    // before the rename, and the folder after it, as the personal words are.
+    XKShortcuts* sc = xk_shortcuts_new();
+    xk_shortcuts_set(sc, "ko", "không");
+    const std::string path = tmp("durable-macros.txt");
+    char dir[PATH_MAX];
+    REQUIRE(realpath(XRNKEY_TEST_TMP, dir) != nullptr);
+    g_synced.clear();
+    REQUIRE(xk_shortcuts_save(sc, path.c_str()) == 0);
+    REQUIRE(g_synced.size() == 2);
+    CHECK(g_synced[0].rfind(std::string(dir) + "/durable-macros.txt.", 0) == 0);  // the new file, before its rename
+    CHECK(g_synced[1] == dir);                                                    // then the folder
+    CHECK(slurp(path) == "ko\tkhông\n");
     xk_shortcuts_free(sc);
 }

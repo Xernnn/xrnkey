@@ -64,7 +64,8 @@ python3 -I data/lm/build.py train ~/.cache/xrnkey-lm/work ~/.cache/xrnkey-lm/mod
   the Vietnamese 4-grams.
 
 To install the trained models with the Fcitx5 input method, configure with
-`-DXRNKEY_LM_DIR=<folder with vi.xklm and en.xklm>`.
+`-DXRNKEY_LM_DIR=<folder with vi.xklm and en.xklm>`. The PKGBUILD does that by itself when both are
+in `~/.cache/xrnkey-lm/models`, and its tests then type through them in a private Fcitx5.
 
 Then measure them:
 

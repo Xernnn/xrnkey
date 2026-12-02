@@ -1,5 +1,6 @@
 package com.xern.xrnkey.clip
 
+import com.xern.xrnkey.Durable
 import java.io.File
 
 /**
@@ -94,11 +95,10 @@ class ClipHistory(private val file: File?, private val images: ClipImages? = nul
         return true
     }
 
+    /** Written whole, flushed to the disk and moved into place ([Durable]): the pinned clips survive a power cut. */
     private fun save() {
         val f = file ?: return
-        val tmp = File(f.path + ".tmp")
-        tmp.writeText(list.joinToString("") { encode(it) + "\n" })
-        tmp.renameTo(f)
+        Durable.writeText(f, list.joinToString("") { encode(it) + "\n" })
     }
 
     companion object {

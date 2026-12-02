@@ -1199,6 +1199,9 @@ class KeyboardView(context: Context) : View(context) {
                 // A second finger lands before the first lifts: the first key (or slot) counts.
                 if (stripPointer >= 0) finishStrip(true)
                 if (pressed != null) release(true)
+                // 🌐 counted as a tap: its menu is open and takes the touches from here, this
+                // finger's too. Pressed under the menu, a key was never let go (⌫ repeated on).
+                if (menuOpen) return true
                 val i = e.actionIndex
                 val x = e.getX(i)
                 val y = e.getY(i)
@@ -1280,7 +1283,10 @@ class KeyboardView(context: Context) : View(context) {
                 // edge that used to type its neighbour ("e" became "r"). AOSP's keyboard has the
                 // same hysteresis.
                 val slid = Math.hypot((x - anchorX).toDouble(), (y - anchorY).toDouble()) > slideAway
-                if (h != null && h !== p && slid && (kind == KeyKind.CHAR || kind == KeyKind.EMOTICON) && !holdFired) {
+                // And only onto a key that types as it does: a roll onto ⌫ lost the letter, onto ↵
+                // it sent the message, onto the space bar it typed a space.
+                val types = { k: KeyKind? -> k == KeyKind.CHAR || k == KeyKind.EMOTICON }
+                if (h != null && h !== p && slid && types(kind) && types(h.key.kind) && !holdFired) {
                     removeCallbacks(hold)
                     pressed = h
                     if (h.key.hold != null) postDelayed(hold, holdMillis)
@@ -1306,7 +1312,6 @@ class KeyboardView(context: Context) : View(context) {
         val toggled = toggling()
         if (h.key.kind != KeyKind.KANA && h.key.kind != KeyKind.UNDO) toggleKey = null
         when (h.key.kind) {
-            KeyKind.SPACE -> postDelayed(hold, holdMillis)
             KeyKind.BACKSPACE -> {
                 listener?.onBackspace()
                 postDelayed(repeat, holdMillis)
@@ -1633,12 +1638,31 @@ class KeyboardView(context: Context) : View(context) {
         if (visibility != VISIBLE) {
             closeMore()
             if (menuOpen) closeMenu()
+            dropTouch()
         }
     }
 
     override fun onDetachedFromWindow() {
         closeMore()
+        dropTouch()
         super.onDetachedFromWindow()
+    }
+
+    /**
+     * The keyboard hides (or goes) with a finger down or the cursor pad open: what they started
+     * stops, a held ⌫'s repeat too (the field may still be there), and the keys come back as keys.
+     * Nothing acts: a word the cursor's end opened again would be left composing in the field.
+     */
+    private fun dropTouch() {
+        removeCallbacks(hold)
+        removeCallbacks(repeat)
+        pressed = null
+        pressedPointer = -1
+        if (!menuOpen) popup = null
+        holdFired = false
+        padOpen = false
+        cursor = Cursor.OFF
+        invalidate()
     }
 
     /** Moved (the one-handed keyboard changed sides): the panel over the strip would stay behind. */

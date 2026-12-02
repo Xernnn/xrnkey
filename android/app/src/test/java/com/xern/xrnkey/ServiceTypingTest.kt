@@ -261,6 +261,25 @@ class ServiceTypingTest {
     }
 
     /**
+     * The cursor pad open as the keyboard hides (Back): it ends without acting, and when the
+     * keyboard comes back a tap at a word's end opens it again as usual. The pad's slide used to
+     * stay "under way", and no tap opened a word until the pad was opened and closed again.
+     */
+    @Test
+    fun aCursorPadCutShortByHidingLeavesTapsOpeningWords() {
+        val (s, edit) = field()
+        s.typeReported(edit, "xin chao ban ")
+        s.onCursorStart()                                  // the tool row's cursor pad
+        s.onFinishInputView(false)                         // the keyboard hides with it open
+        s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT; initialSelStart = 13; initialSelEnd = 13 }, false)
+        edit.setSelection(8)
+        s.onUpdateSelection(13, 13, 8, 8, -1, -1)
+        assertEquals("chao", s.typist.shown)
+        assertEquals("xin chao ban ", edit.text.toString())
+        s.onDestroy()
+    }
+
+    /**
      * The English keyboard types letters as they are, no Telex ("vieetj" stays), and fixes
      * English typos on Space ("teh"); back on Vietnamese, Telex marks again.
      */
@@ -288,6 +307,49 @@ class ServiceTypingTest {
             assertEquals("toi khong biet", edit.text.toString())
             assertEquals(listOf("<s>", "toi", "khong"), s.typist.context())
             assertTrue("late $late", s.typist.phrase() != null)
+            s.onDestroy()
+        }
+    }
+
+    /**
+     * What the keyboard does for a swipe left from ⌫: the press deletes a character as the finger
+     * goes down, then the slide asks for the word.
+     */
+    private fun XrnkeyService.swipeFromBackspace(edit: EditText) {
+        var old = edit.selectionStart
+        onBackspace()
+        report(edit, old)
+        old = edit.selectionStart
+        onDeleteWord()
+        report(edit, old)
+    }
+
+    /**
+     * A swipe left from ⌫ deletes one word, a run of emoji or punctuation counting as one, as the
+     * spec has it. When the press took the whole of the last one (one emoji, one letter, one full
+     * stop), the swipe takes nothing more. It used to take the word before it too: "ok 👍" and a
+     * swipe left nothing, "tôi đi a" left "tôi ".
+     */
+    @Test
+    fun aSwipeFromBackspaceDeletesOneWordWhenThePressTookAWholeOne() {
+        for ((typed, left) in listOf(
+            "ok 👍" to "ok ",
+            "tooi ddi a" to "tôi đi ",
+            "ok." to "ok",
+            "xin chao ban" to "xin chao ",   // a longer word: the press took a letter, the swipe the rest
+            "ok 👍👍" to "ok ",              // a run of emoji is one word
+        )) {
+            val (s, edit) = field()
+            val emoji = typed.indexOf("👍")
+            if (emoji >= 0) {
+                s.typeReported(edit, typed.substring(0, emoji))
+                s.onPaste(typed.substring(emoji))
+                s.report(edit, emoji)
+            } else {
+                s.typeReported(edit, typed)
+            }
+            s.swipeFromBackspace(edit)
+            assertEquals(typed, left, edit.text.toString())
             s.onDestroy()
         }
     }
