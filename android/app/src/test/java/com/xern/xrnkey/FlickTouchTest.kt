@@ -408,4 +408,38 @@ class FlickTouchTest {
         assertEquals(874, noRow.height)
         shot("flick-pad-no-number-row-dark", noRow)
     }
+
+    /** A two-finger event: finger 0 at [a], finger 1 at [b]; [action] is for finger 1 (index 1). */
+    private fun touch2(v: KeyboardView, action: Int, a: Pair<Float, Float>, b: Pair<Float, Float>) {
+        val props = Array(2) { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = arrayOf(a, b).map { (x, y) -> MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f } }
+        val e = MotionEvent.obtain(0, t, action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, props, coords.toTypedArray(), 0, 0, 1f, 1f, 0, 0, 0, 0)
+        v.onTouchEvent(e)
+        e.recycle()
+    }
+
+    /**
+     * A second thumb on ⌫ while 🌐 is still held: 🌐 counts as a tap, so its menu stays open for a
+     * tap to choose, and the thumb on ⌫ deletes nothing. It used to press ⌫ under the open menu,
+     * whose touches never let it go: its repeat deleted a character every 50 ms, even with the
+     * keyboard hidden, until two more taps.
+     */
+    @Test
+    fun aSecondThumbOnBackspaceWhileTheGlobeIsHeldStartsNoEndlessDelete() {
+        val v = pad()
+        val globe = cols[0] to rows[3]
+        val backspace = cols[4] to rows[0]
+        touch(v, MotionEvent.ACTION_DOWN, globe.first, globe.second)
+        touch2(v, MotionEvent.ACTION_POINTER_DOWN, globe, backspace)
+        pause(100)
+        touch2(v, MotionEvent.ACTION_POINTER_UP, globe, backspace)
+        touch(v, MotionEvent.ACTION_UP, globe.first, globe.second)
+        pause(3000)
+        assertEquals(emptyList<String>(), events)
+        assertEquals(5, v.popupForms.size)  // 🌐's menu, open for a tap
+        tap(v, 2, 0)                        // か, outside it: the menu closes
+        tap(v, 2, 0)
+        pause(3000)
+        assertEquals(listOf("kana か"), events)
+    }
 }

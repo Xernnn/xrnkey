@@ -1199,6 +1199,9 @@ class KeyboardView(context: Context) : View(context) {
                 // A second finger lands before the first lifts: the first key (or slot) counts.
                 if (stripPointer >= 0) finishStrip(true)
                 if (pressed != null) release(true)
+                // 🌐 counted as a tap: its menu is open and takes the touches from here, this
+                // finger's too. Pressed under the menu, a key was never let go (⌫ repeated on).
+                if (menuOpen) return true
                 val i = e.actionIndex
                 val x = e.getX(i)
                 val y = e.getY(i)
