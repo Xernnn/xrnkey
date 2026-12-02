@@ -354,7 +354,7 @@ class KanaTypist(private val editor: Editor, private val converter: Converter) :
         commitOther(text)
     }
 
-    override fun deleteWord() {
+    override fun deleteWord(afterBackspace: Boolean) {
         if (composing.isNotEmpty()) {
             editor.setComposing("")
             composing = ""

@@ -622,6 +622,7 @@ class Typist(
 
     override fun backspace() {
         spaceAfterWord = false
+        swipeRest = null
         val u = undo
         undo = null
         refused = null
@@ -654,7 +655,11 @@ class Typist(
             }
             return
         }
+        val composed = composing
+        // The word, run or new line a swipe would have taken, before this press takes from it.
+        val unit = if (composed.isEmpty()) wordBefore(tail.toString()) else 0
         var deleted = false
+        var gone = 0
         apply(s.key(TypingState.BACKSPACE)) {
             // Backspace takes a character (an emoji with its skin tone or joined parts is one).
             // It goes through the field's connection, not as a key: some editors (Compose's)
@@ -663,6 +668,7 @@ class Typist(
             val n = tail.length
             val last = lastCharacter(tail)
             deleted = editor.backspace(last)
+            if (deleted) gone = last.length
             val units = maxOf(1, last.length)
             when {
                 n > 0 -> tail.setLength(n - units)
@@ -671,10 +677,22 @@ class Typist(
             if (pending.isNotEmpty()) pending.setLength(maxOf(0, pending.length - units))
             run.clear()
         }
+        swipeRest = when {
+            composed.isNotEmpty() -> if (composing.isEmpty()) 0 else null
+            deleted && unit > 0 -> unit - gone
+            else -> null
+        }
         // Backspace may have left the cursor at the end of a word: it is open again (not after
         // the key itself, which the field may apply later).
         if (deleted) reopenBefore(editor.textAfter(1))
     }
+
+    /**
+     * What a swipe from ⌫ may still take after its press's own deletion (UTF-16 units of the word
+     * it deleted from): 0 when the press took the whole word, emoji run, punctuation run or new
+     * line; null when not known (the swipe then takes the word before the cursor, as ever).
+     */
+    private var swipeRest: Int? = null
 
     /**
      * The cursor is at the end of a word (Backspace took what followed it, or a tap put it
@@ -741,7 +759,12 @@ class Typist(
      * field shows is read for it, and the typist's own copy follows, so the words before the
      * cursor stay its context.
      */
-    override fun deleteWord() {
+    override fun deleteWord(afterBackspace: Boolean) {
+        val rest = swipeRest.takeIf { afterBackspace }
+        swipeRest = null
+        // The swipe's press already took the whole of the last word ("ok 👍": the 👍): one word a
+        // swipe, so nothing more goes. It used to take "ok " as well.
+        if (rest == 0) return
         spaceAfterWord = false
         undo = null
         plain.clear()

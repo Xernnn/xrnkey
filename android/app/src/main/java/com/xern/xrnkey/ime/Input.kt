@@ -38,8 +38,12 @@ interface Input {
     /** Text from a panel (an emoji, a clip): what is in progress ends as it is, then the text. */
     fun insert(text: String)
 
-    /** A swipe left from Backspace: what is in progress goes, else the word before the cursor. */
-    fun deleteWord()
+    /**
+     * A swipe left from Backspace: what is in progress goes, else the word before the cursor.
+     * [afterBackspace]: the swipe's own ⌫ press has just deleted a character (the keyboard deletes
+     * as ⌫ goes down), so the swipe takes only what is left of the word that character was in.
+     */
+    fun deleteWord(afterBackspace: Boolean = false)
 
     /** Nothing is typed yet in the sentence (where auto-capitalise gives Shift). */
     fun atSentenceStart(): Boolean

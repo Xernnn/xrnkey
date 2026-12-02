@@ -312,6 +312,49 @@ class ServiceTypingTest {
     }
 
     /**
+     * What the keyboard does for a swipe left from ⌫: the press deletes a character as the finger
+     * goes down, then the slide asks for the word.
+     */
+    private fun XrnkeyService.swipeFromBackspace(edit: EditText) {
+        var old = edit.selectionStart
+        onBackspace()
+        report(edit, old)
+        old = edit.selectionStart
+        onDeleteWord()
+        report(edit, old)
+    }
+
+    /**
+     * A swipe left from ⌫ deletes one word, a run of emoji or punctuation counting as one, as the
+     * spec has it. When the press took the whole of the last one (one emoji, one letter, one full
+     * stop), the swipe takes nothing more. It used to take the word before it too: "ok 👍" and a
+     * swipe left nothing, "tôi đi a" left "tôi ".
+     */
+    @Test
+    fun aSwipeFromBackspaceDeletesOneWordWhenThePressTookAWholeOne() {
+        for ((typed, left) in listOf(
+            "ok 👍" to "ok ",
+            "tooi ddi a" to "tôi đi ",
+            "ok." to "ok",
+            "xin chao ban" to "xin chao ",   // a longer word: the press took a letter, the swipe the rest
+            "ok 👍👍" to "ok ",              // a run of emoji is one word
+        )) {
+            val (s, edit) = field()
+            val emoji = typed.indexOf("👍")
+            if (emoji >= 0) {
+                s.typeReported(edit, typed.substring(0, emoji))
+                s.onPaste(typed.substring(emoji))
+                s.report(edit, emoji)
+            } else {
+                s.typeReported(edit, typed)
+            }
+            s.swipeFromBackspace(edit)
+            assertEquals(typed, left, edit.text.toString())
+            s.onDestroy()
+        }
+    }
+
+    /**
      * A swipe left from Backspace goes through the typist: the field loses the word, the typist's
      * copy of the field follows (its cursor is the field's), and the words before stay its context.
      */

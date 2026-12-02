@@ -529,7 +529,8 @@ class XrnkeyService :
             search(q.trimEnd().dropLastWhile { !it.isWhitespace() })
             return
         }
-        edit { input.deleteWord() }
+        // The keyboard sends this only from ⌫, after the press's own deletion.
+        edit { input.deleteWord(afterBackspace = true) }
         showStrip()
     }
 
