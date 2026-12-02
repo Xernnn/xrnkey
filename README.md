@@ -147,8 +147,9 @@ Password and other sensitive fields get every key as typed.
 ## Options
 
 In `fcitx5-configtool` (xrnkey's settings), or in `~/.config/fcitx5/conf/xrnkey.conf` as
-`Name=Value` lines with no section header, followed by `fcitx5-remote -r` (or "Reload Config"). A
-changed option applies to fields that are already open.
+`Name=Value` lines with no section header, followed by `fcitx5-remote -r` (since 1.2.1; before,
+only a restart of Fcitx5 read the file again). A changed option applies to fields that are
+already open.
 
 | Option | Default | |
 |--------|---------|---|
@@ -201,7 +202,7 @@ Files: user dictionary `~/.local/share/xrnkey/user-dict.txt` (`xk-dict`), abbrev
 xk-setup                    # Check the Fcitx5 setup; asks before each change (--dry-run, --rollback)
 xk-diagnose                 # Diagnostic report (--output PATH saves it; --full adds host and user)
 xk-dict lookup "hạnh phúc"  # Dictionary lookup
-xk-dict add "từ mới" 9000   # Add to the user dictionary (then fcitx5-remote -r)
+xk-dict add "từ mới" 9000   # Add to the user dictionary (then fcitx5-remote -r, since 1.2.1)
 xk-macro add ko không       # Abbreviation: "ko" + Space -> "không" (needs Macro=True)
 xk-macro list               # Show them; xk-macro remove ko drops one
 xk-sync                     # Personal words with the phone keyboard (see below)
@@ -210,9 +211,12 @@ xk-sync                     # Personal words with the phone keyboard (see below)
 ## Personal words from the phone
 
 The Android keyboard (`android/`) learns the words you type. Its hub app carries them through your
-own server (the keyboard has no network), and `xk-sync` brings them into the user dictionary here
-and sends back the words you add or remove with `xk-dict`, so a word removed on one device goes from
-both. A word the phone forgets by itself, unused for months, stays here. Only single words in lower case sync; a phrase or a capitalised entry stays on the laptop. A
+own server (the keyboard has no network), and `xk-sync` brings them into the user dictionary here.
+There they show only as word suggestions, which are off until `PredictionEnabled=True` (Ctrl+Alt+P);
+they don't change how a word is typed. `xk-sync` also sends back the words you add or remove with
+`xk-dict`, so a word removed on one device goes from both. A word the phone forgets by itself,
+unused for months, stays here. Only single words in lower case sync; a phrase or a capitalised
+entry stays on the laptop. A
 phone count becomes 1000 × that count here (`xk-dict add từ 9000` reaches the phone as typed 9
 times). On the phone, turn on Settings → Personal words → **Sync through xrnhub**.
 
@@ -232,7 +236,7 @@ Then try it once, and let the timer that `makepkg -si` installs run it every hou
 
 ```bash
 xk-sync --dry-run                          # what would change; changes nothing
-xk-sync                                    # sync once (reloads Fcitx5 when the dictionary changed)
+xk-sync                                    # sync once (has Fcitx5 read the words again when they changed)
 systemctl --user enable --now xk-sync.timer
 ```
 
@@ -240,8 +244,8 @@ It keeps what it last synced in `~/.local/state/xrnkey/words-sync.json`. A `user
 missing, or holds none of the words that sync, is taken as lost, and its words come back; one that
 doesn't read stops the sync. A sync that would delete more than 20 words and more than a quarter of
 them stops before sending anything: `xk-sync --allow-deletions` lets it through, and
-`xk-sync --clear-all` deletes every word that syncs, here and on every device. Suggestions must be
-on (`PredictionEnabled`) for the words to show while typing.
+`xk-sync --clear-all` deletes every word that syncs, here and on every device. Before 1.2.1 the
+running addon took the synced words only at Fcitx5's next start.
 
 ## Project Structure
 
