@@ -187,7 +187,7 @@ keyboard's hide button.
     English word Telex would change (`of` would come back as `ò`) stays as it is. A word whose
     change Backspace refused stays as typed when it opens again;
   - right after an auto-correct, it reverts (see "Auto-correct");
-  - holding it repeats after 400 ms, every 50 ms, and after 2 s it deletes a word at a time;
+  - holding it repeats after 400 ms, every 50 ms (a word at a time after 2 s is not built);
   - **swiping left** from it (a key and a half) deletes the word before the cursor, with the
     spaces after it, one word a swipe however far ("xin chao ban" → "xin chao "): the word in
     progress if there is one, a run of punctuation or emoji as one word, a new line alone.
@@ -1166,7 +1166,7 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
 
 ### What you can do
 
-- **Tap an item**: pastes it at the cursor (`commitText`) and closes the panel.
+- **Tap an item**: pastes it at the cursor (`commitText`); the panel stays open for another.
 - **Tap an image**: where the field takes its type (`EditorInfo.contentMimeTypes`, `image/*`
   and the like), it goes in through `InputConnectionCompat.commitContent`, as a content URI of
   the keyboard's own FileProvider (`<package>.clips`, not exported) that the app is granted to
@@ -1193,6 +1193,9 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   storage. They are read only after unlock.
 
 ## The cursor pad
+
+What is built is a trackpad: the tool row's button turns the keys into a pad (drag to move by
+characters and lines, a tap leaves it). The panel below is the plan, not built.
 
 ### What it shows
 
@@ -1242,7 +1245,6 @@ opens on the settings list.
 | | Key-press popup | on |
 | | Long-press delay | 400 ms |
 | | Swipe space bar to move cursor | on |
-| | Hold space bar to move cursor | on |
 | | Hold comma to switch keyboard | on |
 | | Toggle input (the 12-key pad) | on |
 | | Keyboard height: 80–120 % | 100 % |
@@ -1255,8 +1257,9 @@ opens on the settings list.
 
 - **Export** of personal words or shortcuts writes a `.txt` file through the system picker.
 - **Import** reads one, and shows its counts before anything is written.
-- The About page also shows the latency figures (p50, p95 and p99 of key-to-text since the
-  keyboard started) as numbers only. They are kept in memory and never written down.
+- The About page was to show the latency figures (p50, p95 and p99 of key-to-text since the
+  keyboard started) and the model's version; neither is built. It shows the version and the
+  licences.
 
 ## The engine route: JNI to the shared C++ core
 

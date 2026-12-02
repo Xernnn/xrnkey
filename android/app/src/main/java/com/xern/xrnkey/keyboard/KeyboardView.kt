@@ -1312,7 +1312,6 @@ class KeyboardView(context: Context) : View(context) {
         val toggled = toggling()
         if (h.key.kind != KeyKind.KANA && h.key.kind != KeyKind.UNDO) toggleKey = null
         when (h.key.kind) {
-            KeyKind.SPACE -> postDelayed(hold, holdMillis)
             KeyKind.BACKSPACE -> {
                 listener?.onBackspace()
                 postDelayed(repeat, holdMillis)
