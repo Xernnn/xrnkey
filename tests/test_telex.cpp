@@ -471,3 +471,34 @@ TEST_CASE("A key that takes back one typed far before it leaves a word that is n
     CHECK(process_string(s, "hixhix") == "hihix ");
     xk_state_free(s);
 }
+
+/* "hix" is chat (a sob), and Laban Key keeps it; its keys make "hĩ", which no Vietnamese word
+ * uses on its own. It shows "hĩ" while typed, as "meet" shows "mêt", and ends "hix". */
+TEST_CASE("Chat whose keys make a syllable ends as typed: hix", "[telex]") {
+    struct Case { const char* keys; const char* want; };
+    const Case cases[] = {
+        {"hix", "hix "},  {"Hix", "Hix "},  {"HIX", "HIX "},  {"hix,", "hix,"},
+        // Real words with the same keys and others stay Vietnamese.
+        {"mix", "mĩ "},   {"kix", "kĩ "},   {"hixnh", "hĩnh "}, {"nghix", "nghĩ "},
+    };
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        INFO("typing " << c.keys);
+        std::string doc;
+        for (const char* p = c.keys; *p; ++p) doc += xk_process_key(s, static_cast<uint32_t>(*p), 0).commit;
+        if (c.want[std::strlen(c.want) - 1] == ' ') doc += xk_process_key(s, 0x20, 0).commit;
+        CHECK(doc == c.want);
+        xk_state_free(s);
+    }
+    XKState* s = make_telex();
+    CHECK(shown_after(s, "hix") == "hĩ");
+    xk_state_free(s);
+    // Without auto-restore, and in VNI, "hĩ" is what the keys make.
+    s = make_telex();
+    xk_state_set_option(s, XK_OPT_AUTO_RESTORE, 0);
+    CHECK(process_string(s, "hix") == "hĩ ");
+    xk_state_free(s);
+    s = xk_state_new(XK_MODE_VNI);
+    CHECK(process_string(s, "hi4") == "hĩ ");
+    xk_state_free(s);
+}

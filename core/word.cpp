@@ -158,6 +158,13 @@ static bool undid_from_afar(const Word& w) {
     return false;
 }
 
+/* The keys are chat no dictionary has, meant as typed ("hix", keep_as_typed). */
+static bool chat_as_typed(const Word& w) {
+    std::string lower = word_raw(w);
+    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return keep_as_typed(lower);
+}
+
 /* Marks other than đ, or a tone: what makes text recognisably Vietnamese.
  * đ alone does not count -- "đc", "đt", "đk" are everyday abbreviations and
  * must stay as typed even though they are not syllables. */
@@ -260,6 +267,9 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
 
     std::u32string letters = word_letters(w);
     if (syllable_valid(letters, w.tone)) {
+        /* Chat typed as itself: "hix" stays, as in Laban Key, though its keys make "hĩ", unless
+         * the words before make the syllable far likelier ("hậu hĩ"). */
+        if (chat_as_typed(w) && !(s && context_prefers_syllable(*s, v, raw))) return raw;
         /* A real syllable, but the keys also spell a common English word and
          * the syllable is not one Vietnamese uses ("terms" -> "tém",
          * "more" -> "mỏe"): the English word was meant. */

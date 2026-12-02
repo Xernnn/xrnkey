@@ -55,6 +55,17 @@ bool bilingual_prefers_english(const XKStateImpl& s, const std::string& vi, cons
            mix_logprob(*s.models, s.ctx, context_token(vi));
 }
 
+/* What chat typed as itself is worth over the syllable its keys make (log10): the syllable wins
+ * only where the words before make it a hundred times likelier. typos.cpp gives chat's own
+ * spellings the same lead. */
+constexpr double kChatAsTyped = 2.0;
+
+bool context_prefers_syllable(const XKStateImpl& s, const std::string& syllable, const std::string& typed) {
+    if (!s.models || !s.models->vi) return false;
+    return mix_logprob(*s.models, s.ctx, context_token(syllable)) >
+           mix_logprob(*s.models, s.ctx, context_token(typed)) + kChatAsTyped;
+}
+
 void context_learn_word(XKStateImpl& s, const std::string& text) {
     if (s.opt.learn && s.models && s.models->user) learn_word(*s.models->user, s.ctx, text);
 }

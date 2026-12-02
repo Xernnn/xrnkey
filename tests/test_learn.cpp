@@ -239,3 +239,15 @@ TEST_CASE("broken UTF-8 is read no further than its own bytes", "[learn][utf8]")
     xk_user_learn(m.user, heap.data(), heap.data());
     xk_user_learn(m.user, "<s>", heap.data());
 }
+
+// "hix" (chat, a sob) ends as typed, as in Laban Key, but "hĩ" is a word after "hậu" (hậu hĩ,
+// generous): where the words before make the syllable far likelier, it wins.
+TEST_CASE("chat typed as itself gives way to its syllable where the words before want it", "[learn]") {
+    Setup m;
+    CHECK(m.type("hix ") == "hix ");
+    CHECK(m.type("haaju hix ") == "hậu hix ");  // the test models know neither
+    for (int i = 0; i < 2; ++i) xk_user_learn(m.user, "hậu", "hĩ");
+    CHECK(m.type("haaju hix ") == "hậu hĩ ");
+    CHECK(m.type("hix ") == "hix ");
+    CHECK(m.type("ddi hix ") == "đi hix ");
+}

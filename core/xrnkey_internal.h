@@ -232,6 +232,9 @@ void context_note_char(XKStateImpl& s, char c);
 bool bilingual_ready(const XKStateImpl& s);
 /* The English reading `en` is likelier than the Vietnamese `vi` here. */
 bool bilingual_prefers_english(const XKStateImpl& s, const std::string& vi, const std::string& en);
+/* The syllable `syllable` is far likelier here than chat typed as `typed` ("hậu hĩ", not "hậu
+ * hix"); false without the Vietnamese model. */
+bool context_prefers_syllable(const XKStateImpl& s, const std::string& syllable, const std::string& typed);
 
 /* restore.cpp */
 /* `w` (lowercase ASCII) is chat meant as typed ("oke", "hehe", "hahaha"): never corrected. */
