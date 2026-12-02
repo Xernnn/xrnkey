@@ -322,6 +322,9 @@ class XrnkeyService :
         loadOnDevice(info)
         expected.clear()
         selected = info.initialSelStart != info.initialSelEnd
+        // A cursor slide or pad the keyboard's hiding cut short (KeyboardView.dropTouch) is over.
+        movingCursor = false
+        phraseSlide = false
         input.reset(info.initialSelStart)
         searchQuery = null
         showKeys()

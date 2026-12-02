@@ -261,6 +261,25 @@ class ServiceTypingTest {
     }
 
     /**
+     * The cursor pad open as the keyboard hides (Back): it ends without acting, and when the
+     * keyboard comes back a tap at a word's end opens it again as usual. The pad's slide used to
+     * stay "under way", and no tap opened a word until the pad was opened and closed again.
+     */
+    @Test
+    fun aCursorPadCutShortByHidingLeavesTapsOpeningWords() {
+        val (s, edit) = field()
+        s.typeReported(edit, "xin chao ban ")
+        s.onCursorStart()                                  // the tool row's cursor pad
+        s.onFinishInputView(false)                         // the keyboard hides with it open
+        s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT; initialSelStart = 13; initialSelEnd = 13 }, false)
+        edit.setSelection(8)
+        s.onUpdateSelection(13, 13, 8, 8, -1, -1)
+        assertEquals("chao", s.typist.shown)
+        assertEquals("xin chao ban ", edit.text.toString())
+        s.onDestroy()
+    }
+
+    /**
      * The English keyboard types letters as they are, no Telex ("vieetj" stays), and fixes
      * English typos on Space ("teh"); back on Vietnamese, Telex marks again.
      */

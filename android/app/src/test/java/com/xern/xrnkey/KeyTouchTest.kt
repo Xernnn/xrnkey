@@ -543,4 +543,32 @@ class KeyTouchTest {
         touch(v, MotionEvent.ACTION_UP, 380f, 387f)
         assertEquals(listOf("r"), events)
     }
+
+    /**
+     * The keyboard hidden with the cursor pad open (Back, or the app closing it): it comes back as
+     * keys, and the first tap types. The pad used to stay open, so that tap only closed it.
+     */
+    @Test
+    fun theCursorPadClosesWithTheKeyboard() {
+        val v = keyboard()
+        v.openCursorPad()
+        v.dispatchWindowVisibilityChanged(View.GONE)
+        v.dispatchWindowVisibilityChanged(View.VISIBLE)
+        events.clear()
+        touch(v, MotionEvent.ACTION_DOWN, 270f, 387f)  // e
+        touch(v, MotionEvent.ACTION_UP, 270f, 387f)
+        assertEquals(listOf("e"), events)
+    }
+
+    /** ⌫ held as the keyboard hides: its repeat stops with it (the field may still be there). */
+    @Test
+    fun aHeldBackspaceStopsWhenTheKeyboardHides() {
+        val v = keyboard()
+        touch(v, MotionEvent.ACTION_DOWN, 999f, 748f)  // ⌫
+        hold(500)
+        val before = events.size
+        v.dispatchWindowVisibilityChanged(View.GONE)
+        hold(2000)
+        assertEquals(before, events.size)
+    }
 }

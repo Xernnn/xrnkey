@@ -1639,12 +1639,31 @@ class KeyboardView(context: Context) : View(context) {
         if (visibility != VISIBLE) {
             closeMore()
             if (menuOpen) closeMenu()
+            dropTouch()
         }
     }
 
     override fun onDetachedFromWindow() {
         closeMore()
+        dropTouch()
         super.onDetachedFromWindow()
+    }
+
+    /**
+     * The keyboard hides (or goes) with a finger down or the cursor pad open: what they started
+     * stops, a held ⌫'s repeat too (the field may still be there), and the keys come back as keys.
+     * Nothing acts: a word the cursor's end opened again would be left composing in the field.
+     */
+    private fun dropTouch() {
+        removeCallbacks(hold)
+        removeCallbacks(repeat)
+        pressed = null
+        pressedPointer = -1
+        if (!menuOpen) popup = null
+        holdFired = false
+        padOpen = false
+        cursor = Cursor.OFF
+        invalidate()
     }
 
     /** Moved (the one-handed keyboard changed sides): the panel over the strip would stay behind. */
