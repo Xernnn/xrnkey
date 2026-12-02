@@ -48,12 +48,16 @@ directories the running `fcitx5` scans (`/usr/lib/fcitx5`, `/usr/share/fcitx5/ad
 `/usr/share/fcitx5/inputmethod`). Any other prefix, including the default `/usr/local`, installs it
 where Fcitx5 never looks.
 
-The trained language models (`vi.xklm`, `en.xklm`) are not in git or in the package. Build them as
-[`data/lm/README.md`](data/lm/README.md) says, and add `-DXRNKEY_LM_DIR=<folder holding them>` to
-the first `cmake` command to install them (below, "Typing", says what they change).
+The trained language models (`vi.xklm`, `en.xklm`) are not in git. Build them as
+[`data/lm/README.md`](data/lm/README.md) says (into `~/.cache/xrnkey-lm/models`), and add
+`-DXRNKEY_LM_DIR=<folder holding them>` to the first `cmake` command: they are copied to
+`/usr/share/xrnkey/lm`, and the words before then choose between a word's English and Vietnamese
+readings, as on the phone (below, "Typing"). Without them, the syllable always wins: `my list`
+types `my lít`. `xk-diagnose` says whether they are installed.
 
 Or as a package, from the commit checked out here (tests run in `check()`; `pacman -R xrnkey`
-removes it again):
+removes it again). It takes the models from `~/.cache/xrnkey-lm/models` when both are there
+(`XRNKEY_LM_DIR=<folder> makepkg -si` names another folder), and builds without them otherwise:
 
 ```bash
 cd packaging && makepkg -si

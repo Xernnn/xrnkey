@@ -47,3 +47,23 @@ add_test(NAME "addon: real fcitx5 over D-Bus"
                  ${CMAKE_CURRENT_SOURCE_DIR}/dbus_driver.py)
 set_tests_properties("addon: real fcitx5 over D-Bus" PROPERTIES
                      SKIP_RETURN_CODE 77 TIMEOUT 90)
+
+## With -DXRNKEY_LM_DIR (data/CMakeLists.txt installs those models with the
+## addon, as the PKGBUILD does when they are built): the same real fcitx5,
+## with a data folder holding the trained models, as /usr/share/xrnkey holds
+## them once installed. "my list" must stay English, "hai list" Vietnamese.
+if(XRNKEY_LM_DIR)
+    set(XK_MODELS_DATA "${CMAKE_CURRENT_BINARY_DIR}/models-data")
+    file(MAKE_DIRECTORY "${XK_MODELS_DATA}/lm")
+    file(CREATE_LINK "${CMAKE_BINARY_DIR}/data/dict" "${XK_MODELS_DATA}/dict" SYMBOLIC)
+    foreach(model vi.xklm en.xklm)
+        file(CREATE_LINK "${XRNKEY_LM_DIR}/${model}" "${XK_MODELS_DATA}/lm/${model}" SYMBOLIC)
+    endforeach()
+    add_test(NAME "addon: the trained models over D-Bus"
+             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/dbus_session.sh
+                     $<TARGET_FILE_DIR:xrnkey_addon> ${CMAKE_CURRENT_BINARY_DIR}
+                     ${XK_MODELS_DATA} ${CMAKE_CURRENT_BINARY_DIR}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/dbus_models_driver.py)
+    set_tests_properties("addon: the trained models over D-Bus" PROPERTIES
+                         SKIP_RETURN_CODE 77 TIMEOUT 90)
+endif()

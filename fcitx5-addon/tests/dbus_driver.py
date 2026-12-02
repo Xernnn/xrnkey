@@ -123,57 +123,62 @@ def expect(what, got, want):
         failures.append(what)
 
 
-wait_for_fcitx5()
-# dbus_session.sh left Macro=True and the abbreviation ko where a version from
-# before the rename (xrnikey) kept them. Fcitx5 loads the addon for the first
-# field, and the addon moves them to the new names first.
-r = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
-data = os.environ["XDG_DATA_HOME"]
-expect("the old settings file was moved",
-       [os.path.exists(os.path.join(os.path.dirname(CONF), "xrnikey5.conf")), os.path.exists(CONF)],
-       [False, True])
-expect("the old data folder was moved",
-       [os.path.exists(os.path.join(data, "xrnikey")), os.path.exists(os.path.join(data, "xrnkey", "macros.txt"))],
-       [False, True])
-r.type("ko ")
-expect("the moved settings and abbreviations are used", r.text, "không ")
-r.close()
+def main():
+    wait_for_fcitx5()
+    # dbus_session.sh left Macro=True and the abbreviation ko where a version from
+    # before the rename (xrnikey) kept them. Fcitx5 loads the addon for the first
+    # field, and the addon moves them to the new names first.
+    r = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
+    data = os.environ["XDG_DATA_HOME"]
+    expect("the old settings file was moved",
+           [os.path.exists(os.path.join(os.path.dirname(CONF), "xrnikey5.conf")), os.path.exists(CONF)],
+           [False, True])
+    expect("the old data folder was moved",
+           [os.path.exists(os.path.join(data, "xrnikey")), os.path.exists(os.path.join(data, "xrnkey", "macros.txt"))],
+           [False, True])
+    r.type("ko ")
+    expect("the moved settings and abbreviations are used", r.text, "không ")
+    r.close()
 
-f = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
-f.type("chaof")
-expect("the word is shown inline", f.preedit, "chào")
-f.type("\n")
-expect("one Return commits the word and the newline", f.text, "chào\n")
-set_options("InstantCommit=True\n")
-f.type("vieetj nam ")
-expect("InstantCommit=True applies to the open field after a reload", f.text, "chào\nviệt nam ")
-expect("instant mode shows no preedit", f.preedit, "")
-set_options("InputMode=VNI\n")
-f.type("a1 ")
-expect("VNI applies to the open field after a reload", f.text, "chào\nviệt nam á ")
-set_options("PredictionEnabled=True\n")
-f.type("ch1 ")
-expect("a digit never picks a suggestion", f.text, "chào\nviệt nam á ch1 ")
-expect("no keys are synthesised", f.forwarded, [])
-f.close()
+    f = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
+    f.type("chaof")
+    expect("the word is shown inline", f.preedit, "chào")
+    f.type("\n")
+    expect("one Return commits the word and the newline", f.text, "chào\n")
+    set_options("InstantCommit=True\n")
+    f.type("vieetj nam ")
+    expect("InstantCommit=True applies to the open field after a reload", f.text, "chào\nviệt nam ")
+    expect("instant mode shows no preedit", f.preedit, "")
+    set_options("InputMode=VNI\n")
+    f.type("a1 ")
+    expect("VNI applies to the open field after a reload", f.text, "chào\nviệt nam á ")
+    set_options("PredictionEnabled=True\n")
+    f.type("ch1 ")
+    expect("a digit never picks a suggestion", f.text, "chào\nviệt nam á ch1 ")
+    expect("no keys are synthesised", f.forwarded, [])
+    f.close()
 
-set_options("")
-g = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING | SENSITIVE)
-g.type("maatj")
-expect("a sensitive field gets the keys untouched", g.text, "maatj")
-g.close()
+    set_options("")
+    g = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING | SENSITIVE)
+    g.type("maatj")
+    expect("a sensitive field gets the keys untouched", g.text, "maatj")
+    g.close()
 
-# "fcitx5-remote -r" is Controller1.ReloadConfig: Fcitx5 reloads its own config, and the addon its
-# options and the user's words (xk-dict, xk-sync and the README rely on it). It used to reach only
-# Fcitx5 itself, so a changed option or a synced word waited for Fcitx5 to restart.
-with open(CONF, "w", encoding="utf-8") as fp:
-    fp.write("InputMode=VNI\n")
-call("/controller", CONTROLLER, "ReloadConfig")
-pump()
-h = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
-h.type("a1 ")
-expect("Fcitx5's own reload (fcitx5-remote -r) reloads the addon's options", h.text, "á ")
-h.close()
-set_options("")
+    # "fcitx5-remote -r" is Controller1.ReloadConfig: Fcitx5 reloads its own config, and the addon its
+    # options and the user's words (xk-dict, xk-sync and the README rely on it). It used to reach only
+    # Fcitx5 itself, so a changed option or a synced word waited for Fcitx5 to restart.
+    with open(CONF, "w", encoding="utf-8") as fp:
+        fp.write("InputMode=VNI\n")
+    call("/controller", CONTROLLER, "ReloadConfig")
+    pump()
+    h = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
+    h.type("a1 ")
+    expect("Fcitx5's own reload (fcitx5-remote -r) reloads the addon's options", h.text, "á ")
+    h.close()
+    set_options("")
 
-sys.exit(1 if failures else 0)
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()
