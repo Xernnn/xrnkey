@@ -10,7 +10,10 @@ compressed, and must open; with both, the English model must fix "teh". AGP alig
 assets to 4 bytes only, and a reader that wanted 8 once refused the English model on the phone
 while every test, which opened the models by path, passed. The Japanese dictionary
 (assets/ja.xkdic) must be stored too, and convert a sentence with the reader of BUILD_DICT
-(data/ja/build_dict.py), real or test dictionary alike. Exits 1 on any failure.
+(data/ja/build_dict.py), real or test dictionary alike. Every native library (lib/*/*.so)
+must load on a phone with 16 KB memory pages: each loaded segment aligned to 16 KB, or Android 15
+refuses it there and Android 16 runs the keyboard in its 4 KB compatibility mode. Exits 1 on any
+failure.
 """
 
 import ctypes
@@ -38,6 +41,28 @@ def check_dictionary(build_dict, data):
         return "".join(s for s, _ in bd.convert(d, SENTENCE[0]))
 
 
+# The page size a library must be ready for (Android 15 and later can run on 16 KB pages).
+PAGE = 16 * 1024
+
+
+def load_alignment(elf):
+    """The smallest alignment of a 64-bit little-endian ELF's loaded (PT_LOAD) segments."""
+    if elf[:4] != b"\x7fELF" or elf[4] != 2 or elf[5] != 1:
+        raise ValueError("not a 64-bit little-endian ELF")
+    phoff, = struct.unpack_from("<Q", elf, 0x20)
+    phentsize, phnum = struct.unpack_from("<HH", elf, 0x36)
+    aligns = []
+    for i in range(phnum):
+        at = phoff + i * phentsize
+        p_type, = struct.unpack_from("<I", elf, at)
+        if p_type == 1:
+            p_align, = struct.unpack_from("<Q", elf, at + 0x30)
+            aligns.append(p_align)
+    if not aligns:
+        raise ValueError("no loaded segment")
+    return min(aligns)
+
+
 def main():
     if len(sys.argv) not in (4, 5):
         sys.exit(__doc__.strip().splitlines()[2])
@@ -60,6 +85,17 @@ def main():
     with zipfile.ZipFile(apk) as z, open(apk, "rb") as f:
         for info in z.infolist():
             name = info.filename
+            if name.startswith("lib/") and name.endswith(".so"):
+                try:
+                    align = load_alignment(z.read(info))
+                except ValueError as e:
+                    lines.append(f"{name}: unreadable ({e})")
+                    failed = True
+                    continue
+                lines.append(f"{name}: segments aligned to {align // 1024} KB")
+                if align < PAGE:
+                    failed = True
+                continue
             if name == "assets/ja.xkdic":
                 if info.compress_type != zipfile.ZIP_STORED:
                     lines.append(f"{name}: compressed; the keyboard maps it in place, so it must be stored")
