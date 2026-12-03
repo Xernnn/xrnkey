@@ -147,9 +147,12 @@ android {
         externalNativeBuild {
             cmake {
                 // c++_shared: the core and the JNI bridge are two libraries. The job pool keeps
-                // the native build to 4 compilers on a laptop whose RAM is shared.
+                // the native build to 4 compilers on a laptop whose RAM is shared. Flexible page
+                // sizes: both libraries load on a phone with 16 KB memory pages (NDK 27 links
+                // for 4 KB unless asked; host/check_apk_models.py checks the APK).
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DCMAKE_JOB_POOLS=xk=4",
                     "-DCMAKE_JOB_POOL_COMPILE=xk",
                     "-DCMAKE_JOB_POOL_LINK=xk",
