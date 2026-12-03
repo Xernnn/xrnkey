@@ -140,7 +140,7 @@ android {
     defaultConfig {
         applicationId = "com.xern.xrnkey"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 29
         versionName = "0.12.2"
         ndk { abiFilters += "arm64-v8a" }
