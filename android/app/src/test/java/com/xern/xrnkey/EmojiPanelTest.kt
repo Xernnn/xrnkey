@@ -113,6 +113,47 @@ class EmojiPanelTest {
 
     private fun barCell(i: Int) = i * cell + cell / 2
 
+    /** A finger on the panel: its pointer id and where it is. */
+    private data class Finger(val id: Int, val x: Float, val y: Float)
+
+    /** An event with every finger down: [action] is for the finger at [index] among them. */
+    private fun fingers(p: EmojiPanelView, action: Int, index: Int, vararg on: Finger) {
+        val props = on.map { f -> MotionEvent.PointerProperties().apply { id = f.id; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = on.map { f -> MotionEvent.PointerCoords().apply { x = f.x; y = f.y; pressure = 1f; size = 1f } }
+        val e = MotionEvent.obtain(
+            0, t, action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), on.size,
+            props.toTypedArray(), coords.toTypedArray(), 0, 0, 1f, 1f, 0, 0, 0, 0,
+        )
+        p.onTouchEvent(e)
+        e.recycle()
+    }
+
+    /**
+     * Two thumbs typing emoji in quick turns, the second down before the first is up: each types
+     * its own, in the order they went down, whichever lifts first. The panel read only the first
+     * finger: the second's tap was lost, and the first's typed only when the second lifted.
+     */
+    @Test
+    fun twoThumbsEachTypeTheirEmoji() {
+        val p = panel()
+        val smileys = p.pages[EmojiGrid.SMILEYS].cells.map { it.text }
+        val a = Finger(0, cell + 10, header + 2)              // the first row's second
+        val b = Finger(1, 6 * cell + 10, header + row + 10)   // the second row's seventh
+        // The first lifts first.
+        fingers(p, MotionEvent.ACTION_DOWN, 0, a)
+        t += 30; fingers(p, MotionEvent.ACTION_POINTER_DOWN, 1, a, b)
+        t += 30; fingers(p, MotionEvent.ACTION_POINTER_UP, 0, a, b)
+        t += 30; fingers(p, MotionEvent.ACTION_UP, 0, b)
+        assertEquals(listOf(smileys[1], smileys[14]), typed)
+        // The second lifts first.
+        t += 200
+        fingers(p, MotionEvent.ACTION_DOWN, 0, a)
+        t += 30; fingers(p, MotionEvent.ACTION_POINTER_DOWN, 1, a, b)
+        t += 30; fingers(p, MotionEvent.ACTION_POINTER_UP, 1, a, b)
+        t += 30; fingers(p, MotionEvent.ACTION_UP, 0, a)
+        assertEquals(listOf(smileys[1], smileys[14], smileys[1], smileys[14]), typed)
+    }
+
     @Test
     fun theGridStartsRightUnderTheTabsInFourRowsOfEight() {
         val p = panel()

@@ -725,99 +725,31 @@ class EmojiPanelView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
+    /**
+     * The finger this panel follows (its pointer id), or -1. A second finger that lands before
+     * it lifts ends its touch as a lift would (its tap counts), and is followed from there, as
+     * the keys do: a tap of each of two thumbs types both. Only the first finger was read, so
+     * the second's tap was lost and the first's typed only when the second lifted.
+     */
+    private var pointer = -1
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                // Brought up to date first: one whose time has run out isn't moving any more.
-                scroller.computeScrollOffset()
-                settler.computeScrollOffset()
-                barScroller.computeScrollOffset()
-                inBar = e.y >= gridBottom() && e.x < barRoom()
-                // A finger on the bar stops it where it is; only a fling of it makes this no tap.
-                val barMoving = inBar && barFlung && !barScroller.isFinished
-                if (inBar) barScroller.forceFinished(true)
-                stopped = !scroller.isFinished || !settler.isFinished || barMoving
-                scroller.forceFinished(true)
-                if (!settler.isFinished) { settler.forceFinished(true); shift = 0f }
-                leaving = -1
-                downX = e.x; downY = e.y; lastY = e.y
-                drag = Drag.NONE
-                moved = false
-                velocity?.recycle()
-                velocity = VelocityTracker.obtain().also { it.addMovement(e) }
-                inGrid = e.y >= gridTop() && e.y < gridBottom() &&
-                    !(tab == EmojiTab.EMOJI && searchButton().contains(e.x, e.y))
-                pressed = if (inGrid && !stopped) cellAt(e.x, e.y) else -1
-                if (cells().getOrNull(pressed)?.skinTones == true) postDelayed(hold, 400)
-                invalidate()
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (pointer >= 0) lift()
+                val i = e.actionIndex
+                pointer = e.getPointerId(i)
+                down(e, e.getX(i), e.getY(i))
             }
             MotionEvent.ACTION_MOVE -> {
-                velocity?.addMovement(e)
-                if (toneBase != null) {
-                    val i = toneRects().indexOfFirst { e.x >= it.left && e.x < it.right }
-                    if (i >= 0 && i != toneChoice) { toneChoice = i; invalidate() }
-                    return true
-                }
-                val dx = e.x - downX
-                val dy = e.y - downY
-                if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
-                    // No longer a tap: whatever it turns into, it types nothing.
-                    moved = true
-                    removeCallbacks(hold)
-                    pressed = -1
-                    if (inGrid) {
-                        drag = if (abs(dx) > abs(dy)) Drag.PAGE else Drag.SCROLL
-                        shiftFrom = e.x
-                        lastY = e.y
-                    } else if (inBar && abs(dx) > abs(dy) && maxBarScroll() > 0) {
-                        drag = Drag.BAR
-                        barFrom = barScroll + e.x
-                    }
-                    invalidate()
-                }
-                when (drag) {
-                    Drag.PAGE -> { shift = resisted(e.x - shiftFrom); invalidate() }
-                    Drag.SCROLL -> { scrollGrid(offset - (e.y - lastY)); invalidate() }
-                    Drag.BAR -> { barScroll = (barFrom - e.x).coerceIn(0f, maxBarScroll()); invalidate() }
-                    Drag.NONE -> {}
-                }
-                lastY = e.y
+                val i = e.findPointerIndex(pointer)
+                if (i >= 0) move(e, e.getX(i), e.getY(i))
             }
-            MotionEvent.ACTION_UP -> {
-                removeCallbacks(hold)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (e.getPointerId(e.actionIndex) != pointer) return true
                 velocity?.addMovement(e)
-                velocity?.computeCurrentVelocity(1000)
-                val base = toneBase
-                if (base != null) {
-                    val toned = SkinTones.variants(base)[toneChoice]
-                    toneBase = null
-                    listener?.onSkinTone(base, toned)
-                    listener?.onEmoji(toned)
-                } else when (drag) {
-                    Drag.PAGE -> settlePage(velocity?.xVelocity ?: 0f)
-                    Drag.SCROLL -> {
-                        val vy = velocity?.yVelocity ?: 0f
-                        if (abs(vy) > minFling) {
-                            scroller.fling(0, offset.toInt(), 0, -vy.toInt(), 0, 0, 0, maxScroll().toInt())
-                            postInvalidateOnAnimation()
-                        }
-                    }
-                    Drag.BAR -> {
-                        val vx = velocity?.xVelocity ?: 0f
-                        if (abs(vx) > minFling) {
-                            barFlung = true
-                            // The scroller counts whole px: rounded up, it reaches the bar's end.
-                            barScroller.fling(barScroll.roundToInt(), 0, -vx.toInt(), 0, 0, ceil(maxBarScroll()).toInt(), 0, 0)
-                            postInvalidateOnAnimation()
-                        }
-                    }
-                    Drag.NONE -> if (!moved && !stopped) tap(downX, downY)
-                }
-                velocity?.recycle(); velocity = null
-                pressed = -1
-                drag = Drag.NONE
-                invalidate()
+                lift()
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(hold)
@@ -826,10 +758,109 @@ class EmojiPanelView(context: Context) : View(context) {
                 if (drag == Drag.PAGE) settlePage(0f, mayTurn = false)
                 drag = Drag.NONE
                 velocity?.recycle(); velocity = null
+                pointer = -1
                 invalidate()
             }
         }
         return true
+    }
+
+    /** The followed finger went down at ([x], [y]). */
+    private fun down(e: MotionEvent, x: Float, y: Float) {
+        // Brought up to date first: one whose time has run out isn't moving any more.
+        scroller.computeScrollOffset()
+        settler.computeScrollOffset()
+        barScroller.computeScrollOffset()
+        inBar = y >= gridBottom() && x < barRoom()
+        // A finger on the bar stops it where it is; only a fling of it makes this no tap.
+        val barMoving = inBar && barFlung && !barScroller.isFinished
+        if (inBar) barScroller.forceFinished(true)
+        stopped = !scroller.isFinished || !settler.isFinished || barMoving
+        scroller.forceFinished(true)
+        if (!settler.isFinished) { settler.forceFinished(true); shift = 0f }
+        leaving = -1
+        downX = x; downY = y; lastY = y
+        drag = Drag.NONE
+        moved = false
+        velocity?.recycle()
+        velocity = VelocityTracker.obtain().also { it.addMovement(e) }
+        inGrid = y >= gridTop() && y < gridBottom() &&
+            !(tab == EmojiTab.EMOJI && searchButton().contains(x, y))
+        pressed = if (inGrid && !stopped) cellAt(x, y) else -1
+        if (cells().getOrNull(pressed)?.skinTones == true) postDelayed(hold, 400)
+        invalidate()
+    }
+
+    /** The followed finger moved to ([x], [y]). */
+    private fun move(e: MotionEvent, x: Float, y: Float) {
+        velocity?.addMovement(e)
+        if (toneBase != null) {
+            val i = toneRects().indexOfFirst { x >= it.left && x < it.right }
+            if (i >= 0 && i != toneChoice) { toneChoice = i; invalidate() }
+            return
+        }
+        val dx = x - downX
+        val dy = y - downY
+        if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
+            // No longer a tap: whatever it turns into, it types nothing.
+            moved = true
+            removeCallbacks(hold)
+            pressed = -1
+            if (inGrid) {
+                drag = if (abs(dx) > abs(dy)) Drag.PAGE else Drag.SCROLL
+                shiftFrom = x
+                lastY = y
+            } else if (inBar && abs(dx) > abs(dy) && maxBarScroll() > 0) {
+                drag = Drag.BAR
+                barFrom = barScroll + x
+            }
+            invalidate()
+        }
+        when (drag) {
+            Drag.PAGE -> { shift = resisted(x - shiftFrom); invalidate() }
+            Drag.SCROLL -> { scrollGrid(offset - (y - lastY)); invalidate() }
+            Drag.BAR -> { barScroll = (barFrom - x).coerceIn(0f, maxBarScroll()); invalidate() }
+            Drag.NONE -> {}
+        }
+        lastY = y
+    }
+
+    /** The followed finger lifted, or another landed: its tap, drag or skin tone ends. */
+    private fun lift() {
+        removeCallbacks(hold)
+        val id = pointer
+        pointer = -1
+        velocity?.computeCurrentVelocity(1000)
+        val base = toneBase
+        if (base != null) {
+            val toned = SkinTones.variants(base)[toneChoice]
+            toneBase = null
+            listener?.onSkinTone(base, toned)
+            listener?.onEmoji(toned)
+        } else when (drag) {
+            Drag.PAGE -> settlePage(velocity?.getXVelocity(id) ?: 0f)
+            Drag.SCROLL -> {
+                val vy = velocity?.getYVelocity(id) ?: 0f
+                if (abs(vy) > minFling) {
+                    scroller.fling(0, offset.toInt(), 0, -vy.toInt(), 0, 0, 0, maxScroll().toInt())
+                    postInvalidateOnAnimation()
+                }
+            }
+            Drag.BAR -> {
+                val vx = velocity?.getXVelocity(id) ?: 0f
+                if (abs(vx) > minFling) {
+                    barFlung = true
+                    // The scroller counts whole px: rounded up, it reaches the bar's end.
+                    barScroller.fling(barScroll.roundToInt(), 0, -vx.toInt(), 0, 0, ceil(maxBarScroll()).toInt(), 0, 0)
+                    postInvalidateOnAnimation()
+                }
+            }
+            Drag.NONE -> if (!moved && !stopped) tap(downX, downY)
+        }
+        velocity?.recycle(); velocity = null
+        pressed = -1
+        drag = Drag.NONE
+        invalidate()
     }
 
     /** A tap where the finger went down and lifted. Public for the tests. */
