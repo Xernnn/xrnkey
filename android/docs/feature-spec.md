@@ -713,6 +713,14 @@ unless Settings says otherwise.
      final `l`) still leave a word as typed.
    - A digit typed right after the letters makes the word a code or a name: it shows and ends
      as the keys typed (`tooi2`, `abc123`), as on Laban Key.
+   - A key typed again took back the effect of one typed further back (the second `x` of
+     `hixhix` takes back the first's tone), and the word is no word: it shows and ends as the
+     keys typed, as on Laban Key, not as the keys less the one taken back (`hihix`). Space then
+     takes it as a word typed without marks (3.). A key typed again right after itself is still
+     its letter (`ass` is `as`).
+   - Chat kept as typed whose keys make a syllable (`hix`, a sob, makes `hĩ`) ends as typed, as
+     on Laban Key, unless the words before make the syllable a hundred times likelier
+     (`hậu hĩ`). It shows the syllable while typed.
 3. **The keys used no Telex effect** (all ASCII, such as `khong`, `ban`, `can`, `meeting`):
    - Candidates are:
      - every attested syllable with that ASCII shape;
@@ -1070,7 +1078,8 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   is left or the panel opens again.
 - **Only a tap types**: the finger must lift within the touch slop of where it went down. A
   swipe or a scroll never types, and a tap on a grid that is still moving stops it and types
-  nothing.
+  nothing. With two thumbs, a finger that lands before the other lifts ends the other's touch as
+  a lift would, as on the keys: each tap types its emoji, in the order the fingers went down.
 - **Swipe sideways on the grid**: the pages follow the finger. A fling, or a drag past a
   quarter of the width, turns to the next or previous page; anything shorter slides back.
   Before the first page and after the last the drag gives a little and springs back. The bar's
@@ -1173,9 +1182,11 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   read, that URI alone. Where the field doesn't take it, the card is dimmed and a tap does
   nothing.
 - **Long-press an item**: pin or unpin it, or delete it.
-- **What is kept**: text, at most 50 unpinned (the oldest goes first), and images, at most 10
-  unpinned, with no time limit. Pinned items are kept until they are unpinned. These rules are
-  settings.
+- **What is kept**: unpinned items for an hour after they were copied, as in Gboard (one-time
+  codes and account numbers from apps that don't mark them sensitive), and of those at most 50
+  texts and 10 images (the oldest goes first). Pinned items are kept until they are unpinned.
+  These rules are fixed. An item goes on its hour while the keyboard runs, and when the history
+  is next read otherwise (the next field, copy or panel).
 - **Images** come from the system clipboard only (the keyboard has no network): a screenshot
   copied from the screenshot editor, an image copied in a browser or a gallery, read once
   through the content URI the app put on the clipboard, off the main thread. One no bigger than
@@ -1435,7 +1446,8 @@ Rules:
   - the owner's own Japanese words and their readings;
   - the revert memory;
   - the shortcut table;
-  - the clipboard history and pins, and its images (at most 10 unpinned, downscaled);
+  - the clipboard history and pins, and its images (unpinned ones for an hour, at most 10
+    images unpinned, downscaled);
   - emoji recents and skin tones;
   - settings.
 
@@ -1656,7 +1668,8 @@ Steps 1 to 10 are built, with these differences from the text above:
   keyboard's theme. Personal words: the list, search, delete one and clear all; adding a word,
   export and import are not built.
 - **Theme:** dark slate, light and system. True black is not built.
-- **Clipboard:** history size is fixed at 50 texts and 10 images; no time limit.
+- **Clipboard:** unpinned items go after an hour; at most 50 texts and 10 images. Neither is a
+  setting.
 - **Look-back** has no setting; it is always on.
 - **Next words** come from `xk_predict` (core/predict.cpp). The expanded list (≡ with more
   candidates) is not built; ≡ shows the tool row.
