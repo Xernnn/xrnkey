@@ -111,6 +111,16 @@ class Sync(unittest.TestCase):
     def sync(self, now=NOW, **kw):
         return xk_sync.sync(self.hub, self.dict, self.state, now_ms=now, say=self.said.append, **kw)
 
+    def pairs(self):
+        """word-pairs.txt's lines less its header, or None when there is none."""
+        try:
+            with open(os.path.join(os.path.dirname(self.dict), "word-pairs.txt"), encoding="utf-8") as f:
+                text = f.read()
+        except FileNotFoundError:
+            return None
+        self.assertTrue(text.startswith(xk_sync.PAIRS_HEADER))
+        return text[len(xk_sync.PAIRS_HEADER):]
+
     def test_a_first_sync_adds_both_ways_and_leaves_the_phones_pairs_off(self):
         self.hub.phone(("phở", 3, 0), ("ăn phở", 2, 0), ("<s> phở", 2, 0))
         self.write("bún\t9000\n")
@@ -118,6 +128,72 @@ class Sync(unittest.TestCase):
         self.assertEqual(self.read(), "bún\t9000\nphở\t3000\n")
         self.assertEqual(self.hub.pushes[-1], [["bún", 9.0, 0]])  # at 0: a first sync only adds
         self.assertEqual(self.hub.live(), {"phở": 3, "ăn phở": 2, "<s> phở": 2, "bún": 9.0})
+
+    def test_the_phones_pairs_come_into_word_pairs_txt_and_go_nowhere_else(self):
+        # The addon weighs words with them, as the phone does: "ngắn tủn" typed twice on the phone
+        # makes "ngawns turn" "ngắn tủn" on the laptop too.
+        self.hub.phone(("tủn", 2, 0), ("ngắn tủn", 2, 0), ("<s> ngắn", 2.5, 0), ("<p> vâng", 3, 0),
+                       ("Hà Nội", 2, 0), ("a b c", 2, 0))  # not pairs the phone makes: left out
+        self.write("bún\t2000\n")
+        self.assertTrue(self.sync())
+        self.assertEqual(self.pairs(), "<p> vâng\t3\n<s> ngắn\t2.5\nngắn tủn\t2\n")
+        self.assertEqual(self.read(), "bún\t2000\ntủn\t2000\n")
+        self.assertEqual(self.hub.pushes[-1], [["bún", 2.0, 0]])  # never sent back
+        # The phone types on, fades a pair to nothing and forgets a word: only what changed.
+        self.hub.phone(("ngắn tủn", 5, NOW + 5), ("<p> vâng", None, NOW + 5), ("ăn bún", 2, NOW + 5))
+        self.assertTrue(self.sync(NOW + 10))  # changed: xk-sync has the addon read it again
+        self.assertEqual(self.pairs(), "<s> ngắn\t2.5\nngắn tủn\t5\năn bún\t2\n")
+        self.hub.pushes.clear()
+        pulls = self.hub.pulls
+        self.assertFalse(self.sync(NOW + 20))  # nothing new: nothing written, no reload
+        self.assertEqual((self.hub.pushes, self.hub.pulls - pulls), ([], 1))
+        self.assertIn("pairs from the phone: 3", self.said[-1])
+
+    def test_a_state_from_before_the_pairs_reads_them_from_the_start_once(self):
+        self.hub.phone(("tủn", 2, 0), ("ngắn tủn", 2, 0))
+        self.write("bún\t2000\n")
+        self.sync()
+        with open(self.state, encoding="utf-8") as f:
+            old = json.load(f)
+        del old["pairs"]  # what 1.2.2's xk-sync left: its cursor is past every pair
+        os.remove(os.path.join(os.path.dirname(self.dict), "word-pairs.txt"))
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        self.hub.phone(("chè", 4, NOW + 5))
+        self.assertTrue(self.sync(NOW + 10))
+        self.assertEqual(self.pairs(), "ngắn tủn\t2\n")
+        self.assertIn("chè\t4000\n", self.read())
+        pulls = self.hub.pulls
+        self.assertFalse(self.sync(NOW + 20))
+        self.assertEqual(self.hub.pulls - pulls, 1)  # from then on the pairs ride on the words' pages
+
+    def test_a_pairs_file_gone_missing_is_read_afresh(self):
+        self.hub.phone(("tủn", 2, 0), ("ngắn tủn", 2, 0), ("<s> ngắn", 3, 0))
+        self.write("bún\t2000\n")
+        self.sync()
+        os.remove(os.path.join(os.path.dirname(self.dict), "word-pairs.txt"))
+        self.assertTrue(self.sync(NOW + 10))
+        self.assertEqual(self.pairs(), "<s> ngắn\t3\nngắn tủn\t2\n")
+        self.hub.phone(("ngắn tủn", None, NOW + 15), ("<s> ngắn", None, NOW + 15))
+        self.assertTrue(self.sync(NOW + 20))
+        self.assertEqual(self.pairs(), "")  # emptied by the hub, and known to be so
+        os.remove(os.path.join(os.path.dirname(self.dict), "word-pairs.txt"))
+        pulls = self.hub.pulls
+        self.assertFalse(self.sync(NOW + 30))  # none held: nothing to read again
+        self.assertEqual(self.hub.pulls - pulls, 1)
+
+    def test_a_stale_pairs_file_read_afresh_loses_what_the_hub_deleted(self):
+        self.hub.phone(("tủn", 2, 0), ("ngắn tủn", 2, 0))
+        self.write("bún\t2000\n")
+        self.sync()
+        with open(self.state, encoding="utf-8") as f:
+            old = json.load(f)
+        del old["pairs"]
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        self.hub.phone(("ngắn tủn", None, NOW + 5))
+        self.assertTrue(self.sync(NOW + 10))
+        self.assertEqual(self.pairs(), "")
 
     def test_a_word_added_or_removed_here_goes_to_the_phone(self):
         self.write("bún\t2000\n")
@@ -302,6 +378,10 @@ class Sync(unittest.TestCase):
         self.assertEqual((self.read(), self.hub.pushes[1:]), ("bún\t2000\n", []))
         self.assertFalse(os.path.exists(self.state))
         self.assertIn("dry run", self.said[-1])
+        self.hub.phone(("ngắn tủn", 2, 0))
+        self.assertFalse(self.sync(dry_run=True))
+        self.assertIsNone(self.pairs())
+        self.assertIn("pairs from the phone: 1 (changed) (dry run", self.said[-1])
 
     def test_a_big_push_goes_in_parts_the_server_takes(self):
         changes = [[f"từ{i}", 1.0, NOW] for i in range(xk_sync.MAX_CHANGES + 3)]
@@ -465,7 +545,8 @@ class OverHttp(unittest.TestCase):
             with open(os.path.join(tmp, "data", "xrnkey", "user-dict.txt"), encoding="utf-8") as f:
                 self.assertEqual(f.read(), "phở\t3000\n")
             with open(os.path.join(tmp, "state", "xrnkey", "words-sync.json"), encoding="utf-8") as f:
-                self.assertEqual(json.load(f), {"cursor": 1, "words": {"phở": [3, 3000]}})
+                self.assertEqual(json.load(f), {"cursor": 1, "words": {"phở": [3, 3000]},
+                                            "pairs": {"since": 1, "held": 0}})
             config["password_file"] = os.path.join(tmp, "config", "xrnkey", "sync.json")  # the wrong password
             with open(os.path.join(tmp, "config", "xrnkey", "sync.json"), "w") as f:
                 json.dump(config, f)
