@@ -425,3 +425,80 @@ TEST_CASE("Telex DD keeps its case", "[telex]") {
     REQUIRE(process_string(s, "ddaf") == "đà ");
     xk_state_free(s);
 }
+
+/* What the field shows after `keys` (BackSpace is '<'), and the preedit before the last key's
+ * result is committed: Space is a key like the others here. */
+static std::string shown_after(XKState* s, const char* keys) {
+    std::string shown;
+    for (const char* p = keys; *p; ++p)
+        shown = xk_process_key(s, *p == '<' ? 0xFF08u : static_cast<uint32_t>(*p), 0).preedit;
+    return shown;
+}
+
+/* A key typed again takes back its effect (Telex's "ass" is "as"), and it did so from afar:
+ * the second x of "hixhix" took back the first x's tone, and the word ended as "hihix", which
+ * is neither what was typed nor a word. Laban Key keeps "hixhix". Such a word now shows and
+ * ends as its keys; an English word did end so ("marker"), but showed "maker" while typed, and
+ * BackSpace in "answers" gave "anwer". */
+TEST_CASE("A key that takes back one typed far before it leaves a word that is none as typed", "[telex]") {
+    struct Case { const char* keys; const char* want; };
+    const Case cases[] = {
+        {"hixhix", "hixhix"},       {"mixmix", "mixmix"},     {"Hixhix", "Hixhix"},
+        {"hixhixhix", "hixhixhix"}, {"usiness", "usiness"},   {"tesms", "tesms"},
+        {"business", "business"},   {"answers", "answers"},   {"marker", "marker"},
+        // A key typed again right after itself is how Telex types its letter, as before.
+        {"ass", "as"},              {"hixx", "hix"},          {"mixx", "mix"},
+    };
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        INFO("typing " << c.keys);
+        CHECK(shown_after(s, c.keys) == c.want);
+        CHECK(std::string(xk_process_key(s, 0x20, 0).commit) == std::string(c.want) + " ");
+        xk_state_free(s);
+    }
+    // BackSpace takes the last key shown.
+    const Case backspaced[] = {{"hixhix<", "hixhi"}, {"answers<", "answer"}, {"mixmix<<", "mixm"}};
+    for (const auto& c : backspaced) {
+        XKState* s = make_telex();
+        INFO("typing " << c.keys);
+        CHECK(shown_after(s, c.keys) == c.want);
+        CHECK(std::string(xk_process_key(s, 0x20, 0).commit) == std::string(c.want) + " ");
+        xk_state_free(s);
+    }
+    // With auto-restore off the word is what Telex made of it, as before.
+    XKState* s = make_telex();
+    xk_state_set_option(s, XK_OPT_AUTO_RESTORE, 0);
+    CHECK(process_string(s, "hixhix") == "hihix ");
+    xk_state_free(s);
+}
+
+/* "hix" is chat (a sob), and Laban Key keeps it; its keys make "hĩ", which no Vietnamese word
+ * uses on its own. It shows "hĩ" while typed, as "meet" shows "mêt", and ends "hix". */
+TEST_CASE("Chat whose keys make a syllable ends as typed: hix", "[telex]") {
+    struct Case { const char* keys; const char* want; };
+    const Case cases[] = {
+        {"hix", "hix "},  {"Hix", "Hix "},  {"HIX", "HIX "},  {"hix,", "hix,"},
+        // Real words with the same keys and others stay Vietnamese.
+        {"mix", "mĩ "},   {"kix", "kĩ "},   {"hixnh", "hĩnh "}, {"nghix", "nghĩ "},
+    };
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        INFO("typing " << c.keys);
+        std::string doc;
+        for (const char* p = c.keys; *p; ++p) doc += xk_process_key(s, static_cast<uint32_t>(*p), 0).commit;
+        if (c.want[std::strlen(c.want) - 1] == ' ') doc += xk_process_key(s, 0x20, 0).commit;
+        CHECK(doc == c.want);
+        xk_state_free(s);
+    }
+    XKState* s = make_telex();
+    CHECK(shown_after(s, "hix") == "hĩ");
+    xk_state_free(s);
+    // Without auto-restore, and in VNI, "hĩ" is what the keys make.
+    s = make_telex();
+    xk_state_set_option(s, XK_OPT_AUTO_RESTORE, 0);
+    CHECK(process_string(s, "hix") == "hĩ ");
+    xk_state_free(s);
+    s = xk_state_new(XK_MODE_VNI);
+    CHECK(process_string(s, "hi4") == "hĩ ");
+    xk_state_free(s);
+}

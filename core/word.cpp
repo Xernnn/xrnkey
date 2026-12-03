@@ -148,6 +148,23 @@ void word_undo(Word& w, int i, int undone) {
     w.locked |= key_bit(lc);
 }
 
+/* A key took back the effect of one typed earlier, though not the one just before it: the
+ * second x of "hixhix" takes back the first x's tone. The keys less the one taken back
+ * ("hihix") are then neither what was typed nor Vietnamese; a key typed again right after
+ * itself ("ass" is "as") is how Telex types the letter, and stays that. */
+static bool undid_from_afar(const Word& w) {
+    for (size_t k = 0; k < w.keys.size(); ++k)
+        if (w.recs[k].undoes >= 0 && w.recs[k].undoes != static_cast<int>(k) - 1) return true;
+    return false;
+}
+
+/* The keys are chat no dictionary has, meant as typed ("hix", keep_as_typed). */
+static bool chat_as_typed(const Word& w) {
+    std::string lower = word_raw(w);
+    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return keep_as_typed(lower);
+}
+
 /* Marks other than đ, or a tone: what makes text recognisably Vietnamese.
  * đ alone does not count -- "đc", "đt", "đk" are everyday abbreviations and
  * must stay as typed even though they are not syllables. */
@@ -208,6 +225,9 @@ bool word_stretched(const Word& w, const Options& o, std::string* out) {
 std::string word_display(const Word& w, const Options& o) {
     if (w.literal) return word_raw(w);
     std::string v = word_render(w, o);
+    /* A key took back one far before it, and no more keys can make this Vietnamese: show what
+     * the word ends as (word_final), "hixhix" and not "hihix". */
+    if (o.auto_restore && !word_prefix_ok(w) && undid_from_afar(w)) return word_final(w, o);
     if (!has_vn_marks(w) || word_prefix_ok(w)) return v;
     std::string stretched;
     if (word_stretched(w, o, &stretched)) return stretched;
@@ -247,6 +267,9 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
 
     std::u32string letters = word_letters(w);
     if (syllable_valid(letters, w.tone)) {
+        /* Chat typed as itself: "hix" stays, as in Laban Key, though its keys make "hĩ", unless
+         * the words before make the syllable far likelier ("hậu hĩ"). */
+        if (chat_as_typed(w) && !(s && context_prefers_syllable(*s, v, raw))) return raw;
         /* A real syllable, but the keys also spell a common English word and
          * the syllable is not one Vietnamese uses ("terms" -> "tém",
          * "more" -> "mỏe"): the English word was meant. */
@@ -265,6 +288,9 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
     /* Stretched for feeling, it stays so (word_stretched). */
     std::string stretched;
     if (word_stretched(w, o, &stretched)) return stretched;
+    /* No word either way, and the shorter reading drops a key typed: the keys as typed
+     * ("hixhix", "mixmix"; this gave "hihix", "mimix"). */
+    if (undid_from_afar(w)) return raw;
     if (has_vn_marks(w)) return eff;
     return v;
 }
@@ -295,9 +321,11 @@ static bool marks_other_shown(const Word& w, int k, const KeyRec& rec, int delet
 
 void word_backspace(Word& w, int mode, const Options& o) {
     if (w.empty()) return;
-    if (w.literal || word_display(w, o) != word_render(w, o)) {
-        /* Shown as typed: BackSpace edits the keys themselves. */
-        w.keys = w.literal ? word_raw(w) : word_raw_effective(w);
+    const std::string shown = word_display(w, o);
+    if (w.literal || shown != word_render(w, o)) {
+        /* Shown as typed: BackSpace edits the keys shown, every key typed when the word shows
+         * them all ("hixhix" is "hixhi", not "hihi"). */
+        w.keys = w.literal || shown == word_raw(w) ? word_raw(w) : word_raw_effective(w);
         w.keys.pop_back();
         w.literal = true;
     } else if (!w.letters.empty()) {

@@ -98,6 +98,42 @@ class AutoCorrectTest {
         }
     }
 
+    /**
+     * "hix" (a sob) and "hixhix" end as typed, as Laban Key keeps them, whatever Space does to
+     * words typed without marks. The core made them "hĩ" and "hihix" (the second x took the first
+     * x's tone back), and "mixmix" "mimix". "hixhix" now shows its keys, so Space takes it as a
+     * word typed without marks: neither the fixes nor restoration change it.
+     */
+    @Test
+    fun hixAndHixhixEndAsTyped() {
+        for (tones in listOf(Typist.TONES_OFF, Typist.TONES_WHEN_NEEDED, Typist.TONES_ALWAYS)) {
+            typing(tones = tones) { t, f, _ ->
+                t.text("hixhix")
+                assertEquals("hixhix", f.composing)
+                t.backspace()
+                assertEquals("hixhi", f.composing)
+                t.text("x hix mixmix ")
+                assertEquals("hixhix hix mixmix ", f.text)
+            }
+        }
+    }
+
+    /** The same with the phone's own models, and "hĩ" where the word before wants it (hậu hĩ). */
+    @Test
+    fun hixEndsAsTypedWithThePhonesModelsUnlessTheWordBeforeWantsHi() {
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            m.models.correction = Models.CORRECT_FLEXIBLE
+            TypingState().use { s ->
+                s.useModels(m.models)
+                val f = FakeEditor()
+                val t = Typist(s, f, m.models).also { it.reset() }
+                t.text("hix hixhix mixmix haaju hix ")
+                assertEquals("hix hixhix mixmix hậu hĩ ", f.text)
+            }
+        }
+    }
+
     @Test
     fun spaceRestoresAWordTypedWithoutMarks() = typing { t, f, _ ->
         t.text("khong ")

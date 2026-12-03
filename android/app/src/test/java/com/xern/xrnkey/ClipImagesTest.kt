@@ -49,6 +49,9 @@ import java.io.File
 class ClipImagesTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    /** The clips below were copied in the minutes before this (ClipHistory.LIFE is an hour). */
+    private val soon = { 1_000L }
+
     @After
     fun synchronousAgain() {
         XrnkeyService.imageWork = null
@@ -110,7 +113,7 @@ class ClipImagesTest {
         val dir = File(tmp.root, ClipImages.DIR)
         val images = ClipImages(dir)
         val list = File(tmp.root, "clips.tsv")
-        val h = ClipHistory(list, images)
+        val h = ClipHistory(list, images, soon)
         val names = mutableListOf<String>()
         fun copied(i: Int) {
             val name = images.store(ByteArrayInputStream(picture(64, 48, seed = i)), "image/png")!!.name
@@ -129,7 +132,7 @@ class ClipImagesTest {
         assertEquals(kept.toSet(), images.names().toSet())
         assertEquals(kept.size * 2, dir.listFiles()!!.size)
         // The list survives a restart, texts and images alike.
-        assertEquals(h.clips, ClipHistory(list, images).clips)
+        assertEquals(h.clips, ClipHistory(list, images, soon).clips)
         // Deleted: its file goes.
         h.delete(Clip.IMAGE_KEY + names[13])
         assertFalse(images.file(names[13]).exists())
@@ -139,12 +142,30 @@ class ClipImagesTest {
         assertEquals(listOf(names[0]), images.names())
     }
 
+    /** An image unpinned an hour after its copy goes, and its files with it; a pinned one stays. */
+    @Test
+    fun anImageGoesAnHourAfterItsCopyWithItsFiles() {
+        val dir = File(tmp.root, ClipImages.DIR)
+        val images = ClipImages(dir)
+        var now = 1_700_000_000_000L
+        val h = ClipHistory(File(tmp.root, "clips.tsv"), images) { now }
+        val a = images.store(ByteArrayInputStream(picture(64, 48, seed = 1)), "image/png")!!
+        val b = images.store(ByteArrayInputStream(picture(64, 48, seed = 2)), "image/png")!!
+        h.addImage(a.name, a.mime, now)
+        h.addImage(b.name, b.mime, now)
+        h.pin(Clip.IMAGE_KEY + b.name, true)
+        now += ClipHistory.LIFE
+        assertEquals(listOf(b.name), h.clips.mapNotNull { it.image })
+        assertEquals(listOf(b.name), images.names())
+        assertFalse(images.file(a.name).exists())
+    }
+
     @Test
     fun aFileNoEntryNamesIsDeletedAndAnEntryWithoutItsFileDropped() {
         val dir = File(tmp.root, ClipImages.DIR)
         val images = ClipImages(dir)
         val list = File(tmp.root, "clips.tsv")
-        val first = ClipHistory(list, images)
+        val first = ClipHistory(list, images, soon)
         val a = images.store(ByteArrayInputStream(picture(64, 48, seed = 1)), "image/png")!!
         val b = images.store(ByteArrayInputStream(picture(64, 48, seed = 2)), "image/png")!!
         first.addImage(a.name, a.mime, 1)
@@ -153,18 +174,18 @@ class ClipImagesTest {
         // A write cut short, and a file from a history the settings cleared.
         File(dir, "0123.png.tmp").writeText("x")
         val stray = images.store(ByteArrayInputStream(picture(64, 48, seed = 3)), "image/png")!!
-        val h = ClipHistory(list, images)
+        val h = ClipHistory(list, images, soon)
         assertEquals(listOf(b.name), h.clips.mapNotNull { it.image })
         assertEquals(listOf(b.name), images.names())
         assertFalse(images.file(stray.name).exists())
-        assertEquals(listOf(b.name), ClipHistory(list, images).clips.mapNotNull { it.image })
+        assertEquals(listOf(b.name), ClipHistory(list, images, soon).clips.mapNotNull { it.image })
     }
 
     @Test
     fun aListLineCanOnlyNameAFileInTheFolder() {
         val list = File(tmp.root, "clips.tsv")
         list.writeText("img\t0\t1\t../clips.tsv\timage/png\nimg\t0\t2\tabc.png\timage/png\n0\t3\tkept text\n")
-        val h = ClipHistory(list)
+        val h = ClipHistory(list, clock = soon)
         assertEquals(listOf("abc.png"), h.clips.mapNotNull { it.image })
         assertEquals(listOf("", "kept text"), h.clips.map { it.text })
     }

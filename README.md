@@ -13,7 +13,8 @@ drives an Android keyboard (Vietnamese, English and Japanese) in `android/`: see
 
 - **Telex & VNI** — tone marks and vowel marks, placed by Vietnamese spelling rules; tone and mark
   keys may follow the final consonant (`toans`, `dangd` → `toán`, `đang`), a key typed again undoes
-  itself (`aaa` → `aa`, `ass` → `as`), and in Telex `w` alone is `ư`
+  itself (`aaa` → `aa`, `ass` → `as`; further on in a word that ends up no word, the keys stay as
+  typed: `hixhix`), and in Telex `w` alone is `ư`
 - **Instant commit (opt-in)** — like Unikey on Windows: each keystroke goes into the field at once
   and the word is corrected in place, so there is no underlined preedit, and the app sees the text
   as it is typed. Used only where the app's surrounding text makes it safe;
@@ -129,7 +130,9 @@ bamboo ''`). Ctrl+Space toggles between the keyboard layout and the input method
 An English word whose keys also spell an everyday Vietnamese syllable stays Vietnamese: `list` →
 `lít`, `turn` → `tủn`, `cups` → `cúp` (the word lists and their sources are in
 [`core/data/README.md`](core/data/README.md)). With the language models installed, the words
-before decide instead: `my list` stays English, and `hai list` gives `hai lít`.
+before decide instead: `my list` stays English, and `hai list` gives `hai lít`. Chat kept as typed
+stays so though its keys make a syllable: `hix` (a sob) is not `hĩ`, as on Laban Key, unless the
+models find the words before want the syllable (`hậu hĩ`).
 
 | Key | What it does |
 |-----|--------------|

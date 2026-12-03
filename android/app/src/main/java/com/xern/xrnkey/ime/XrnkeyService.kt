@@ -259,6 +259,7 @@ class XrnkeyService :
     override fun onDestroy() {
         handler.removeCallbacks(stripTask)
         handler.removeCallbacks(copiedEnd)
+        handler.removeCallbacks(clipsExpire)
         worker?.shutdown()
         models?.user = null
         converter?.history = null
@@ -320,6 +321,9 @@ class XrnkeyService :
         // No auto-correct where words are addresses, not language.
         typist.autoCorrect = !isAddress(info)
         loadOnDevice(info)
+        // After a restart the history is read when a field first starts, so clips past the hour
+        // go then (and the next one's hour is timed), not when the panel next opens.
+        if (clips == null && options.clipboard) showClips()
         expected.clear()
         selected = info.initialSelStart != info.initialSelEnd
         // A cursor slide or pad the keyboard's hiding cut short (KeyboardView.dropTouch) is over.
@@ -828,7 +832,7 @@ class XrnkeyService :
         if (!getSystemService(UserManager::class.java).isUserUnlocked) return null
         clipsStamp = stamp
         thumbs.clear()
-        return ClipHistory(File(filesDir, CLIPS), clipImages()).also { clips = it }
+        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock).also { clips = it }
     }
 
     /** The history's images, in credential-encrypted storage beside it. */
@@ -860,7 +864,7 @@ class XrnkeyService :
         if (!options.clipboard) return
         if (ClipHistory.keep(text, sensitive, inPassword)) {
             val kept = text.toString().take(MAX_CLIP)
-            history()?.add(kept, System.currentTimeMillis())
+            history()?.add(kept, clock())
             showClips()
             offerCopied(kept)
             return
@@ -881,7 +885,7 @@ class XrnkeyService :
             if (stored != null) {
                 handler.post {
                     if (images.file(stored.name).isFile) {
-                        history()?.addImage(stored.name, stored.mime, System.currentTimeMillis())
+                        history()?.addImage(stored.name, stored.mime, clock())
                         showClips()
                     }
                 }
@@ -911,12 +915,21 @@ class XrnkeyService :
         showStrip()
     }
 
-    /** The panel shows the history as it is now; thumbnails of images gone from it are let go. */
+    /**
+     * The panel shows the history as it is now; thumbnails of images gone from it are let go.
+     * Reading it drops the unpinned clips an hour old ([ClipHistory.LIFE]), and the next one to
+     * go is timed, so a clip goes on the hour though nothing reads the history then.
+     */
     private fun showClips() {
-        val now = history()?.clips.orEmpty()
+        val history = history()
+        val now = history?.clips.orEmpty()
         thumbs.keys.retainAll(now.mapNotNull { it.image }.toSet())
         clipPanel?.clips = now
+        handler.removeCallbacks(clipsExpire)
+        history?.nextExpiry()?.let { handler.postDelayed(clipsExpire, (it - clock()).coerceAtLeast(0L)) }
     }
+
+    private val clipsExpire = Runnable { showClips() }
 
     private fun showClipboard() {
         val panel = clipPanel ?: return
@@ -1071,6 +1084,9 @@ class XrnkeyService :
 
         /** For the tests: copied images kept right away, not on the worker thread. */
         internal var imageWork: ((Runnable) -> Unit)? = null
+
+        /** The time clips are copied at and go by (ms); the tests set their own. */
+        internal var clock: () -> Long = System::currentTimeMillis
 
         /** The clipboard images' FileProvider, after the package name (the manifest's authority). */
         const val IMAGES_AUTHORITY = ".clips"
