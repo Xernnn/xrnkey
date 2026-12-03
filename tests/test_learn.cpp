@@ -251,3 +251,64 @@ TEST_CASE("chat typed as itself gives way to its syllable where the words before
     CHECK(m.type("hix ") == "hix ");
     CHECK(m.type("ddi hix ") == "đi hix ");
 }
+
+// The laptop's personal words: user-dict.txt (the phone's words, which xk-sync brings, and the
+// laptop's own, which xk-dict adds) and the phone's word pairs (xk-sync's word-pairs.txt), read
+// into one table, so a pair the owner taught the phone decides on the laptop too.
+TEST_CASE("the laptop reads user-dict.txt and the phone's pairs into one table", "[learn][laptop]") {
+    Setup m;
+    const std::string dict = tmp("user-dict.txt"), pairs = tmp("word-pairs.txt");
+    std::ofstream(dict) << "# a comment\n"
+                           "tủn\t2000\n"        // from the phone: typed twice there
+                           "Xern\t3000\n"       // added on the laptop, as the owner wrote it
+                           "từ mới\t9000\n"     // a phrase, which is no pair
+                           "C++\t5000\n"        // no word the models have
+                           "nofreq\t\nneg\t-3\n";
+    std::ofstream(pairs) << "# xk-sync: the phone's word pairs\n"
+                            "ngắn tủn\t2\n";
+    CHECK(m.type("ngawns turn ") == "ngắn turn ");  // the models alone
+    REQUIRE(xk_user_merge(m.user, dict.c_str(), XK_USER_DICT) == 2);
+    CHECK(m.type("ngawns turn ") == "ngắn turn ");  // a word alone pushes nothing anywhere
+    REQUIRE(xk_user_merge(m.user, pairs.c_str(), XK_USER_FILE) == 1);
+    CHECK(m.type("ngawns turn ") == "ngắn tủn ");
+    CHECK(m.type("your turn ") == "your turn ");  // after an English word, still English
+    CHECK(xk_user_count(m.user, nullptr, "tủn") == 2.0);
+    CHECK(xk_user_count(m.user, nullptr, "xern") == 3.0);
+    CHECK(xk_user_count(m.user, "từ", "mới") == 0.0);
+    CHECK(xk_user_count(m.user, nullptr, "từ mới") == 0.0);
+
+    // Read again (the next reload), nothing doubles: the same word from both sides is one word.
+    REQUIRE(xk_user_merge(m.user, dict.c_str(), XK_USER_DICT) == 2);
+    REQUIRE(xk_user_merge(m.user, pairs.c_str(), XK_USER_FILE) == 1);
+    CHECK(xk_user_count(m.user, nullptr, "tủn") == 2.0);
+    CHECK(xk_user_count(m.user, "ngắn", "tủn") == 2.0);
+
+    // Where both have a word, the larger count stays, whichever comes first; neither wipes the
+    // other's words.
+    const std::string learned = tmp("laptop-learned.txt");
+    std::ofstream(learned) << "tủn\t5\nkhéo\t4\nngắn tủn\t1\n";
+    REQUIRE(xk_user_merge(m.user, learned.c_str(), XK_USER_FILE) == 3);
+    CHECK(xk_user_count(m.user, nullptr, "tủn") == 5.0);
+    CHECK(xk_user_count(m.user, nullptr, "khéo") == 4.0);
+    CHECK(xk_user_count(m.user, nullptr, "xern") == 3.0);
+    CHECK(xk_user_count(m.user, "ngắn", "tủn") == 2.0);
+
+    // A file that doesn't read changes nothing.
+    CHECK(xk_user_merge(m.user, tmp("missing.txt").c_str(), XK_USER_DICT) == -1);
+    CHECK(xk_user_count(m.user, nullptr, "tủn") == 5.0);
+    CHECK(xk_user_merge(m.user, dict.c_str(), 7) == -1);
+}
+
+TEST_CASE("a word removed from user-dict.txt takes the phone's pairs with it", "[learn][laptop]") {
+    Setup m;
+    const std::string dict = tmp("user-dict-removed.txt"), pairs = tmp("word-pairs-removed.txt");
+    std::ofstream(dict) << "ngắn\t4000\n";  // "tủn" was removed here (xk-dict remove)
+    std::ofstream(pairs) << "ngắn tủn\t2\n<s> ngắn\t3\n";  // the phone hasn't synced since
+    REQUIRE(xk_user_merge(m.user, dict.c_str(), XK_USER_DICT) == 1);
+    REQUIRE(xk_user_merge(m.user, pairs.c_str(), XK_USER_FILE) == 2);
+    CHECK(m.type("ngawns turn ") == "ngắn tủn ");
+    xk_user_keep_pairs_of_words(m.user);
+    CHECK(xk_user_count(m.user, "ngắn", "tủn") == 0.0);
+    CHECK(xk_user_count(m.user, "<s>", "ngắn") == 3.0);
+    CHECK(m.type("ngawns turn ") == "ngắn turn ");
+}
