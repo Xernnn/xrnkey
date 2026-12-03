@@ -1098,6 +1098,55 @@ TEST_CASE("the words before decide whether keys are English or Vietnamese",
     }
 }
 
+/* The owner's words in user-dict.txt (xk-sync's and xk-dict's) and the
+ * phone's word pairs in word-pairs.txt (xk-sync's), as those tools write
+ * them. */
+void writePersonal(const std::string &dict, const std::string &pairs) {
+    const std::string dir = std::string(std::getenv("XDG_DATA_HOME")) + "/xrnkey";
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/user-dict.txt") << dict;
+    std::ofstream(dir + "/word-pairs.txt") << pairs;
+}
+
+TEST_CASE("a pair the phone learned decides on the laptop too", "[personal]") {
+    // "list" is also the keys of "lít", and after "cái" the models pick
+    // "lít". The owner writes "cái list" on the phone, which learned the
+    // pair; xk-sync brings it here and has Fcitx5 reload.
+    for (const char *instant : {"False", "True"}) {
+        INFO("InstantCommit=" << instant);
+        writePersonal("", "");
+        configure({{"InstantCommit", instant}});
+        gInstance->reloadConfig();
+        auto app = std::string(instant) == "True" ? instantApp() : preeditApp();
+        {
+            FakeClient c(app);
+            c.type("cais list ");
+            CHECK(c.text() == "cái lít ");
+        }
+        writePersonal("# xrnkey user dictionary\nlist\t3000\nXern\t2000\ntừ mới\t9000\n",
+                      "cái list\t3\n");
+        gInstance->reloadConfig(); /* what fcitx5-remote -r does */
+        for (auto [keys, want] : std::vector<std::pair<const char *, const char *>>{
+                 {"cais list ", "cái list "}, {"hai list ", "hai lít "},
+                 {"my list ", "my list "}, {"ngawns turn ", "ngắn tủn "}}) {
+            FakeClient c(app);
+            c.type(keys);
+            INFO(keys);
+            CHECK(c.text() == want);
+        }
+        /* xk-dict remove list: the word goes, and its pairs with it, from
+         * the next field (no reload needed), before the phone syncs. */
+        writePersonal("Xern\t2000\n", "cái list\t3\n");
+        {
+            FakeClient c(app);
+            c.type("cais list ");
+            CHECK(c.text() == "cái lít ");
+        }
+    }
+    writePersonal("", "");
+    gInstance->reloadConfig();
+}
+
 void writeMacros(const std::string &content) {
     const std::string dir = std::string(std::getenv("XDG_DATA_HOME")) + "/xrnkey";
     std::filesystem::create_directories(dir);
