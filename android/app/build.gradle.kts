@@ -131,7 +131,10 @@ abstract class CheckApkModels : DefaultTask() {
 
 android {
     namespace = "com.xern.xrnkey"
-    compileSdk = 35
+    // core-ktx 1.19 asks for 37 and Compose 1.13 for 37.1 or later.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     ndkVersion = "27.1.12297006"
 
     defaultConfig {
