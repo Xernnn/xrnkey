@@ -1509,9 +1509,12 @@ is off until the owner turns it on.
   and a deletion.
 - **The laptop.** `xk-sync` (in `cli-tools/`, run every hour by the systemd user timer
   `xk-sync.timer`) merges the single words, in lower case, into `user-dict.txt`, as
-  1000 × the phone's count; phrases and capitalised entries there stay on the laptop, and the
-  phone's word pairs stay off it. Words added or removed with `xk-dict` go back to the phone the
-  same way.
+  1000 × the phone's count; phrases and capitalised entries there stay on the laptop. Words added
+  or removed with `xk-dict` go back to the phone the same way. The phone's word pairs come one way,
+  into `word-pairs.txt` (`prev word<TAB>count`); the addon reads both into the models' personal
+  words (`xk_user_merge`, the larger count where both have a word), so the pairs decide the
+  English/Vietnamese choice there as here. A pair whose word has left `user-dict.txt` doesn't
+  count. The laptop learns nothing itself yet.
 - **Not synced**: the Japanese history (the laptop has no Japanese keyboard, and its entries carry
   a recency order and the dictionary's part-of-speech ids, which a count merge would scramble), the
   hidden suggestions, the shortcuts and the clipboard. Shortcuts still move as a file in the
