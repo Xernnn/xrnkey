@@ -3,6 +3,7 @@ package com.xern.xrnkey
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Looper
 import android.os.PersistableBundle
 import android.text.InputType
 import android.view.View.MeasureSpec
@@ -21,18 +22,23 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
 class ClipboardTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    /** The clips below were copied in the minutes before this (ClipHistory.LIFE is an hour). */
+    private val soon = { 1_000L }
+
     @Test
     fun historyIsNewestFirstKeepsPinsAndSurvivesARestart() {
         val f = File(tmp.root, "clips.tsv")
-        val h = ClipHistory(f)
+        val h = ClipHistory(f, clock = soon)
         h.add("Hẹn 7 giờ\nở quán cũ", 1)
         h.add("tab\there \\ back", 2)
         h.add("Hẹn 7 giờ\nở quán cũ", 3)  // copied again: to the top, once
@@ -42,12 +48,81 @@ class ClipboardTest {
         h.clear()
         assertEquals(listOf(Clip("tab\there \\ back", 2, pinned = true)), h.clips)
         h.add("mới", 5)
-        assertEquals(h.clips, ClipHistory(f).clips)
+        assertEquals(h.clips, ClipHistory(f, clock = soon).clips)
         repeat(ClipHistory.MAX + 5) { h.add("clip $it", 10L + it) }
         assertEquals(ClipHistory.MAX + 1, h.clips.size)  // the pinned one stays on top of the limit
         assertTrue(h.clips.any { it.pinned })
         h.delete("tab\there \\ back")
-        assertFalse(ClipHistory(f).clips.any { it.pinned })
+        assertFalse(ClipHistory(f, clock = soon).clips.any { it.pinned })
+    }
+
+    /**
+     * Unpinned clips go an hour after they were copied, as in Gboard: a one-time code or an
+     * account number copied from a chat that doesn't mark it sensitive stayed for weeks (50 texts
+     * of history). Pinned clips stay. The times are a made-up clock's.
+     */
+    @Test
+    fun unpinnedClipsGoAnHourAfterTheyWereCopied() {
+        val start = 1_700_000_000_000L
+        var now = start
+        val f = File(tmp.root, "clips.tsv")
+        val h = ClipHistory(f, clock = { now })
+        h.add("482913", now)  // a made-up one-time code
+        h.add("Hẹn 7 giờ", now + 1_000)
+        h.pin("Hẹn 7 giờ", true)
+        now += 20 * 60_000L
+        h.add("0901 234 567", now)
+        assertEquals(start + ClipHistory.LIFE, h.nextExpiry())
+        now = start + ClipHistory.LIFE - 1
+        assertEquals(listOf("0901 234 567", "Hẹn 7 giờ", "482913"), h.clips.map { it.text })
+        now += 1
+        assertEquals(listOf("0901 234 567", "Hẹn 7 giờ"), h.clips.map { it.text })
+        assertFalse(f.readText().contains("482913"))  // gone from the file too
+        assertEquals(start + 20 * 60_000L + ClipHistory.LIFE, h.nextExpiry())
+        // Read again after a restart, an hour on: only the pinned one.
+        now += ClipHistory.LIFE
+        assertEquals(listOf("Hẹn 7 giờ"), ClipHistory(f, clock = { now }).clips.map { it.text })
+        assertEquals(listOf("Hẹn 7 giờ"), h.clips.map { it.text })
+        assertEquals(null, h.nextExpiry())
+        // A clip dated more than an hour ahead (the clock was put back since) goes too.
+        h.add("ahead", now + 2 * ClipHistory.LIFE)
+        assertEquals(listOf("Hẹn 7 giờ"), h.clips.map { it.text })
+        // Unpinned, the last one goes on its hour as well.
+        h.pin("Hẹn 7 giờ", false)
+        assertTrue(h.clips.isEmpty())
+    }
+
+    /**
+     * The keyboard drops a clip on its hour though nothing opens the panel: the clip copied at
+     * the made-up clock's start is gone from the file once an hour has passed on the keyboard's
+     * own timer, and the one copied later stays until its own hour.
+     */
+    @Test
+    fun theKeyboardDeletesAClipOnItsHour() {
+        var now = 1_700_000_000_000L
+        XrnkeyService.clock = { now }
+        try {
+            val s = service()
+            s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            val file = File(s.filesDir, "clips.tsv")
+            copy("482913")
+            shadowOf(Looper.getMainLooper()).idle()
+            now += 30 * 60_000L
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(30))
+            copy("0901 234 567")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(file.readText().contains("482913"))
+            now += 30 * 60_000L
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(30))
+            assertFalse(file.readText().contains("482913"))
+            assertTrue(file.readText().contains("0901 234 567"))
+            now += 30 * 60_000L
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(30))
+            assertFalse(file.readText().contains("0901 234 567"))
+            s.onDestroy()
+        } finally {
+            XrnkeyService.clock = System::currentTimeMillis
+        }
     }
 
     private fun service(): XrnkeyService = Robolectric.setupService(XrnkeyService::class.java)

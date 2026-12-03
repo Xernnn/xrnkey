@@ -2,6 +2,7 @@ package com.xern.xrnkey.clip
 
 import com.xern.xrnkey.Durable
 import java.io.File
+import kotlin.math.abs
 
 /**
  * One clip: its text, when it was copied (ms), and whether it is pinned. An image's clip has no
@@ -26,10 +27,15 @@ data class Clip(
 /**
  * The clipboard history, kept only on the phone: in a file in the keyboard's own
  * credential-encrypted storage, so it can't be read before the first unlock and never leaves
- * the phone. Newest first; pinned clips stay until deleted, the others go after [MAX] newer
- * texts (or [ClipImages.MAX] newer images) or on [clear]. An image's file goes with its clip.
+ * the phone. Newest first; pinned clips stay until deleted, the others go [LIFE] after they were
+ * copied (by [clock]), after [MAX] newer texts (or [ClipImages.MAX] newer images), or on [clear].
+ * An image's file goes with its clip.
  */
-class ClipHistory(private val file: File?, private val images: ClipImages? = null) {
+class ClipHistory(
+    private val file: File?,
+    private val images: ClipImages? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     private val list = mutableListOf<Clip>()
 
     init {
@@ -43,9 +49,27 @@ class ClipHistory(private val file: File?, private val images: ClipImages? = nul
             if (list.removeAll { it.image != null && it.image !in kept }) save()
             images.keepOnly(list.mapNotNull { it.image }.toSet())
         }
+        expire()
     }
 
-    val clips: List<Clip> get() = list.toList()
+    val clips: List<Clip>
+        get() {
+            expire()
+            return list.toList()
+        }
+
+    /**
+     * Deletes the unpinned clips copied [LIFE] or longer ago, as Gboard does: a code or an
+     * account number copied from a chat that doesn't mark it sensitive doesn't stay for weeks.
+     * A clip from more than [LIFE] ahead (the clock was put back) goes too.
+     */
+    fun expire() {
+        val now = clock()
+        if (drop { !it.pinned && abs(now - it.time) >= LIFE }) save()
+    }
+
+    /** When the next unpinned clip is due to go ([clock]'s time), or null with none. */
+    fun nextExpiry(): Long? = list.filter { !it.pinned }.minOfOrNull { it.time + LIFE }
 
     /** A newly copied text: to the top (once), unless it is blank. */
     fun add(text: String, time: Long) {
@@ -60,6 +84,7 @@ class ClipHistory(private val file: File?, private val images: ClipImages? = nul
     }
 
     private fun put(clip: Clip) {
+        expire()
         val old = list.firstOrNull { it.key == clip.key }
         list.removeAll { it.key == clip.key }
         list.add(0, clip.copy(pinned = old?.pinned ?: false))
@@ -103,6 +128,9 @@ class ClipHistory(private val file: File?, private val images: ClipImages? = nul
 
     companion object {
         const val MAX = 50
+
+        /** How long an unpinned clip is kept: an hour, as in Gboard. */
+        const val LIFE = 60 * 60 * 1000L
 
         /** A text clip's line: pinned, time, the text escaped. An image's: `img`, pinned, time, file, type. */
         private fun encode(c: Clip): String {

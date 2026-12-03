@@ -255,7 +255,7 @@ class SettingsPagesTest {
     @Test
     fun clearingTheClipboardHistoryEmptiesItForTheKeyboard() {
         val file = File(rule.activity.filesDir, XrnkeyService.CLIPS)
-        ClipHistory(file).add("made-up clip", 1)
+        ClipHistory(file).add("made-up clip", System.currentTimeMillis())
         val before = OnDevice.clipsStamp(prefs())
         rule.onNodeWithText("Clipboard").performClick()
         rule.onNodeWithText("Clear history").performClick()
