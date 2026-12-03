@@ -1341,8 +1341,9 @@ keep passing.
   - The package is `com.xern.xrnkey`. The system lists the keyboard as "xrnkey", because the
     OS needs text.
   - `android/` is a Gradle project copied from the family's smallest app setup (`xrn-android-app`
-    skill): AGP 9, Kotlin 2.4, compileSdk and targetSdk 35, minSdk 26, Java 17, and release builds
-    with R8.
+    skill): AGP 9, Kotlin 2.5, compileSdk 37.2 and targetSdk 37, minSdk 26, Java 17, and release
+    builds with R8. The native libraries are linked for 16 KB memory pages, which every APK build
+    checks.
 - **Font**: MiSans Latin VF from `res/font/`, credited in the README. The key glyphs use regular
   weight.
 - **Before first unlock**: the service is `directBootAware`, so it types with the shipped model.
