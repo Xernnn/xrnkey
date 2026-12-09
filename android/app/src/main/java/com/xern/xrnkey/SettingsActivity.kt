@@ -895,6 +895,7 @@ class SettingsActivity : ComponentActivity() {
             var confirm by remember { mutableStateOf(false) }
             Card {
                 Toggle("History", o.clipboard) { set(o.copy(clipboard = it)) }
+                Choice("Keep", listOf("1 h", "1 day"), if (o.clipDay) 1 else 0) { set(o.copy(clipDay = it == 1)) }
                 Action("Clear history") { confirm = true }
             }
             if (confirm) {
