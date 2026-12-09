@@ -118,14 +118,24 @@ class KeyboardView(context: Context) : View(context) {
     /** Sliding along the space bar moves the cursor. */
     var spaceSwipe = true
     /**
-     * Holding the comma opens a menu to slide to: ⌨ (Android's keyboard menu), then each of
-     * [languages], as on Laban Key's globe.
+     * Holding the comma opens a T-shaped menu to slide to ([menuForms]): the language in use
+     * under the finger, the other of Vietnamese and English to its right, ⌨ (Android's keyboard
+     * menu) to its left, and the rest of [languages] above it.
      */
     var commaHold = true
 
     /** The keyboard's language ("vi", "en", ...): the space bar says which. */
     var language = "vi"
-        set(value) { if (field != value) { field = value; relayout() } }
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value == "vi" || value == "en") latin = value
+                relayout()
+            }
+        }
+
+    /** The last of Vietnamese and English in use: the one the menu offers back from Japanese. */
+    private var latin = "vi"
 
     /** The languages the comma's menu offers, in its order. */
     var languages = listOf("vi", "en")
@@ -293,7 +303,7 @@ class KeyboardView(context: Context) : View(context) {
      */
     private class Popup(
         val forms: List<String>, val cells: List<RectF>, val dx: Float, val dy: Float,
-        /** The comma's menu: its forms are choices, not text. */
+        /** The comma's menu: its forms are choices, not text, its cells a T ([menuCells]). */
         val menu: Boolean = false,
     ) {
         val bounds: List<FloatArray> = cells.map { floatArrayOf(it.left, it.top, it.right, it.bottom) }
@@ -319,13 +329,7 @@ class KeyboardView(context: Context) : View(context) {
         val home = PopupGrid.home(n, h.rect.left, h.rect.right, cw, width.toFloat())
         val left = (h.rect.left - home * cw).coerceIn(0f, maxOf(0f, width - columns * cw))
         val top = (h.rect.centerY() - ch / 2 - (rows - 1) * ch).coerceIn(0f, maxOf(0f, height - rows * ch))
-        val cells = if (menu) {
-            // The comma's menu: one row from over the key, to the right, in its order.
-            val start = h.rect.centerX() - cw / 2
-            val first = start.coerceIn(0f, maxOf(0f, width - n * cw))
-            val y = (h.rect.centerY() - ch / 2).coerceIn(0f, maxOf(0f, height - ch))
-            List(n) { i -> RectF(first + i * cw, y, first + (i + 1) * cw, y + ch) }
-        } else PopupGrid.cells(n, home).map { (c, r) ->
+        val cells = if (menu) menuCells(h, n, cw, ch) else PopupGrid.cells(n, home).map { (c, r) ->
             val x = left + c * cw
             val y = top + (rows - 1 - r) * ch
             RectF(x, y, x + cw, y + ch)
@@ -334,10 +338,51 @@ class KeyboardView(context: Context) : View(context) {
         popupChoice = 0
     }
 
+    /**
+     * The comma's menu as a T over the key: the first cell over it, the second to its right, the
+     * third to its left, the rest stacked above the first. The whole T moves to stay inside the
+     * keyboard (🌐 is at its left edge); the finger still starts on the first cell.
+     */
+    private fun menuCells(h: Hit, n: Int, cw: Float, ch: Float): List<RectF> {
+        val up = maxOf(0, n - 3)
+        val x = (h.rect.centerX() - cw / 2).coerceIn(if (n > 2) cw else 0f, maxOf(0f, width - (if (n > 1) 2 else 1) * cw))
+        val y = (h.rect.centerY() - ch / 2).coerceIn(up * ch, maxOf(up * ch, height - ch))
+        return List(n) { i ->
+            when (i) {
+                0 -> RectF(x, y, x + cw, y + ch)
+                1 -> RectF(x + cw, y, x + 2 * cw, y + ch)
+                2 -> RectF(x - cw, y, x, y + ch)
+                else -> RectF(x, y - (i - 2) * ch, x + cw, y - (i - 3) * ch)
+            }
+        }
+    }
+
+    /**
+     * What the comma's menu offers, in [menuCells]' order: the language in use, the other of
+     * Vietnamese and English (the last of them in use, from Japanese), ⌨, then the rest of
+     * [languages] in their order. The language in use is under the finger, so a lift there
+     * changes nothing, and a slide right switches between Vietnamese and English.
+     */
+    fun menuForms(): List<String> {
+        val other = if (language == "vi") "en" else if (language == "en") "vi" else latin
+        val rest = languages.filter { it != language && it != other }
+        fun label(code: String) = LANGUAGE_LABELS[code] ?: code
+        return listOf(label(language), label(other), KEYBOARD_MENU) + rest.map(::label)
+    }
+
     private fun drawPopup(canvas: Canvas, p: Popup) {
-        val box = RectF(p.cells.minOf { it.left }, p.cells.minOf { it.top }, p.cells.maxOf { it.right }, p.cells.maxOf { it.bottom })
         fill.color = palette.preview
-        canvas.drawRoundRect(box, 10 * dp, 10 * dp, fill)
+        if (p.menu) {
+            // The T: its bar (the first three cells) and its stem (the first and those above).
+            val bar = p.cells.take(3)
+            val stem = listOf(p.cells[0]) + p.cells.drop(3)
+            for (part in listOf(bar, stem)) {
+                canvas.drawRoundRect(RectF(part.minOf { it.left }, part.minOf { it.top }, part.maxOf { it.right }, part.maxOf { it.bottom }), 10 * dp, 10 * dp, fill)
+            }
+        } else {
+            val box = RectF(p.cells.minOf { it.left }, p.cells.minOf { it.top }, p.cells.maxOf { it.right }, p.cells.maxOf { it.bottom })
+            canvas.drawRoundRect(box, 10 * dp, 10 * dp, fill)
+        }
         p.forms.forEachIndexed { i, v ->
             val r = RectF(p.cells[i]).apply { inset(3 * dp, 3 * dp) }
             if (i == popupChoice) {
@@ -1022,8 +1067,8 @@ class KeyboardView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** The comma's (and 🌐's) menu over a key: ⌨, then the languages. */
-    private fun openMenu(h: Hit) = openPopup(h, listOf(KEYBOARD_MENU) + languages.map { LANGUAGE_LABELS[it] ?: it }, menu = true)
+    /** The comma's (and 🌐's) menu over a key, a T ([menuForms]). */
+    private fun openMenu(h: Hit) = openPopup(h, menuForms(), menu = true)
 
     private fun closeMenu() {
         menuOpen = false
@@ -1037,8 +1082,7 @@ class KeyboardView(context: Context) : View(context) {
         val p = popup ?: return closeMenu()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val box = RectF(p.cells.first().left, p.cells.minOf { it.top }, p.cells.last().right, p.cells.maxOf { it.bottom })
-                menuFinger = box.contains(e.x, e.y)
+                menuFinger = p.cells.any { it.contains(e.x, e.y) }
                 if (menuFinger) {
                     popupChoice = PopupGrid.nearest(p.bounds, e.x, e.y)
                     invalidate()

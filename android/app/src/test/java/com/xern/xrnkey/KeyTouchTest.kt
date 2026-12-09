@@ -128,29 +128,64 @@ class KeyTouchTest {
     }
 
     /**
-     * Holding the comma opens its menu over it, as Laban Key's globe does: ⌨ under the finger,
-     * then the languages to its right. Lifting on ⌨ opens Android's keyboard menu; sliding to a
-     * language and lifting switches to it; the one in use does nothing. Nothing is typed.
+     * Holding the comma opens a T over it: the language in use under the finger, the other of
+     * VI and EN to its right, ⌨ to its left, Japanese above (JA, then あ). A lift where it opened
+     * changes nothing; a slide of a key right and a lift switches between VI and EN; left, Android's
+     * keyboard menu; up a cell (44 dp, 132 px), JA, two, あ. Nothing is typed. It used to be one
+     * row from ⌨ under the finger, so a hold and a lift opened Android's menu.
      */
     @Test
-    fun holdingTheCommaOpensTheKeyboardAndLanguageMenu() {
-        val v = keyboard()
+    fun holdingTheCommaOpensATOfTheLanguages() {
+        val v = keyboard { languages = listOf("vi", "en", "ja", "ja-flick") }
         touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
         hold(450)
-        assertEquals(listOf(KeyboardView.KEYBOARD_MENU, "VI", "EN"), v.popupForms)
-        assertEquals(KeyboardView.KEYBOARD_MENU, v.popupChosen)
+        assertEquals(listOf("VI", "EN", KeyboardView.KEYBOARD_MENU, "JA", "あ"), v.popupForms)
+        assertEquals("VI", v.popupChosen)
         shot("comma-menu-dark", v)
         touch(v, MotionEvent.ACTION_UP, 216f, spaceY)
-        assertEquals(listOf("keyboards"), events)
-        events.clear()
-        for ((dx, want) in listOf(108f to emptyList(), 216f to listOf("language en"))) {
-            touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
-            hold(450)
-            touch(v, MotionEvent.ACTION_MOVE, 216f + dx, spaceY)
-            touch(v, MotionEvent.ACTION_UP, 216f + dx, spaceY)
-            assertEquals(want, events)
+        assertEquals(emptyList<String>(), events)
+        for ((d, want) in listOf(
+            (108f to 0f) to "language en",
+            (-108f to 0f) to "keyboards",
+            (0f to -132f) to "language ja",
+            (0f to -264f) to "language ja-flick",
+            (40f to -20f) to null,  // still nearest the middle: nothing
+        )) {
+            holdAndLift(v, 216f, spaceY, d.first, d.second)
+            assertEquals("$d", listOfNotNull(want), events)
             events.clear()
         }
+        // With EN in use, EN is under the finger and VI to the right.
+        v.language = "en"
+        touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
+        hold(450)
+        assertEquals(listOf("EN", "VI", KeyboardView.KEYBOARD_MENU, "JA", "あ"), v.popupForms)
+        touch(v, MotionEvent.ACTION_MOVE, 324f, spaceY)
+        assertEquals("VI", v.popupChosen)
+        shot("comma-menu-en-dark", v)
+        touch(v, MotionEvent.ACTION_UP, 324f, spaceY)
+        assertEquals(listOf("language vi"), events)
+        events.clear()
+        // From Japanese, the right offers back the last of VI and EN in use.
+        v.language = "ja"
+        touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
+        hold(450)
+        assertEquals(listOf("JA", "EN", KeyboardView.KEYBOARD_MENU, "VI", "あ"), v.popupForms)
+        touch(v, MotionEvent.ACTION_CANCEL, 216f, spaceY)
+    }
+
+    /** Without Japanese the T is its bar: the language in use, the other, ⌨. */
+    @Test
+    fun theCommasMenuWithoutJapaneseIsItsBar() {
+        val v = keyboard()
+        holdAndLift(v, 216f, spaceY)
+        assertEquals(emptyList<String>(), events)
+        touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
+        hold(450)
+        assertEquals(listOf("VI", "EN", KeyboardView.KEYBOARD_MENU), v.popupForms)
+        touch(v, MotionEvent.ACTION_MOVE, 216f, spaceY - 264f)  // up, where nothing is: the nearest
+        assertEquals("VI", v.popupChosen)
+        touch(v, MotionEvent.ACTION_CANCEL, 216f, spaceY)
     }
 
     private fun holdAndLift(v: KeyboardView, x: Float, y: Float, dx: Float = 0f, dy: Float = 0f) {
