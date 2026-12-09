@@ -210,8 +210,10 @@ class KeyboardView(context: Context) : View(context) {
     private fun relayout() {
         val rows = Layouts.rows(page, shift, numberRow, holdDigits, pad, home, emoticons = emoticonRow, kana = kana, english = language == "en")
         val w = width.toFloat()
-        // A pad has no strip: its rows share the whole height.
-        val first = if (page.isPad) 0f else stripHeight
+        // Every page has the strip, a field's pad too: the keys share the letters' room, so a
+        // pad's keys are no bigger than the symbols' number pad's (as on Laban Key). A pad
+        // spread over the strip's height too had keys 86 dp tall to the letters' 61.
+        val first = stripHeight
         val room = height - first
         // The letters and the symbols have Laban Key's grid; the pads share the height equally.
         val grid = !page.isPad && !page.isFlick && rows.size == keyRows()
@@ -250,15 +252,13 @@ class KeyboardView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(palette.background)
-        if (!page.isPad) {
-            fill.color = palette.strip
-            canvas.drawRect(0f, 0f, width.toFloat(), stripHeight, fill)
-            when (val s = strip) {
-                Strip.Tools -> drawTools(canvas)
-                is Strip.Candidates -> drawCandidates(canvas, s)
-                is Strip.Search -> drawSearch(canvas, s)
-                is Strip.Copied -> drawCopied(canvas, s)
-            }
+        fill.color = palette.strip
+        canvas.drawRect(0f, 0f, width.toFloat(), stripHeight, fill)
+        when (val s = strip) {
+            Strip.Tools -> drawTools(canvas)
+            is Strip.Candidates -> drawCandidates(canvas, s)
+            is Strip.Search -> drawSearch(canvas, s)
+            is Strip.Copied -> drawCopied(canvas, s)
         }
         // A kana key under its guide isn't lit itself: the guide's middle is.
         for (h in hits) drawKey(canvas, h, h === pressed && !holdFired && !(keyPreview && h.key.kind == KeyKind.KANA))
@@ -1184,6 +1184,9 @@ class KeyboardView(context: Context) : View(context) {
      * home row is inset half a key at each end, and a tap left of a or right of l typed nothing;
      * on the reference (AOSP's keyboard) the end keys reach the screen's edges.
      */
+    /** Where the first key labelled [label] is drawn (for the tests). */
+    internal fun faceOf(label: String): RectF? = hits.firstOrNull { it.key.label == label }?.face
+
     private fun hitAt(x: Float, y: Float): Hit? = hits.firstOrNull { it.rect.contains(x, y) }
         ?: hits.filter { y >= it.rect.top && y < it.rect.bottom }.minByOrNull { h ->
             when {
@@ -1249,7 +1252,7 @@ class KeyboardView(context: Context) : View(context) {
                 val i = e.actionIndex
                 val x = e.getX(i)
                 val y = e.getY(i)
-                if (!page.isPad && y < stripHeight) {
+                if (y < stripHeight) {
                     toggleKey = null
                     if (strip is Strip.Candidates) {
                         // Taken when it lifts: a slide up opens the panel instead.

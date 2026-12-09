@@ -135,7 +135,7 @@ class LayoutTest {
         )
         assertTrue(Layouts.rows(Page.NUMPAD).all { r -> r.keys.all { it.width == 2f } })
         assertEquals(Layouts.rows(Page.NUMPAD), Layouts.rows(Page.NUMPAD, numberRow = false))
-        assertFalse(Page.NUMPAD.isPad)  // it keeps the strip, unlike a field's pad
+        assertFalse(Page.NUMPAD.isPad)  // the symbols reach it from any field
         assertEquals(KeyKind.NUMPAD, Layouts.rows(Page.SYMBOLS).last().keys[2].kind)
         assertEquals(KeyKind.NUMPAD, Layouts.rows(Page.MORE_SYMBOLS).last().keys[2].kind)
     }
