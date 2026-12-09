@@ -58,6 +58,8 @@ data class Options(
     /** "left" or "right": where the one-handed keyboard sits, kept while it is off. */
     val oneHandSide: String = "right",
     val clipboard: Boolean = true,
+    /** Unpinned clips are kept a day, not an hour. */
+    val clipDay: Boolean = false,
     val shortcuts: Boolean = true,
     /** "dark", "light" or "system". */
     val theme: String = "dark",
@@ -99,6 +101,7 @@ data class Options(
             .putBoolean("one_handed", oneHanded)
             .putString("one_hand_side", oneHandSide)
             .putBoolean("clipboard", clipboard)
+            .putBoolean("clip_day", clipDay)
             .putBoolean("shortcuts", shortcuts)
             .putString("palette", theme)
             .putBoolean("tools_hidden", toolsHidden)
@@ -156,6 +159,7 @@ data class Options(
                 oneHanded = p.getBoolean("one_handed", d.oneHanded),
                 oneHandSide = p.getString("one_hand_side", d.oneHandSide)!!.takeIf { it in listOf("left", "right") } ?: d.oneHandSide,
                 clipboard = p.getBoolean("clipboard", d.clipboard),
+                clipDay = p.getBoolean("clip_day", d.clipDay),
                 shortcuts = p.getBoolean("shortcuts", d.shortcuts),
                 theme = p.getString("palette", d.theme)!!.takeIf { it in listOf("dark", "light", "system") } ?: d.theme,
                 toolsHidden = p.getBoolean("tools_hidden", d.toolsHidden),

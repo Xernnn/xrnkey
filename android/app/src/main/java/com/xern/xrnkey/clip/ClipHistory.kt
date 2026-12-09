@@ -27,7 +27,7 @@ data class Clip(
 /**
  * The clipboard history, kept only on the phone: in a file in the keyboard's own
  * credential-encrypted storage, so it can't be read before the first unlock and never leaves
- * the phone. Newest first; pinned clips stay until deleted, the others go [LIFE] after they were
+ * the phone. Newest first; pinned clips stay until deleted, the others go [life] after they were
  * copied (by [clock]), after [MAX] newer texts (or [ClipImages.MAX] newer images), or on [clear].
  * An image's file goes with its clip.
  */
@@ -37,6 +37,9 @@ class ClipHistory(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val list = mutableListOf<Clip>()
+
+    /** How long an unpinned clip is kept: [LIFE] or [DAY], as the settings say. */
+    var life: Long = LIFE
 
     init {
         if (file != null && file.exists()) {
@@ -59,17 +62,17 @@ class ClipHistory(
         }
 
     /**
-     * Deletes the unpinned clips copied [LIFE] or longer ago, as Gboard does: a code or an
+     * Deletes the unpinned clips copied [life] or longer ago, as Gboard does: a code or an
      * account number copied from a chat that doesn't mark it sensitive doesn't stay for weeks.
-     * A clip from more than [LIFE] ahead (the clock was put back) goes too.
+     * A clip from more than [life] ahead (the clock was put back) goes too.
      */
     fun expire() {
         val now = clock()
-        if (drop { !it.pinned && abs(now - it.time) >= LIFE }) save()
+        if (drop { !it.pinned && abs(now - it.time) >= life }) save()
     }
 
     /** When the next unpinned clip is due to go ([clock]'s time), or null with none. */
-    fun nextExpiry(): Long? = list.filter { !it.pinned }.minOfOrNull { it.time + LIFE }
+    fun nextExpiry(): Long? = list.filter { !it.pinned }.minOfOrNull { it.time + life }
 
     /** A newly copied text: to the top (once), unless it is blank. */
     fun add(text: String, time: Long) {
@@ -131,6 +134,9 @@ class ClipHistory(
 
         /** How long an unpinned clip is kept: an hour, as in Gboard. */
         const val LIFE = 60 * 60 * 1000L
+
+        /** Or a day, where the settings say so. */
+        const val DAY = 24 * LIFE
 
         /** A text clip's line: pinned, time, the text escaped. An image's: `img`, pinned, time, file, type. */
         private fun encode(c: Clip): String {
