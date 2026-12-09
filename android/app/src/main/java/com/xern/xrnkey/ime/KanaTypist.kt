@@ -275,8 +275,7 @@ class KanaTypist(private val editor: Editor, private val converter: Converter) :
             }
             else -> {
                 context = null
-                editor.enter()
-                tail.append('\n')
+                if (editor.enter()) tail.append('\n')
             }
         }
     }
