@@ -65,6 +65,12 @@ FCITX_CONFIGURATION(
      * suggestion window over every word is noise for most typing. */
     Option<bool> predictionEnabled{this, "PredictionEnabled",
                                     _("Prediction Enabled"), false};
+    /* A word typed without marks that the language models read as
+     * accented ("khong") offers that reading first (Ctrl+1), as the phone's
+     * strip does; Space keeps the word as typed. Independent of
+     * PredictionEnabled, and only with the models installed. */
+    Option<bool> restoreSuggestion{this, "RestoreSuggestion",
+                                   _("Suggest the Accented Word"), true};
     /* Keys that pick suggestion 1-9 on the current page. Never plain
      * digits: those are text (mp3, a1, 2024) in Telex and tone marks in
      * VNI, and taking them for picks turned "ch1" into "chị". */

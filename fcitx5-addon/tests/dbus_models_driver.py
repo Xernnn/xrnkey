@@ -20,6 +20,19 @@ def typed(keys):
     return f.text
 
 
+def picked(keys):
+    """What a new field holds after `keys` and Ctrl+1 (the first suggestion)."""
+    f = d.Field(d.PREEDIT | d.FORMATTED | d.UNFOCUS_COMMIT | d.SURROUNDING)
+    f.type(keys)
+    one = ord("1")
+    control = 1 << 2
+    d.call(f.path, d.IC, "ProcessKeyEvent", "(uuubu)", (one, 0, control, False, 0), "(b)")
+    d.call(f.path, d.IC, "ProcessKeyEvent", "(uuubu)", (one, 0, control, True, 0), "(b)")
+    d.pump()
+    f.close()
+    return f.text
+
+
 def main():
     d.wait_for_fcitx5()
     # Without the models these give "my lít " and "tủn left " (the syllable always wins).
@@ -27,6 +40,12 @@ def main():
     d.expect("an English phrase stays English", typed("turn left "), "turn left ")
     d.expect("the same keys after a Vietnamese word are Vietnamese", typed("hai list "), "hai lít ")
     d.expect("Telex goes on as before", typed("dduowcj khoong "), "được không ")
+    # A word typed without marks: Space keeps it, Ctrl+1 takes the accented reading, the words
+    # before typed without marks read with it.
+    d.expect("Space keeps a word typed without marks", typed("toi khong "), "toi khong ")
+    d.expect("Ctrl+1 takes its accented reading", picked("khong"), "không")
+    d.expect("after words typed without marks", picked("toi khong biet"), "toi khong biết")
+    d.expect("an English word has none", picked("my list"), "my list")
     # The phone's personal words, as xk-sync leaves them, then fcitx5-remote -r: a pair the owner typed
     # twice on the phone decides here too, where the models alone pick the English word.
     d.expect("the models alone", typed("ngawns turn "), "ngắn turn ")

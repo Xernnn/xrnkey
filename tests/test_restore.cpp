@@ -210,3 +210,25 @@ TEST_CASE("Space still commits the word as typed", "[restore][suggest]") {
     CHECK(doc == "toi khong ");
     xk_state_free(s);
 }
+
+TEST_CASE("a picked suggestion is the word before the next one", "[restore][suggest]") {
+    Model m;
+    REQUIRE(m.vi != nullptr);
+    for (auto [pick, want] : std::vector<std::pair<const char*, const char*>>{{"cái", "bàn"}, {"chào", "bạn"}}) {
+        INFO(pick);
+        XKState* s = xk_state_new(XK_MODE_TELEX);
+        xk_state_set_models(s, m.lm);
+        for (char c : std::string("cai")) xk_process_key(s, static_cast<unsigned char>(c), 0);
+        xk_state_take_word(s, pick);  // the frontend put it in the field
+        char* gone = xk_state_get_preedit(s);
+        CHECK(std::string(gone).empty());
+        std::free(gone);
+        xk_process_key(s, ' ', 0);
+        for (char c : std::string("ban")) xk_process_key(s, static_cast<unsigned char>(c), 0);
+        char* out[1] = {nullptr};
+        REQUIRE(xk_state_restore_suggestions(s, out, 1) == 1);
+        CHECK(std::string(out[0]) == want);
+        std::free(out[0]);
+        xk_state_free(s);
+    }
+}
