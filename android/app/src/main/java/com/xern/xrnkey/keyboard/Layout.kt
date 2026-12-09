@@ -71,7 +71,7 @@ enum class Page {
     /** The symbol pages' number pad: digits in a grid with the strip above, for any field. */
     NUMPAD,
 
-    /** The pads, for number, phone and date fields: no strip, big keys. */
+    /** The pads, for number, phone and date fields: big keys under the strip, as every page has. */
     NUMBER, PHONE, DATETIME,
 
     /** The Japanese 12-key pad (flick input): kana in a 3 by 4 grid, function keys either side. */

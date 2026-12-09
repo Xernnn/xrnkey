@@ -40,8 +40,11 @@ interface Editor {
     /** Delete `codePoints` characters right before the cursor (no word in progress). */
     fun deleteBefore(codePoints: Int)
 
-    /** The field's Enter: a newline, or its action (send, search ...). */
-    fun enter()
+    /**
+     * The field's Enter: a new line, or its action (send, search ...). True when a new line went
+     * in at the cursor with this edit; false for an action, or a key the field applies later.
+     */
+    fun enter(): Boolean
 
     /** Up to `n` characters before the cursor ("" when the field doesn't say). */
     fun textBefore(n: Int): String
@@ -840,9 +843,12 @@ class Typist(
         run.clear()
         plain.clear()
         refused = null
-        editor.enter()
-        tail.append('\n')
-        pending.append('\n')
+        // Only a new line the field now shows: an action (Search, Send) leaves the text as it
+        // was, and this typist's copy, and so where it expects the cursor, must match it.
+        if (editor.enter()) {
+            tail.append('\n')
+            pending.append('\n')
+        }
         learnSettled(all = true)
     }
 

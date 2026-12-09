@@ -178,12 +178,32 @@ class XrnkeyService :
         override fun textAfter(n: Int): String =
             currentInputConnection?.getTextAfterCursor(n, 0)?.toString() ?: ""
 
-        override fun enter() {
+        /**
+         * The field's action where it has one (an unspecified one too, as Android's own
+         * sendKeyChar runs it); else a new line as text, in order with the edits before it, as
+         * AOSP's keyboard puts it in. The Enter key went to the app instead, which applied it
+         * after the editor had reported the word's commit: the keyboard took that report for a
+         * change under it, opened the word again, and its delete and compose landed after the
+         * new line, so "hello" ⏎ gave "hhello". Fields with no text (a terminal's TYPE_NULL)
+         * still get the key.
+         */
+        override fun enter(): Boolean {
             val info = currentInputEditorInfo
+            val ic = currentInputConnection ?: return false
             val action = info?.let { it.imeOptions and EditorInfo.IME_MASK_ACTION } ?: EditorInfo.IME_ACTION_NONE
-            val noAction = info == null || info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0 ||
-                action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED
-            if (noAction) sendKeyChar('\n') else currentInputConnection?.performEditorAction(action)
+            val newLine = info == null || info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0 ||
+                action == EditorInfo.IME_ACTION_NONE
+            return when {
+                !newLine -> {
+                    ic.performEditorAction(action)
+                    false
+                }
+                info == null || info.inputType == InputType.TYPE_NULL -> {
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                    false
+                }
+                else -> ic.commitText("\n", 1)
+            }
         }
     }
 
@@ -837,10 +857,7 @@ class XrnkeyService :
         if (!getSystemService(UserManager::class.java).isUserUnlocked) return null
         clipsStamp = stamp
         thumbs.clear()
-        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock).also {
-            it.life = clipLife()
-            clips = it
-        }
+        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock, clipLife()).also { clips = it }
     }
 
     /** How long an unpinned clip stays, as the settings say: an hour or a day. */

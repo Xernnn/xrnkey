@@ -70,9 +70,14 @@ class FakeEditor(initial: String = "") : Editor {
         log += "delete:$codePoints"
     }
 
-    override fun enter() {
-        committed.append('\n')
+    /** A field with an action ([action]) runs it and shows no new line. */
+    var action = false
+
+    override fun enter(): Boolean {
         log += "enter"
+        if (action) return false
+        committed.append('\n')
+        return true
     }
 
     override fun textBefore(n: Int): String = committed.takeLast(n).toString()

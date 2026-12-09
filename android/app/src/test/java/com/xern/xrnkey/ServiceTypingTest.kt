@@ -71,6 +71,198 @@ class ServiceTypingTest {
         }
     }
 
+    /**
+     * A field as an app's own thread runs it: a key the keyboard sends is queued and lands after
+     * the keyboard's batch of edits and after the editor has reported that batch, but before the
+     * keyboard's next writes (its reads of the field were answered before the key landed). An
+     * action may clear the field the same way, as chat apps do after Send.
+     */
+    private class AppThread(target: InputConnection, private val edit: EditText) : InputConnectionWrapper(target, true) {
+        private var depth = 0
+        private val queued = ArrayList<() -> Unit>()
+        var clearsOnAction = false
+        val actions = ArrayList<Int>()
+
+        /** What the app's thread had queued runs now. */
+        fun land() {
+            val q = queued.toList()
+            queued.clear()
+            q.forEach { it() }
+        }
+
+        private fun write() {
+            if (depth == 0) land()
+        }
+
+        override fun beginBatchEdit(): Boolean {
+            write()
+            depth++
+            return super.beginBatchEdit()
+        }
+
+        override fun endBatchEdit(): Boolean {
+            depth--
+            return super.endBatchEdit()
+        }
+
+        override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            write()
+            return super.commitText(text, newCursorPosition)
+        }
+
+        override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            write()
+            return super.setComposingText(text, newCursorPosition)
+        }
+
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+            write()
+            return super.deleteSurroundingText(beforeLength, afterLength)
+        }
+
+        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+            write()
+            return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+        }
+
+        override fun finishComposingText(): Boolean {
+            write()
+            return super.finishComposingText()
+        }
+
+        /** Enter goes to the field's key listener, which puts in a new line (a multi-line field). */
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            queued += { edit.dispatchKeyEvent(event) }
+            return true
+        }
+
+        override fun performEditorAction(editorAction: Int): Boolean {
+            actions += editorAction
+            if (clearsOnAction) queued += { edit.setText("") }
+            return true
+        }
+    }
+
+    /**
+     * A field that runs as [AppThread]: `multiLine` gives Enter a new line (the field says no
+     * action), else `action` (Search, Send ...).
+     */
+    private fun appField(multiLine: Boolean, action: Int = EditorInfo.IME_ACTION_DONE): Triple<XrnkeyService, EditText, AppThread> {
+        XrnkeyService.modelAssets = { name ->
+            val (at, length) = packed.places[name] ?: throw java.io.FileNotFoundException(name)
+            AssetFileDescriptor(ParcelFileDescriptor.open(packed.file, ParcelFileDescriptor.MODE_READ_ONLY), at, length)
+        }
+        val s = Robolectric.setupService(XrnkeyService::class.java)
+        XrnkeyService.modelAssets = null
+        val edit = EditText(RuntimeEnvironment.getApplication())
+        edit.inputType = InputType.TYPE_CLASS_TEXT or if (multiLine) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
+        if (!multiLine) edit.imeOptions = action
+        val info = EditorInfo()
+        val app = AppThread(edit.onCreateInputConnection(info)!!, edit)
+        for ((name, value) in listOf("mStartedInputConnection" to app, "mInputEditorInfo" to info)) {
+            val f = android.inputmethodservice.InputMethodService::class.java.getDeclaredField(name)
+            f.isAccessible = true
+            f.set(s, value)
+        }
+        s.onCreateInputView()
+        s.onStartInputView(info, false)
+        return Triple(s, edit, app)
+    }
+
+    /** Reports the field until it stops changing, the app's queued work landing in between. */
+    private fun XrnkeyService.settle(edit: EditText, app: AppThread, old: Int) {
+        var at = old
+        repeat(4) {
+            report(edit, at)
+            at = edit.selectionStart
+            app.land()
+        }
+    }
+
+    /**
+     * Enter while a word is in progress ends it and starts a new line, in a field whose app
+     * applies the Enter key after the keyboard's edits (any EditText): the keyboard read the
+     * report of its own commit as a change under it, opened the word again, and its delete and
+     * compose landed after the new line, so "hello" ⏎ gave "hhello" with the cursor after it.
+     */
+    @Test
+    fun enterAfterAWordGivesANewLineWhereTheAppAppliesKeysLate() {
+        for (word in listOf("hello", "vieetj", "khong")) {
+            val (s, edit, app) = appField(multiLine = true)
+            s.typeReported(edit, word)
+            val shown = edit.text.toString()
+            val old = edit.selectionStart
+            s.onEnter()
+            s.settle(edit, app, old)
+            assertEquals(word, "$shown\n", edit.text.toString())
+            assertEquals(word, shown.length + 1, edit.selectionStart)
+            assertEquals(word, -1, BaseInputConnection.getComposingSpanStart(edit.text))
+            // The next word starts on the new line.
+            s.typeReported(edit, "ok")
+            assertEquals(word, "$shown\nok", edit.text.toString())
+            s.onDestroy()
+        }
+    }
+
+    /**
+     * Enter with the cursor put inside a word ("xin ch|ao") ends the part before it as typed and
+     * breaks the line there, the rest of the word after the new line.
+     */
+    @Test
+    fun enterInsideAWordBreaksTheLineThere() {
+        val (s, edit, app) = appField(multiLine = true)
+        s.typeReported(edit, "xin chao")
+        edit.setSelection(6)
+        s.onUpdateSelection(8, 8, 6, 6, -1, -1)
+        s.report(edit, 6)
+        assertEquals("ch", s.typist.shown)
+        s.onEnter()
+        s.settle(edit, app, 6)
+        assertEquals("xin ch\nao", edit.text.toString())
+        assertEquals(7, edit.selectionStart)
+        assertEquals(-1, BaseInputConnection.getComposingSpanStart(edit.text))
+        s.onDestroy()
+    }
+
+    /**
+     * Enter as the field's action (Search, Go, Done) ends the word and runs the action, with no
+     * new line: the word stays as it is, not opened again under the cursor.
+     */
+    @Test
+    fun anActionEnterLeavesTheWordAsItIs() {
+        for (action in listOf(EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_DONE)) {
+            val (s, edit, app) = appField(multiLine = false, action = action)
+            s.typeReported(edit, "xin chao")
+            val old = edit.selectionStart
+            s.onEnter()
+            s.settle(edit, app, old)
+            assertEquals(listOf(action), app.actions)
+            assertEquals("action $action", "xin chao", edit.text.toString())
+            assertEquals("action $action", 8, edit.selectionStart)
+            assertEquals("action $action", -1, BaseInputConnection.getComposingSpanStart(edit.text))
+            s.onDestroy()
+        }
+    }
+
+    /**
+     * Send in a chat app, which clears its box: the message stays gone. The keyboard opened the
+     * last word again from what it had read before the box was cleared, and put it back.
+     */
+    @Test
+    fun sendThatClearsTheBoxLeavesItEmpty() {
+        val (s, edit, app) = appField(multiLine = false, action = EditorInfo.IME_ACTION_SEND)
+        app.clearsOnAction = true
+        s.typeReported(edit, "hen gap lai")
+        val old = edit.selectionStart
+        s.onEnter()
+        s.settle(edit, app, old)
+        assertEquals(listOf(EditorInfo.IME_ACTION_SEND), app.actions)
+        assertEquals("", edit.text.toString())
+        s.typeReported(edit, "ok")
+        assertEquals("ok", edit.text.toString())
+        s.onDestroy()
+    }
+
     private fun field(lateKeys: Boolean = false, app: String? = null): Pair<XrnkeyService, EditText> {
         // The models the APK bundles (the release build copies them from this folder), opened
         // as on the phone: by descriptor, each at its offset in a file laid out as AGP lays out
