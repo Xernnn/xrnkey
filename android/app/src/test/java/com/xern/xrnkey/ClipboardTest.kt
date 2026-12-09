@@ -93,6 +93,61 @@ class ClipboardTest {
     }
 
     /**
+     * Where the settings keep clips a day, an unpinned clip stays past its hour and goes on its
+     * day; set back to an hour, it goes at once.
+     */
+    @Test
+    fun unpinnedClipsStayADayWhereTheSettingsSaySo() {
+        val start = 1_700_000_000_000L
+        var now = start
+        val f = File(tmp.root, "clips.tsv")
+        val h = ClipHistory(f, clock = { now }).also { it.life = ClipHistory.DAY }
+        h.add("482913", now)
+        assertEquals(start + ClipHistory.DAY, h.nextExpiry())
+        now += 2 * ClipHistory.LIFE
+        assertEquals(listOf("482913"), h.clips.map { it.text })
+        now = start + ClipHistory.DAY - 1
+        assertEquals(listOf("482913"), h.clips.map { it.text })
+        now += 1
+        assertTrue(h.clips.isEmpty())
+        h.add("0901 234 567", now)
+        now += 2 * ClipHistory.LIFE
+        assertEquals(listOf("0901 234 567"), h.clips.map { it.text })
+        h.life = ClipHistory.LIFE
+        assertTrue(h.clips.isEmpty())
+    }
+
+    /**
+     * The keyboard keeps a clip a day where the settings say so, on its own timer too; set back
+     * to an hour, the clip goes when the next field starts.
+     */
+    @Test
+    fun theKeyboardKeepsAClipADayWhenSet() {
+        var now = 1_700_000_000_000L
+        XrnkeyService.clock = { now }
+        val prefs = Options.prefs(RuntimeEnvironment.getApplication())
+        try {
+            Options(clipDay = true).save(prefs)
+            val s = service()
+            s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            val file = File(s.filesDir, "clips.tsv")
+            copy("482913")
+            shadowOf(Looper.getMainLooper()).idle()
+            now += 2 * ClipHistory.LIFE
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofHours(2))
+            assertTrue(file.readText().contains("482913"))
+            Options(clipDay = false).save(prefs)
+            s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(file.readText().contains("482913"))
+            s.onDestroy()
+        } finally {
+            XrnkeyService.clock = System::currentTimeMillis
+            Options().save(prefs)
+        }
+    }
+
+    /**
      * The keyboard drops a clip on its hour though nothing opens the panel: the clip copied at
      * the made-up clock's start is gone from the file once an hour has passed on the keyboard's
      * own timer, and the one copied later stays until its own hour.

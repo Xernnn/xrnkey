@@ -97,7 +97,8 @@ class XrnkeyService :
      */
     private val input: Input get() = kana?.takeIf { !typist.raw && typist.autoCorrect } ?: typist
     private var options = Options()
-    private lateinit var strip: StripMaker
+    /** Internal for the tests, which read what a slot holds before picking it. */
+    internal lateinit var strip: StripMaker
     private var keyboard: KeyboardView? = null
     private var emojiPanel: EmojiPanelView? = null
     private var clipPanel: ClipboardPanelView? = null
@@ -165,6 +166,10 @@ class XrnkeyService :
 
         override fun deleteBefore(codePoints: Int) {
             currentInputConnection?.deleteSurroundingTextInCodePoints(codePoints, 0)
+        }
+
+        override fun deleteAfter(codePoints: Int) {
+            currentInputConnection?.deleteSurroundingTextInCodePoints(0, codePoints)
         }
 
         override fun textBefore(n: Int): String =
@@ -832,8 +837,14 @@ class XrnkeyService :
         if (!getSystemService(UserManager::class.java).isUserUnlocked) return null
         clipsStamp = stamp
         thumbs.clear()
-        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock).also { clips = it }
+        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock).also {
+            it.life = clipLife()
+            clips = it
+        }
     }
+
+    /** How long an unpinned clip stays, as the settings say: an hour or a day. */
+    private fun clipLife() = if (options.clipDay) ClipHistory.DAY else ClipHistory.LIFE
 
     /** The history's images, in credential-encrypted storage beside it. */
     private fun clipImages() = ClipImages(File(filesDir, ClipImages.DIR))
@@ -917,8 +928,8 @@ class XrnkeyService :
 
     /**
      * The panel shows the history as it is now; thumbnails of images gone from it are let go.
-     * Reading it drops the unpinned clips an hour old ([ClipHistory.LIFE]), and the next one to
-     * go is timed, so a clip goes on the hour though nothing reads the history then.
+     * Reading it drops the unpinned clips past their time (an hour or a day, [ClipHistory.life]),
+     * and the next one to go is timed, so a clip goes on time though nothing reads the history then.
      */
     private fun showClips() {
         val history = history()
@@ -1005,6 +1016,13 @@ class XrnkeyService :
         val o = if (saved.language in languages()) saved else saved.copy(language = Options().language)
         val languageChanged = o.language != options.language
         options = o
+        // A clip's time to go follows the setting at once: past it, it goes now; the next is timed.
+        clips?.let { h ->
+            if (h.life != clipLife()) {
+                h.life = clipLife()
+                showClips()
+            }
+        }
         // The Japanese keyboard: its own typist where it types, plain English letters elsewhere.
         kana = if (o.language in Options.JAPANESE) kana ?: converter?.let { KanaTypist(editor, it) } else null
         kana?.learnHere = typist.learnHere

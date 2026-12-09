@@ -1,6 +1,7 @@
 package com.xern.xrnkey
 
 import com.xern.xrnkey.engine.EmojiIndex
+import com.xern.xrnkey.engine.Models
 import com.xern.xrnkey.engine.TypingState
 import java.io.File
 import com.xern.xrnkey.ime.HiddenWords
@@ -551,6 +552,71 @@ class StripMakerTest {
             val shown = strip(m, "nguwow").shown
             assertTrue(shown.slots().toString(), shown.slots().any { it == "người" || it?.startsWith("người ") == true })
             assertTrue(shown.slots().toString(), shown.slots().none { it?.startsWith("nguồn") == true })
+        }
+    }
+
+    /** The cursor put at `at` in the field (a tap there), as the service then opens a word. */
+    private fun tap(f: FakeEditor, t: Typist, at: Int): Boolean {
+        t.finish()
+        val all = f.text
+        f.committed.setLength(0)
+        f.committed.append(all.take(at))
+        f.after = all.drop(at)
+        t.reset(at)
+        return t.reopenBefore(f.textAfter(1))
+    }
+
+    /**
+     * A tap inside a word offers what the whole word may be, as Laban Key does, not only what the
+     * part before the cursor may become: "ch|ao" has "chào" in the middle, where it had the
+     * part's completions ("chúng"), and a pick replaces the whole word. A word with its tone
+     * offers its other tones, one a key away its fix ("kh|onh": không). A word with no fix
+     * ("ok", an English word) gets the part's strip, as before.
+     */
+    @Test
+    fun aTapInsideAWordOffersFixesOfTheWholeWord() {
+        TestModels.test().use { m ->
+            TypingState().use { s ->
+                s.useModels(m.models)
+                val f = FakeEditor()
+                val t = Typist(s, f, m.models).also { it.reset() }
+                val strip = StripMaker(m.models)
+                t.text("chao ban")
+                assertTrue(tap(f, t, 2))
+                assertEquals("ch", t.shown)
+                val shown = strip.make(t) as Strip.Candidates
+                assertEquals("chào", shown.centre)
+                assertFalse(shown.bold)  // Space ends the part as typed
+                val readings = m.models.restoreWord(listOf("<s>"), "chao", 6).map { it.text }
+                assertTrue(shown.slots().toString(), shown.left in readings)
+                assertTrue(shown.slots().toString(), shown.slots().none { it == "chao" || it == "ch" })
+                t.pick(strip.pick(1)!!.text)
+                assertEquals("chào ban", f.text)
+                assertEquals("chào ", f.committed.toString())
+
+                // Its other tones, for a word with one.
+                assertTrue(tap(f, t, 2))
+                val toned = strip.make(t) as Strip.Candidates
+                assertTrue(toned.slots().toString(), toned.slots().none { it == "chào" })
+                assertTrue(toned.slots().toString(), toned.centre in readings)
+
+                // A key away: its fix (Space's own fix off, so the field keeps the slip).
+                m.models.correction = Models.CORRECT_FLEXIBLE
+                val g = FakeEditor()
+                val u = Typist(s, g, m.models).also { it.correctWrong = 0; it.reset() }
+                u.text("toi khonh ")
+                assertEquals("toi khonh ", g.text)
+                assertTrue(tap(g, u, 6))
+                assertEquals("không", (strip.make(u) as Strip.Candidates).centre)
+
+                // No fix of the whole word ("ok" is chat as it stands): the part's strip.
+                val h = FakeEditor()
+                val v = Typist(s, h, m.models).also { it.reset() }
+                v.text("ok ")
+                assertTrue(tap(h, v, 1))
+                assertEquals("ok", v.whole())
+                assertTrue(strip.make(v) is Strip.Candidates)
+            }
         }
     }
 }
