@@ -148,6 +148,49 @@ class ClipboardTest {
     }
 
     /**
+     * With "1 day" set, a clip copied two hours ago is still there when the keyboard starts again
+     * (HyperOS ends the keyboard's process often) and reads the history from its file. The
+     * history used to expire with the hour while it was being read, before the day was set, and
+     * wrote the file without it.
+     */
+    @Test
+    fun aClipKeptADayOutlivesTheKeyboardStartingAgain() {
+        var now = 1_700_000_000_000L
+        XrnkeyService.clock = { now }
+        val prefs = Options.prefs(RuntimeEnvironment.getApplication())
+        try {
+            Options(clipDay = true).save(prefs)
+            val s = service()
+            s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            val file = File(s.filesDir, "clips.tsv")
+            copy("482913")
+            shadowOf(Looper.getMainLooper()).idle()
+            s.onDestroy()
+            now += 2 * ClipHistory.LIFE
+            val again = service()
+            again.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(file.readText().contains("482913"))
+            again.onDestroy()
+        } finally {
+            XrnkeyService.clock = System::currentTimeMillis
+            Options().save(prefs)
+        }
+    }
+
+    /** A history read from its file with a day's life keeps the clips under a day old. */
+    @Test
+    fun aHistoryReadWithADaysLifeKeepsItsClips() {
+        var now = 1_700_000_000_000L
+        val f = File(tmp.root, "clips.tsv")
+        ClipHistory(f, clock = { now }, life = ClipHistory.DAY).add("482913", now)
+        now += 2 * ClipHistory.LIFE
+        assertEquals(listOf("482913"), ClipHistory(f, clock = { now }, life = ClipHistory.DAY).clips.map { it.text })
+        assertTrue(f.readText().contains("482913"))
+        assertTrue(ClipHistory(f, clock = { now }).clips.isEmpty())
+    }
+
+    /**
      * The keyboard drops a clip on its hour though nothing opens the panel: the clip copied at
      * the made-up clock's start is gone from the file once an hour has passed on the keyboard's
      * own timer, and the one copied later stays until its own hour.

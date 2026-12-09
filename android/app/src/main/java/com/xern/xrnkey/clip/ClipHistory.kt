@@ -35,11 +35,16 @@ class ClipHistory(
     private val file: File?,
     private val images: ClipImages? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    life: Long = LIFE,
 ) {
     private val list = mutableListOf<Clip>()
 
-    /** How long an unpinned clip is kept: [LIFE] or [DAY], as the settings say. */
-    var life: Long = LIFE
+    /**
+     * How long an unpinned clip is kept: [LIFE] or [DAY], as the settings say. Given to the
+     * constructor, as reading the file expires with it: set afterwards, a day's clips over an
+     * hour old were already gone from the file.
+     */
+    var life: Long = life
 
     init {
         if (file != null && file.exists()) {
