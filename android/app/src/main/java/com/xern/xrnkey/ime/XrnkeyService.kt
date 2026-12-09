@@ -857,10 +857,7 @@ class XrnkeyService :
         if (!getSystemService(UserManager::class.java).isUserUnlocked) return null
         clipsStamp = stamp
         thumbs.clear()
-        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock).also {
-            it.life = clipLife()
-            clips = it
-        }
+        return ClipHistory(File(filesDir, CLIPS), clipImages(), clock, clipLife()).also { clips = it }
     }
 
     /** How long an unpinned clip stays, as the settings say: an hour or a day. */

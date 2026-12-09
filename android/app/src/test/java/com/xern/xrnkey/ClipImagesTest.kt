@@ -148,7 +148,7 @@ class ClipImagesTest {
         val dir = File(tmp.root, ClipImages.DIR)
         val images = ClipImages(dir)
         var now = 1_700_000_000_000L
-        val h = ClipHistory(File(tmp.root, "clips.tsv"), images) { now }
+        val h = ClipHistory(File(tmp.root, "clips.tsv"), images, clock = { now })
         val a = images.store(ByteArrayInputStream(picture(64, 48, seed = 1)), "image/png")!!
         val b = images.store(ByteArrayInputStream(picture(64, 48, seed = 2)), "image/png")!!
         h.addImage(a.name, a.mime, now)
