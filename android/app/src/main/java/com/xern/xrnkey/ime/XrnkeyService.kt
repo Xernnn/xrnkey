@@ -167,6 +167,10 @@ class XrnkeyService :
             currentInputConnection?.deleteSurroundingTextInCodePoints(codePoints, 0)
         }
 
+        override fun deleteAfter(codePoints: Int) {
+            currentInputConnection?.deleteSurroundingTextInCodePoints(0, codePoints)
+        }
+
         override fun textBefore(n: Int): String =
             currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
 

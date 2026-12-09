@@ -108,6 +108,8 @@ class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = n
             val next = strip as Strip.Candidates
             return Strip.Candidates(next.left, next.centre, picks[0].text, bold = false, grey = next.grey.take(2))
         }
+        // The cursor put inside a word ("xin ch|ao"): what the whole word may be.
+        t.whole()?.let { whole -> insideWord(t, whole)?.let { return it } }
         val m = models
         val commits = t.preview()  // what Space commits, when it isn't what the field shows
         val run = if (m != null) t.phrase()?.takeUnless { hidden(it.second) } else null
@@ -177,6 +179,40 @@ class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = n
         return Strip.Candidates(
             offered[0]?.text, middle, offered[2]?.text, more = rest.isNotEmpty(), bold = middle == (commits ?: word),
             extra = rest.map { it.text }, grey = greys(word, offered.map { it?.text }),
+        )
+    }
+
+    /**
+     * The strip for a word the cursor was put inside ("xin ch|ao", [Typist.whole]): what the whole
+     * word may be, as Laban Key offers it, not only what the part before the cursor may become.
+     * First the fixes of the whole word, best first: its readings in context when it was typed
+     * without marks ("chao": chào, cháo), its other tones when it has them ("chào": cháo), the
+     * words a key or two away ("khonh": không), and the one-edit fix of a word wrong in both
+     * languages ("teh": the). Then the longer words that start with the part. The
+     * best in the middle, the next on the left, then the right; no emoji, and nothing in bold:
+     * Space ends the part as typed. A pick takes the whole word's place ([Typist.pick]). Null when
+     * the whole word has no fix ("he|llo"): the strip is then made for the part, as before.
+     */
+    private fun insideWord(t: Typist, whole: String): Strip? {
+        val m = models ?: return null
+        val ctx = t.context()
+        val fixes = ArrayList<String>()
+        if (whole.all { it in 'a'..'z' || it in 'A'..'Z' }) {
+            m.fixWrongWord(whole)?.let { fix ->
+                fixes += if (whole.first().isUpperCase()) fix.replaceFirstChar { it.uppercase() } else fix
+            }
+        }
+        bare(whole)?.let { b ->
+            fixes += m.restoreWord(ctx, b, READINGS).filter { it.type != Candidate.AS_TYPED }.map { it.text }
+        }
+        val own = fixes.filter { it != whole && !hidden(it) }
+        if (own.isEmpty()) return null
+        val all = (own + completions(t, m, ctx).map { it.first })
+            .filter { it != whole && it != t.shown && !hidden(it) }.distinct()
+        centre = t.shown
+        offered = listOf(all.getOrNull(1), all[0], all.getOrNull(2)).map { it?.let(::Pick) }
+        return Strip.Candidates(
+            all.getOrNull(1), all[0], all.getOrNull(2), more = all.size > 3, bold = false, extra = all.drop(3),
         )
     }
 

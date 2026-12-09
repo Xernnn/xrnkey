@@ -9,6 +9,8 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputConnection
 import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
 import com.xern.xrnkey.engine.TypingState
 import com.xern.xrnkey.ime.StripMaker
 import com.xern.xrnkey.ime.Typist
@@ -174,6 +176,27 @@ class ServiceTypingTest {
         assertEquals("chao", s.typist.shown)
         s.onText("s")
         assertEquals("xin cháo ban ", edit.text.toString())
+        s.onDestroy()
+    }
+
+    /**
+     * A tap inside a word offers what the whole word may be, and a pick from the strip replaces
+     * the whole word in the real field, the space after it too: "xin ch|ao ban " and the middle
+     * gives "xin chào ban ", the cursor before "ban". It used to give "xin chào ao ban ".
+     */
+    @Test
+    fun aPickAfterATapInsideAWordReplacesTheWholeWord() {
+        val (s, edit) = field()
+        s.typeReported(edit, "xin chao ban ")
+        edit.setSelection(6)
+        s.onUpdateSelection(13, 13, 6, 6, -1, -1)
+        s.report(edit, 6)
+        assertEquals("ch", s.typist.shown)
+        assertEquals("chao", s.typist.whole())
+        shadowOf(Looper.getMainLooper()).idle()  // the strip follows
+        s.onCandidate(1)
+        assertEquals("xin chào ban ", edit.text.toString())
+        assertEquals(9, edit.selectionStart)
         s.onDestroy()
     }
 
