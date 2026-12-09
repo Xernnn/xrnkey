@@ -12,14 +12,20 @@ or by hand) go back the same way, so a word removed on one device goes from ever
     xk-sync --clear-all        delete every word that syncs, here and on every device
 
 Only single words in lower case sync, the shape the phone keeps them in. A phrase ("từ mới") or a
-capitalised entry stays on the laptop and is left alone, and the phone's word pairs (which the laptop
-doesn't use) stay off it. The phone counts how often a word was typed; user-dict.txt holds a
-frequency on the dictionary's scale, FREQ_PER_COUNT times that count, so "xk-dict add từ 9000" reaches
-the phone as typed 9 times.
+capitalised entry stays on the laptop and is left alone. The phone counts how often a word was typed;
+user-dict.txt holds a frequency on the dictionary's scale, FREQ_PER_COUNT times that count, so
+"xk-dict add từ 9000" reaches the phone as typed 9 times.
+
+The phone's word pairs ("ăn phở": "phở" typed after "ăn") come one way, into word-pairs.txt beside
+user-dict.txt, as "prev word<TAB>count" lines (core/learn.cpp's format). The addon weighs words with
+them as the phone does, so a pair the owner typed twice on the phone decides on the laptop too. They
+are the hub's, never edited here and never sent back; a pair whose word is no longer in user-dict.txt
+doesn't count (the addon leaves it out).
 
 What it remembers between runs is in $XDG_STATE_HOME/xrnkey/words-sync.json: the last number it read
 from the server and the words as they were after the last sync, which is how it tells a word removed
-here from one never seen. The first sync only adds, both ways.
+here from one never seen, and how far word-pairs.txt has read ("pairs"; a state from before it, or a
+pairs file gone missing, reads the pairs afresh). The first sync only adds, both ways.
 
 A word removed here is removed everywhere, so a file that lost its words must not look like one whose
 words were all removed. A user-dict.txt that is missing, or holds none of the words that sync (what a
@@ -184,6 +190,40 @@ def write_whole(path, text, prefix):
         os.close(dfd)
 
 
+PAIRS_FILE = "word-pairs.txt"
+PAIRS_HEADER = "# xk-sync: the phone keyboard's word pairs, from the hub (prev word<TAB>count)\n"
+
+
+def pair_syncs(key):
+    """Whether a key from the hub is a word pair the addon reads: "prev word", the word one that
+    syncs, the word before one too or the start of a sentence (<s>) or a pause (<p>)."""
+    prev, space, word = key.partition(" ")
+    return bool(space) and syncs(word) and (prev in ("<s>", "<p>") or syncs(prev))
+
+
+def read_pairs(path):
+    """{pair: count} of word-pairs.txt, or None when there is none (or it doesn't read: it is only
+    ever the hub's, so it is read afresh)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    pairs = {}
+    for line in lines:
+        key, tab, count = line.rstrip("\r").rpartition("\t")
+        if tab and pair_syncs(key):
+            try:
+                pairs[key] = float(count)
+            except ValueError:
+                pass
+    return pairs
+
+
+def write_pairs(path, pairs):
+    write_whole(path, PAIRS_HEADER + "".join(f"{k}\t{pairs[k]:.6g}\n" for k in sorted(pairs)), ".word-pairs.")
+
+
 def count_of(freq):
     return max(freq, 1) / FREQ_PER_COUNT
 
@@ -263,6 +303,17 @@ def sync_once(server, dict_path, state_path, now_ms, dry_run, allow_deletions, c
                           "xk-sync --allow-deletions")
     allow = clear_all or allow_deletions
 
+    # The phone's pairs: word-pairs.txt as the hub had it at "since" in the state. A state from before
+    # the pairs (or none), or a file that went missing while it held pairs, reads them from the start.
+    pairs_path = os.path.join(os.path.dirname(dict_path), PAIRS_FILE)
+    held_pairs = on_disk = read_pairs(pairs_path)
+    known_pairs = state.get("pairs") if state else None
+    if (not isinstance(known_pairs, dict) or not isinstance(known_pairs.get("since"), int)
+            or (held_pairs is None and known_pairs.get("held"))):
+        pairs_since, held_pairs = 0, None
+    else:
+        pairs_since = known_pairs["since"]
+
     clean, reached = True, cursor
     if not dry_run:
         for part in chunks(changes):
@@ -271,15 +322,39 @@ def sync_once(server, dict_path, state_path, now_ms, dry_run, allow_deletions, c
             reached = answer["seq"]
     # Pushed with nobody writing in between: what the server has since is only this.
     since = reached if changes and clean and not dry_run else cursor
-    remote = {}
+    # The pairs ride on the words' pages when they had read as far; else they are read on their own.
+    alone = pairs_since < cursor
+    remote, remote_pairs = {}, {}
     while True:
         page = server.pull(since)
         for key, count, _ in page["words"]:
-            if " " not in key:  # the phone's word pairs stay off the laptop
+            if " " not in key:
                 remote[key] = count
+            elif not alone:
+                remote_pairs[key] = count
         since = page["next"]
         if not page["more"]:
             break
+    pairs_reached = since
+    if alone:
+        pairs_reached = pairs_since
+        while True:
+            page = server.pull(pairs_reached)
+            for key, count, _ in page["words"]:
+                if " " in key:
+                    remote_pairs[key] = count
+            pairs_reached = page["next"]
+            if not page["more"]:
+                break
+    pairs = {} if pairs_since == 0 or held_pairs is None else dict(held_pairs)
+    for key, count in remote_pairs.items():
+        if not pair_syncs(key):
+            continue
+        if count is None:
+            pairs.pop(key, None)
+        else:
+            pairs[key] = float(count)
+    pairs_changed = pairs != (on_disk or {})
 
     after = {} if clear_all else dict(words)
     for word, count in remote.items():
@@ -303,15 +378,18 @@ def sync_once(server, dict_path, state_path, now_ms, dry_run, allow_deletions, c
     added = sorted(set(after) - set(held))
     gone = sorted(set(held) - set(after))
     moved = sorted(w for w in after if w in held and after[w] != held[w])
-    say(f"sent {len(changes)}, got {len(remote)}: {len(added)} new here, {len(gone)} gone, {len(moved)} changed"
+    say(f"sent {len(changes)}, got {len(remote)}: {len(added)} new here, {len(gone)} gone, {len(moved)} changed; "
+        f"pairs from the phone: {len(pairs)}" + (" (changed)" if pairs_changed else "")
         + (" (dry run: nothing sent or written)" if dry_run else ""))
     if dry_run:
         return False
     changed = bool(added or gone or moved)
     if changed:
         write_dict(dict_path, lines, after)
-    save_state(state_path, {"cursor": since, "words": known})
-    return bool(changed)
+    if pairs_changed:
+        write_pairs(pairs_path, pairs)
+    save_state(state_path, {"cursor": since, "words": known, "pairs": {"since": pairs_reached, "held": len(pairs)}})
+    return changed or pairs_changed
 
 
 def load_state(path):
@@ -458,7 +536,7 @@ def login_seen(files):
 
 
 def reload_fcitx():
-    """The addon reads user-dict.txt again on Fcitx5's reload."""
+    """The addon reads user-dict.txt and word-pairs.txt again on Fcitx5's reload."""
     try:
         subprocess.run(["fcitx5-remote", "-r"], capture_output=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):

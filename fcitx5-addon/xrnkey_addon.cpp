@@ -1,6 +1,7 @@
 #include "candidate_provider.h"
 #include "config.h"
 #include "macro_table.h"
+#include "personal_words.h"
 #include "user_paths.h"
 #include <fcitx-config/iniparser.h>
 #include <fcitx-utils/capabilityflags.h>
@@ -359,6 +360,8 @@ public:
     FCITX_ADDON_DEPENDENCY_LOADER(notifications, instance_->addonManager());
 
     void activate(const InputMethodEntry &, InputContextEvent &event) override {
+        /* Words added or removed with xk-dict since (a stat of two files). */
+        personal_.refresh(models_.get());
         event.inputContext()->updatePreedit();
     }
 
@@ -962,6 +965,9 @@ public:
             enLm_.reset(xk_lm_open((dir + "/lm/en.xklm").c_str()));
             models_.reset(xk_models_new(viLm_.get(), enLm_.get()));
         }
+        /* The owner's words and the phone's pairs (xk-sync's), read again
+         * when they changed: a pair the phone learned decides here too. */
+        personal_.refresh(models_.get());
     }
 
     const Configuration *getConfig() const override { return config_.get(); }
@@ -977,6 +983,8 @@ private:
     std::shared_ptr<XrnkeyConfig> config_;
     CandidateProvider candidateProvider_;
     MacroTable macros_;
+    /* Before the models, which point at its words, so it goes after them. */
+    PersonalWords personal_;
     std::unique_ptr<XKLm, decltype(&xk_lm_free)> viLm_{nullptr, &xk_lm_free};
     std::unique_ptr<XKLm, decltype(&xk_lm_free)> enLm_{nullptr, &xk_lm_free};
     /* Declared after the models it points at, so it goes first. */

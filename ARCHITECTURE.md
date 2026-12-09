@@ -74,7 +74,7 @@ Pure C ABI (`xrnkey.h`) — no C++ in public headers. Internal implementation in
 | Completion, next word | `complete.cpp`, `predict.cpp` | The phone strip's completions and next-word suggestions |
 | Plain words | `plain.cpp` | What Space may change on the phone: a word that is no word gets a confident fix |
 | Typo fixes | `typos.cpp`, `keys.cpp` | Space's fixes from where each finger landed on the keys |
-| Personal words | `learn.cpp` | Words and word pairs learned on the phone (`user-dict.txt`'s format) |
+| Personal words | `learn.cpp` | Words and word pairs learned on the phone; on the laptop, `user-dict.txt`'s words and `word-pairs.txt` merged (`xk_user_merge`) |
 | Shortcuts | `shortcuts.cpp` | Abbreviations (`macros.txt`), for the addon and the phone |
 | Emoji | `emoji.cpp` | Emoji search by keyword (Vietnamese or English, with or without accents) and the strip's emoji |
 
@@ -89,7 +89,11 @@ suggestions (`vi.arpa`) is read into hash tables, its scores quantized to 4 bits
 ## Configuration Persistence
 
 - `~/.config/fcitx5/conf/xrnkey.conf` — Fcitx5 addon settings (re-read on "Reload Config")
-- `~/.local/share/xrnkey/user-dict.txt` — user dictionary (re-read on "Reload Config")
+- `~/.local/share/xrnkey/user-dict.txt` — user dictionary (re-read on "Reload Config", and when a
+  field gets the input method after it changed); its words are also the personal words
+- `~/.local/share/xrnkey/word-pairs.txt` — the phone's word pairs, written by `xk-sync`, read with
+  `user-dict.txt` into the models' personal words (a pair counts while its word is in
+  `user-dict.txt`)
 - `~/.local/share/xrnkey/macros.txt` — abbreviations (re-read when the file changes)
 - `/usr/share/xrnkey/lm/vi.xklm`, `en.xklm` — the language models, when installed
   (`-DXRNKEY_LM_DIR`); read once, when Fcitx5 loads the addon

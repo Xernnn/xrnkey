@@ -43,6 +43,7 @@ namespace {
 constexpr size_t kMaxWords = 50000;
 constexpr size_t kMaxPairs = 200000;
 constexpr double kPairWeight = 2.0;   /* b = n / (n + kPairWeight) */
+constexpr double kPerCount = 1000.0;  /* user-dict.txt's frequency for a count of 1 (xk-sync) */
 
 double used(double count) { return std::max(count - 1.0, 0.0); }
 
@@ -141,6 +142,53 @@ void learn_word(User& u, const Context& c, const std::string& text) {
     if (!prev.empty() && prev != "<unk>") u.add_pair(prev, w, 1.0);
 }
 
+/* The entries of the file at `path` into `u`: xk_user_load's lines (XK_USER_FILE), or
+ * user-dict.txt's (XK_USER_DICT): "word<TAB>frequency", the frequency kPerCount times a count, a
+ * word written as the owner wrote it ("Hà", "Xern": the token is "hà", "xern"), and phrases left
+ * out, since a phrase is not a pair. Where `u` has the entry, the larger count stays when `merge`,
+ * as the same word typed on two devices is one word; without `merge` the counts add up. The
+ * entries read, or -1 when the file doesn't read. Bad lines are skipped: this runs inside the
+ * input method. */
+int read_entries(User& u, const char* path, int format, bool merge) {
+    std::ifstream f(path);
+    if (!f) return -1;
+    const bool dict = format == XK_USER_DICT;
+    std::string line;
+    int n = 0;
+    while (std::getline(f, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        const size_t tab = dict ? line.find('\t') : line.rfind('\t');
+        if (tab == std::string::npos || tab == 0) continue;
+        const std::string key = line.substr(0, tab);
+        const char* num = line.c_str() + tab + 1;
+        char* end = nullptr;
+        errno = 0;
+        double count = std::strtod(num, &end);
+        if (end == num || errno == ERANGE || !(count > 0.0) || count > (dict ? 2147483647.0 : 1e9)) continue;
+        if (dict) count /= kPerCount;
+        const size_t sp = key.find(' ');
+        if (sp == std::string::npos) {
+            const std::string word = dict ? context_token(key) : key;
+            if (!learnable(word)) continue;
+            const auto it = u.words.find(word);
+            const double held = it == u.words.end() ? 0.0 : it->second;
+            if (!merge) u.add_word(word, count);
+            else if (count > held) u.add_word(word, count - held);
+        } else {
+            if (dict) continue;
+            const std::string prev = key.substr(0, sp), word = key.substr(sp + 1);
+            if (word.find(' ') != std::string::npos || !learnable(word) || prev.empty()) continue;
+            const auto it = u.pairs.find(key);
+            const double held = it == u.pairs.end() ? 0.0 : it->second;
+            if (!merge) u.add_pair(prev, word, count);
+            else if (count > held) u.add_pair(prev, word, count - held);
+        }
+        ++n;
+    }
+    return n;
+}
+
 }  // namespace xrnkey
 
 using xrnkey::User;
@@ -226,36 +274,23 @@ void xk_user_decay(XKUser* user, double factor) {
 
 int xk_user_load(XKUser* user, const char* path) {
     if (!user || !path) return -1;
-    std::ifstream f(path);
-    if (!f) return -1;
-    auto* u = reinterpret_cast<User*>(user);
     User fresh;
-    std::string line;
-    int n = 0;
-    while (std::getline(f, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty() || line[0] == '#') continue;
-        const size_t tab = line.rfind('\t');
-        if (tab == std::string::npos || tab == 0) continue;
-        const std::string key = line.substr(0, tab);
-        const char* num = line.c_str() + tab + 1;
-        char* end = nullptr;
-        errno = 0;
-        const double count = std::strtod(num, &end);
-        if (end == num || errno == ERANGE || !(count > 0.0) || count > 1e9) continue;
-        const size_t sp = key.find(' ');
-        if (sp == std::string::npos) {
-            if (!xrnkey::learnable(key)) continue;
-            fresh.add_word(key, count);
-        } else {
-            const std::string prev = key.substr(0, sp), word = key.substr(sp + 1);
-            if (word.find(' ') != std::string::npos || !xrnkey::learnable(word) || prev.empty()) continue;
-            fresh.add_pair(prev, word, count);
-        }
-        ++n;
-    }
-    *u = std::move(fresh);
+    const int n = xrnkey::read_entries(fresh, path, XK_USER_FILE, false);
+    if (n >= 0) *reinterpret_cast<User*>(user) = std::move(fresh);
     return n;
+}
+
+int xk_user_merge(XKUser* user, const char* path, int format) {
+    if (!user || !path || (format != XK_USER_FILE && format != XK_USER_DICT)) return -1;
+    return xrnkey::read_entries(*reinterpret_cast<User*>(user), path, format, true);
+}
+
+void xk_user_keep_pairs_of_words(XKUser* user) {
+    if (!user) return;
+    auto* u = reinterpret_cast<User*>(user);
+    for (auto it = u->pairs.begin(); it != u->pairs.end();)
+        it = u->words.count(it->first.substr(it->first.find(' ') + 1)) ? std::next(it) : u->pairs.erase(it);
+    u->recount();
 }
 
 int xk_user_save(const XKUser* user, const char* path) {

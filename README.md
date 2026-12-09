@@ -182,8 +182,9 @@ InstantCommit=True
 Macro=True
 ```
 
-Files: user dictionary `~/.local/share/xrnkey/user-dict.txt` (`xk-dict`), abbreviations
-`~/.local/share/xrnkey/macros.txt` (`abbreviation<TAB>expansion` per line, `xk-macro`). Both follow
+Files: user dictionary `~/.local/share/xrnkey/user-dict.txt` (`xk-dict`), the phone's word pairs
+`~/.local/share/xrnkey/word-pairs.txt` (`xk-sync`), abbreviations
+`~/.local/share/xrnkey/macros.txt` (`abbreviation<TAB>expansion` per line, `xk-macro`). All three follow
 `$XDG_DATA_HOME`.
 
 ## How it differs from Bamboo
@@ -213,15 +214,20 @@ xk-sync                     # Personal words with the phone keyboard (see below)
 
 ## Personal words from the phone
 
-The Android keyboard (`android/`) learns the words you type. Its hub app carries them through your
-own server (the keyboard has no network), and `xk-sync` brings them into the user dictionary here.
-There they show only as word suggestions, which are off until `PredictionEnabled=True` (Ctrl+Alt+P);
-they don't change how a word is typed. `xk-sync` also sends back the words you add or remove with
-`xk-dict`, so a word removed on one device goes from both. A word the phone forgets by itself,
-unused for months, stays here. Only single words in lower case sync; a phrase or a capitalised
-entry stays on the laptop. A
-phone count becomes 1000 × that count here (`xk-dict add từ 9000` reaches the phone as typed 9
-times). On the phone, turn on Settings → Personal words → **Sync through xrnhub**.
+The Android keyboard (`android/`) learns the words you type, and the word before each ("ngắn
+tủn": "tủn" after "ngắn"). Its hub app carries them through your own server (the keyboard has no
+network), and `xk-sync` brings the words into the user dictionary here and the word pairs into
+`word-pairs.txt` beside it. With the language models installed, the laptop types with them as the
+phone does: once the phone has learned "ngắn tủn", "ngawns turn" gives "ngắn tủn" here too (the
+models alone give "ngắn turn"). The words alone change nothing typed, as on the phone; they also
+show as word suggestions, which are off until `PredictionEnabled=True` (Ctrl+Alt+P).
+
+`xk-sync` sends back the words you add or remove with `xk-dict`, so a word removed on one device
+goes from both (here at once: a pair whose word is no longer in `user-dict.txt` doesn't count). The
+pairs come one way and are never edited here. A word the phone forgets by itself, unused for
+months, stays here. Only single words in lower case sync; a phrase or a capitalised entry stays on
+the laptop. A phone count becomes 1000 × that count here (`xk-dict add từ 9000` reaches the phone
+as typed 9 times). On the phone, turn on Settings → Personal words → **Sync through xrnhub**.
 
 Write `~/.config/xrnkey/sync.json` (it never belongs in the repo):
 
@@ -243,7 +249,8 @@ xk-sync                                    # sync once (has Fcitx5 read the word
 systemctl --user enable --now xk-sync.timer
 ```
 
-It keeps what it last synced in `~/.local/state/xrnkey/words-sync.json`. A `user-dict.txt` that is
+It keeps what it last synced in `~/.local/state/xrnkey/words-sync.json`; the first sync after an update
+that brought the pairs reads them from the start once. A `user-dict.txt` that is
 missing, or holds none of the words that sync, is taken as lost, and its words come back; one that
 doesn't read stops the sync. A sync that would delete more than 20 words and more than a quarter of
 them stops before sending anything: `xk-sync --allow-deletions` lets it through, and

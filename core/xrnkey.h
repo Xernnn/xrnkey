@@ -149,6 +149,19 @@ void    xk_user_free(XKUser* user);
 int     xk_user_load(XKUser* user, const char* path);
 /* 0 on success; the old file stays as it was otherwise. */
 int     xk_user_save(const XKUser* user, const char* path);
+/* Adds a file's entries to what `user` holds; where it has an entry already, the larger
+ * count stays (the same word from the phone and the laptop is one word, typed as often as the
+ * device that typed it most). XK_USER_FILE is xk_user_load's file; XK_USER_DICT is the
+ * laptop's user-dict.txt, "word<TAB>frequency" with the frequency 1000 times a count (as
+ * xk-sync writes the phone's words there), whose words may be written as the owner wrote them
+ * ("Hà": "hà") and whose phrases are left out. Returns the entries read, -1 if unreadable;
+ * `user` is unchanged then. */
+#define XK_USER_FILE 0
+#define XK_USER_DICT 1
+int     xk_user_merge(XKUser* user, const char* path, int format);
+/* Drops the pairs whose word is not among the words: a word removed (on the laptop, from
+ * user-dict.txt) takes its pairs along, as xk_user_forget does. */
+void    xk_user_keep_pairs_of_words(XKUser* user);
 /* `word` was committed after `prev` (NULL or "<s>" at the start of a
  * sentence, "<p>" after a comma). */
 void    xk_user_learn(XKUser* user, const char* prev, const char* word);

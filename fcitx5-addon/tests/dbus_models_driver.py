@@ -27,6 +27,19 @@ def main():
     d.expect("an English phrase stays English", typed("turn left "), "turn left ")
     d.expect("the same keys after a Vietnamese word are Vietnamese", typed("hai list "), "hai lít ")
     d.expect("Telex goes on as before", typed("dduowcj khoong "), "được không ")
+    # The phone's personal words, as xk-sync leaves them, then fcitx5-remote -r: a pair the owner typed
+    # twice on the phone decides here too, where the models alone pick the English word.
+    d.expect("the models alone", typed("ngawns turn "), "ngắn turn ")
+    folder = os.path.join(os.environ["XDG_DATA_HOME"], "xrnkey")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "user-dict.txt"), "w", encoding="utf-8") as fp:
+        fp.write("tủn\t2000\nngắn\t3000\n")
+    with open(os.path.join(folder, "word-pairs.txt"), "w", encoding="utf-8") as fp:
+        fp.write("ngắn tủn\t2\n")
+    d.call("/controller", d.CONTROLLER, "ReloadConfig")
+    d.pump()
+    d.expect("with the phone's pair", typed("ngawns turn "), "ngắn tủn ")
+    d.expect("an English word before still keeps it English", typed("your turn "), "your turn ")
     sys.exit(1 if d.failures else 0)
 
 

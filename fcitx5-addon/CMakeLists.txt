@@ -5,6 +5,7 @@ add_library(xrnkey_addon MODULE
     xrnkey_addon.cpp
     candidate_provider.cpp
     macro_table.cpp
+    personal_words.cpp
     user_paths.cpp
 )
 
