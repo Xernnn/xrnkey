@@ -22,6 +22,9 @@ drives an Android keyboard (Vietnamese, English and Japanese) in `android/`: see
 - **English passes through** — a word that cannot be Vietnamese, or a common English word that is
   not a Vietnamese syllable (`terms`, not `tém`), is left as typed
 - **Abbreviations** — `ko` + Space → `không`, from your own list (`xk-macro`)
+- **Accents for a word typed without them** — with the language models installed, `khong` shows
+  `không` as suggestion 1 (Ctrl+1), read with the words before (`cai ban` → `bàn`); Space keeps
+  `khong` as typed, as Laban Key does (`RestoreSuggestion`)
 - **Word suggestions (opt-in)** — dictionary completion ranked by an n-gram model, plus a user
   dictionary; picked with Ctrl+1–9 so digits always stay text. The bundled data is small: a seed
   list of about 800 words and a sample n-gram model
@@ -139,7 +142,7 @@ models find the words before want the syllable (`hậu hĩ`).
 | Space, punctuation | end the word |
 | Return, Tab, Esc, arrows, Home/End, any Ctrl/Alt/Super shortcut | end the word (kept as shown), then act as usual: one Return both finishes the word and sends the newline |
 | Backspace | edits the word being typed; with no word in progress, deletes as usual |
-| Ctrl+1–9 | pick suggestion 1–9 (when suggestions are on) |
+| Ctrl+1–9 | pick suggestion 1–9 (when suggestions show: a word typed without marks, or suggestions on) |
 | Ctrl+Alt+P | turn suggestions on/off |
 | Ctrl+Space (Fcitx5's trigger key) | Vietnamese on/off |
 
@@ -165,6 +168,7 @@ already open.
 | `AppOverrideList` | terminals, VS Code, LibreOffice | apps that always get the preedit (patterns, matched against the app id; TROUBLESHOOTING.md §8) |
 | `Macro` | `False` | expand abbreviations from `~/.local/share/xrnkey/macros.txt` |
 | `CapitalizeMacro` | `True` | `Ko` → `Không`, `KO` → `KHÔNG` (`ko` → as written) |
+| `RestoreSuggestion` | `True` | a word typed without marks (`khong`) offers its accented reading as suggestion 1 (needs the language models; not in terminals) |
 | `PredictionEnabled` | `False` | show word suggestions |
 | `CandidateSelectionKeys` | Ctrl+1 … Ctrl+9 | keys that pick suggestion 1–9 |
 | `PredictionMaxCandidates` | `5` | how many suggestions |

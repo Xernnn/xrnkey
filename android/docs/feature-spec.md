@@ -198,11 +198,16 @@ keyboard's hide button.
 - **A tap at the end of a word** opens it again the same way (the cursor moved there by the
   finger, with nothing selected).
 - **A tap inside a word** opens its part before the cursor, as on Laban Key: in "xin ch|ao"
-  the word in progress is `ch`, underlined, and the strip offers what starts so (Laban Key:
-  xin cho, chao, chúc mừng). Telex goes on with it, and a pick replaces it and adds a space
-  ("xin chào ao"), the rest of the word staying where it is. Space, punctuation and Enter end
-  it as typed, since the rest of the word is after it. Not before a digit, nor inside `don't`
-  or `e-mail`.
+  the word in progress is `ch`, underlined. The strip offers what the whole word `chao` may be,
+  best in the middle: its readings in context (chào, cháo), its other tones when it has one
+  ("ch|ào": cháo), a word a key or two away ("kh|onh": không), the fix of a word wrong in both
+  languages ("t|eh": the); then what the part may become. A pick replaces the whole
+  word, and the space after it: "xin ch|ao ban" gives "xin chào |ban"; before other punctuation
+  no space is added ("chào|."). A whole word with no fix ("o|k") gets the strip of its part, as
+  before. Telex goes on with the part; Space, punctuation and Enter end it as typed, since the
+  rest of the word is after it. Not before a digit, nor inside `don't` or `e-mail`; a word
+  that runs into a digit or a joiner after the cursor ("ch|ao2") has no whole word, and a pick
+  replaces only the part.
 - **Space**: ends the word (see "Auto-correct"). A **horizontal swipe** that starts on the space
   bar moves the cursor one character per 10 dp, once it has slid half a key sideways (and more
   sideways than up or down): a thumb rolling on a quick tap still types the space. The word in
@@ -1183,10 +1188,11 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   nothing.
 - **Long-press an item**: pin or unpin it, or delete it.
 - **What is kept**: unpinned items for an hour after they were copied, as in Gboard (one-time
-  codes and account numbers from apps that don't mark them sensitive), and of those at most 50
-  texts and 10 images (the oldest goes first). Pinned items are kept until they are unpinned.
-  These rules are fixed. An item goes on its hour while the keyboard runs, and when the history
-  is next read otherwise (the next field, copy or panel).
+  codes and account numbers from apps that don't mark them sensitive), or a day where Settings →
+  Clipboard → Keep says so, and of those at most 50 texts and 10 images (the oldest goes first).
+  Pinned items are kept until they are unpinned. An item goes on its time while the keyboard
+  runs, and when the history is next read otherwise (the next field, copy or panel); set back
+  from a day to an hour, the items past their hour go when the next field starts.
 - **Images** come from the system clipboard only (the keyboard has no network): a screenshot
   copied from the screenshot editor, an image copied in a browser or a gallery, read once
   through the content URI the app put on the clipboard, off the main thread. One no bigger than
@@ -1447,7 +1453,7 @@ Rules:
   - the owner's own Japanese words and their readings;
   - the revert memory;
   - the shortcut table;
-  - the clipboard history and pins, and its images (unpinned ones for an hour, at most 10
+  - the clipboard history and pins, and its images (unpinned ones for an hour or a day, at most 10
     images unpinned, downscaled);
   - emoji recents and skin tones;
   - settings.
@@ -1672,8 +1678,8 @@ Steps 1 to 10 are built, with these differences from the text above:
   keyboard's theme. Personal words: the list, search, delete one and clear all; adding a word,
   export and import are not built.
 - **Theme:** dark slate, light and system. True black is not built.
-- **Clipboard:** unpinned items go after an hour; at most 50 texts and 10 images. Neither is a
-  setting.
+- **Clipboard:** unpinned items go after an hour, or a day (Settings → Clipboard → Keep); at
+  most 50 texts and 10 images, which is not a setting.
 - **Look-back** has no setting; it is always on.
 - **Next words** come from `xk_predict` (core/predict.cpp). The expanded list (≡ with more
   candidates) is not built; ≡ shows the tool row.
