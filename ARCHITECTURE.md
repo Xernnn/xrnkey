@@ -41,7 +41,10 @@
      not an attested Vietnamese syllable
 5. **Tone placement** puts the tone on the vowel Vietnamese spelling picks (`hòa`, or `hoà` with
    `ModernStyle`), and the word comes out as precomposed (NFC) characters
-6. **Candidate provider** queries dictionary + n-gram + autocorrect for suggestions (when on)
+6. **Suggestions**: a word typed without marks first gets its accented readings from the
+   language models (`xk_state_restore_suggestions`, with the words before typed bare read with it;
+   `RestoreSuggestion`); then the candidate provider queries dictionary + n-gram + autocorrect
+   (when suggestions are on)
 7. **Output**, chosen per word:
    - *preedit*: the word is shown inline (underlined) and committed when it ends;
    - *instant commit*: each result goes into the field at once; a correction deletes what the
