@@ -556,6 +556,34 @@ class StripMakerTest {
     }
 
     /** The cursor put at `at` in the field (a tap there), as the service then opens a word. */
+    /**
+     * A tap inside a word whose only fix is the part before the cursor ("the|q": "theq" is "the"),
+     * with nothing else left to offer (the rest hidden here; no completions in a field without
+     * auto-correct): the strip is the part's, as for a word with no fix. It read the first of
+     * no candidates and threw, which ends the keyboard's process.
+     */
+    @Test
+    fun aTapInsideAWordWhoseOnlyFixIsThePartMakesNoCrash() {
+        var tried = 0
+        for (opened in listOfNotNull(TestModels.test(), if (TestModels.realAvailable) TestModels.real() else null)) opened.use { m ->
+            m.models.correction = Models.CORRECT_FLEXIBLE
+            val (whole, part) = listOf("theq", "andq", "youq", "chaoq", "toiq").map { it to it.dropLast(1) }
+                .firstOrNull { (w, p) -> m.models.fixWrongWord(w) == p } ?: return@use
+            tried++
+            TypingState().use { s ->
+                s.useModels(m.models)
+                val f = FakeEditor()
+                val t = Typist(s, f, m.models).also { it.correctWrong = 0; it.reset() }
+                t.text("$whole ")
+                assertTrue(tap(f, t, part.length))
+                assertEquals(whole, t.whole())
+                val strip = StripMaker(m.models).also { it.hidden = { w -> w != part } }
+                strip.make(t)
+            }
+        }
+        assumeTrue(tried > 0)
+    }
+
     private fun tap(f: FakeEditor, t: Typist, at: Int): Boolean {
         t.finish()
         val all = f.text
