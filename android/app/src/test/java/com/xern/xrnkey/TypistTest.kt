@@ -46,6 +46,23 @@ class TypistTest {
         assertEquals(listOf("compose:d", "compose:đ", "compose:đi", "commit:đi", "enter"), f.log)
     }
 
+    /**
+     * Enter as the field's action (Search, Send) puts no new line in: the typist's copy of the
+     * field, and so where it expects the cursor, has none either. It counted one, so the editor's
+     * report of the commit looked like a change under the keyboard, which opened the word again.
+     */
+    @Test
+    fun anActionEnterLeavesNoNewLineInTheTypistsCopy() {
+        val f = FakeEditor().apply { action = true }
+        val t = typist(f)
+        t.reset(0)
+        t.text("ddi")
+        t.enter()
+        assertEquals("đi", f.text)
+        assertEquals(2, t.cursor())
+        assertEquals("đi", t.before())
+    }
+
     @Test
     fun digitsAndPunctuationAreTextAndEndTheWord() {
         val f = FakeEditor()

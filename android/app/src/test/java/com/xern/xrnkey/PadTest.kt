@@ -123,6 +123,39 @@ class PadTest {
         assertEquals(listOf(" ", "7"), typed)
     }
 
+    /**
+     * A field's pad keeps the strip and fits its keys in the letters' room, as the symbols'
+     * number pad does (and Laban Key's): its rows used to spread over the strip's height too,
+     * 86 dp each to the letters' 61, and looked too big. The keyboard keeps one height on every
+     * page, and the strip's tools work over a pad.
+     */
+    @Test
+    fun aPadsKeysAreNoBiggerThanTheSymbolsNumberPads() {
+        val letters = keyboard()
+        val numpad = keyboard { page = Page.NUMPAD }
+        val number = keyboard { home = Page.NUMBER; page = Page.NUMBER }
+        val phone = keyboard { home = Page.PHONE; page = Page.PHONE }
+        val date = keyboard { home = Page.DATETIME; page = Page.DATETIME }
+        for (v in listOf(numpad, number, phone, date)) assertEquals(letters.measuredHeight, v.measuredHeight)
+        val one = numpad.faceOf("1")!!
+        for (v in listOf(number, date)) {
+            val pad = v.faceOf("1")!!
+            assertEquals(one.top, pad.top, 0.5f)  // under the strip
+            assertEquals(one.height(), pad.height(), 0.5f)
+        }
+        assertEquals(one.top, phone.faceOf("1")!!.top, 0.5f)
+        assertTrue(phone.faceOf("1")!!.height() <= one.height())
+        val tools = mutableListOf<com.xern.xrnkey.keyboard.Tool>()
+        number.listener = object : KeyboardView.Listener {
+            override fun onTool(tool: com.xern.xrnkey.keyboard.Tool) { tools += tool }
+        }
+        number.strip = com.xern.xrnkey.keyboard.Strip.Tools
+        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+            number.onTouchEvent(android.view.MotionEvent.obtain(0, 0, action, 20f, 20f, 0))
+        }
+        assertEquals(1, tools.size)
+    }
+
     @Test
     fun aFieldsPadComesUpWithTheKeyboard() {
         val s = Robolectric.setupService(XrnkeyService::class.java)

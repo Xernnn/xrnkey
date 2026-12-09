@@ -209,6 +209,8 @@ class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = n
         if (own.isEmpty()) return null
         val all = (own + completions(t, m, ctx).map { it.first })
             .filter { it != whole && it != t.shown && !hidden(it) }.distinct()
+        // The only fix was the part itself ("the|q": the), and nothing else is left.
+        if (all.isEmpty()) return null
         centre = t.shown
         offered = listOf(all.getOrNull(1), all[0], all.getOrNull(2)).map { it?.let(::Pick) }
         return Strip.Candidates(
