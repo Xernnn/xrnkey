@@ -124,7 +124,8 @@ like that, and 0.11.2 went back to this.)
 The grid is Laban Key's on the owner's phone (1080 px at 2.5 px a dp): the strip 110 px (44 dp),
 the number row 131 px (52.4 dp), the other rows 153 px (61.2 dp), and 7 px under the last, 860 px
 in all at 100 % height. The symbol pages share it (their first row is the digits); the number
-pads and the 12-key pad share the height equally. The bottom row also takes the 7 px under it;
+pads and the 12-key pad share the height under the strip equally (a field's 4-row pad: 75 dp a
+row, as Laban Key's number pad's 184 px). The bottom row also takes the 7 px under it;
 `a` and `l` take touches out to the screen's edges.
 With a number row as tall as the others, each letter row sat 9 to 19 px lower than Laban Key's,
 and taps on the top of a key typed the row above it.
@@ -222,21 +223,29 @@ keyboard's hide button.
   word, a number (`1␠␠` → `1. `) or closing punctuation, and never in password, URL or email
   fields.
 - **Comma**: types `,`, which ends the word like Space does, without a space. **Holding the
-  comma** opens a menu over it, one row to the right: ⌨ VI EN JA あ, the one in use underlined.
-  JA (Japanese on QWERTY) and あ (Japanese on the 12-key pad) are there only when the APK has
-  the Japanese dictionary. Slide to a choice and lift: ⌨ opens Android's keyboard menu, a
-  language switches the keyboard to it (see "The English keyboard" and "The Japanese
-  keyboard"); the space bar names the one in use, and it stays chosen. Lifting where it opened
-  is ⌨.
+  comma** opens a T-shaped menu over it: the language in use under the finger (underlined), the
+  other of VI and EN a key to its right (from Japanese, the last of them in use), ⌨ a key to
+  its left, and the other languages stacked above the middle (JA, then あ). JA (Japanese on
+  QWERTY) and あ (Japanese on the 12-key pad) are there only when the APK has the Japanese
+  dictionary; without them the menu is the T's bar alone. Slide to a choice and lift: ⌨ opens
+  Android's keyboard menu, a language switches the keyboard to it (see "The English keyboard"
+  and "The Japanese keyboard"); the space bar names the one in use, and it stays chosen.
+  Lifting where it opened changes nothing, so a hold, a slide right and a lift switches between
+  Vietnamese and English. The T moves to stay inside the keyboard.
 - **Full stop**: types `.` and ends the word. **Holding it** gives the common punctuation,
   `, ? ! ' " : - ; ( ) / @ & % + #`, the comma under the finger, as on the reference.
-- **Enter**: ends the word, then sends the field's action or a newline.
+- **Enter**: ends the word, then sends the field's action or a new line. The new line goes in as
+  text, with the word, in one edit (as AOSP's keyboard puts it), not as the Enter key: an app
+  applies a key after the keyboard's edits, and the word came back doubled ("hello" ⏎ gave
+  "hhello"). A field with no text of its own (a terminal) still gets the key.
 - **`?123`**: opens the symbols layout.
 - **Rotate or resize**: the layout is never full-screen in landscape (no extract mode).
 
 Fields change the keyboard:
 
-- **Number and phone fields**: a 4×3 number pad.
+- **Number and phone fields**: a 4×3 number pad, with the strip above it as on every page: its
+  keys share the letters' room, as the symbols' number pad's do, and the keyboard's height
+  never changes with the page.
 - **Email and URL fields**: `@` and `.com`/`/` take the comma's and full stop's places, and there
   is no auto-correct.
 - **Password fields** (any variation): every key is typed as itself. There is no Telex, no strip,
@@ -667,8 +676,9 @@ is JA). Password, email and URL fields get plain QWERTY letters, and number fiel
 - **◀ and ▶** move the cursor a character, and repeat while held. ◀ with a reading commits it as
   shown, as the space bar's slide does; ▶ at the end of a reading stays put (it ends a toggle).
   After Space (変換) they move the focus between the phrases instead, both ways.
-- **?123** opens the number pad below. **🌐** opens the comma's menu at once: slide to a choice
-  and lift, or tap 🌐 and the menu stays open for a tap to choose; a tap elsewhere closes it.
+- **?123** opens the number pad below. **🌐** opens the comma's menu at once (its T a cell to
+  the right, so ⌨ is over 🌐): slide to a choice and lift, or tap 🌐 and the menu stays open
+  for a tap to choose; a tap elsewhere closes it.
 - **The number pad**, as Gboard's (Google Japanese Input's 12-key numbers): the same grid and
   side keys, with the digits where the kana are:
 
