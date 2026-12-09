@@ -234,6 +234,13 @@ public:
         composing_ = false;
         shown_.clear();
     }
+    /* A suggestion took the word's place in the field: the word ends, and
+     * the core keeps the suggestion as the word before the next one. */
+    void picked(const std::string &word) {
+        if (state_) xk_state_take_word(state_, word.c_str());
+        composing_ = false;
+        shown_.clear();
+    }
 
     /* Whether this input context has EVER handed us valid surrounding text.
      * Sticky on purpose: an app that supports it may still not have sent any
@@ -597,16 +604,26 @@ public:
          * screen stayed there forever -- turning suggestions off left the
          * last ones visible. A one-character prefix is also skipped: it
          * matches most of the dictionary and is pure noise. */
-        std::vector<XrnkeyCandidate> candidates;
+        /* First the accented readings of a word typed without marks
+         * ("khong": "không"), then the dictionary's suggestions. */
+        std::vector<std::string> candidates = restoredReadings(ic, state);
         /* No suggestions where the app asked for no spell checking (code
          * editors, URL and search boxes, identifiers). */
         if (config_->predictionEnabled.value() &&
             !ic->capabilityFlags().test(CapabilityFlag::NoSpellCheck) &&
             result.preedit[0] &&
             utf8::length(std::string(result.preedit)) >= 2) {
-            candidates = candidateProvider_.getCandidates(
-                result.preedit, config_->predictionMaxCandidates.value(),
-                icState->history());
+            const size_t most = std::max<size_t>(
+                candidates.size(), config_->predictionMaxCandidates.value());
+            for (const auto &c : candidateProvider_.getCandidates(
+                     result.preedit, config_->predictionMaxCandidates.value(),
+                     icState->history())) {
+                if (candidates.size() >= most) break;
+                if (std::find(candidates.begin(), candidates.end(), c.text) ==
+                    candidates.end()) {
+                    candidates.push_back(c.text);
+                }
+            }
         }
         {
             if (!candidates.empty()) {
@@ -619,7 +636,7 @@ public:
                         : CandidateLayoutHint::Horizontal);
                 for (size_t i = 0; i < candidates.size() && i < 9; ++i) {
                     list->append<XrnkeyCandidateWord>(
-                        candidates[i].text,
+                        candidates[i],
                         [this](InputContext *c, const std::string &w) {
                             commitCandidate(c, w);
                         });
@@ -639,6 +656,28 @@ public:
 
         ic->updateUserInterface(UserInterfaceComponent::InputPanel);
     }
+
+    /* The accented readings of the word in progress when it was typed
+     * without marks and the models read it accented ("khong": "không"; after
+     * "cai", "ban": "bàn"), for the suggestions, as the phone's strip offers
+     * them. Space still keeps the word as typed. None in terminals and in
+     * fields that ask for no spell checking, nor without the models. */
+    std::vector<std::string> restoredReadings(InputContext *ic, XKState *state) {
+        if (!config_->restoreSuggestion.value() || !models_ ||
+            ic->capabilityFlags().testAny(CapabilityFlags{
+                CapabilityFlag::NoSpellCheck, CapabilityFlag::Terminal})) {
+            return {};
+        }
+        char *out[kReadings] = {};
+        int n = xk_state_restore_suggestions(state, out, kReadings);
+        std::vector<std::string> readings;
+        for (int i = 0; i < n; ++i) {
+            if (out[i]) readings.emplace_back(out[i]);
+            std::free(out[i]);
+        }
+        return readings;
+    }
+    static constexpr int kReadings = 3;
 
     /* The core's keys for the word in progress, as typed ("aa" while it
      * shows "â"). */
@@ -883,7 +922,12 @@ public:
         } else {
             commitText(ic, icState, word);
         }
-        clearWord(ic, icState);
+        icState->picked(word);
+        icState->noteWord(word);
+        icState->setLastPreedit("");
+        ic->inputPanel().reset();
+        ic->updatePreedit();
+        ic->updateUserInterface(UserInterfaceComponent::InputPanel);
     }
 
     /* A click in the field, or the app resetting the input method. */

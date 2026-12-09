@@ -125,3 +125,110 @@ TEST_CASE("knowing the sentence ends picks the reading that ends it", "[restore]
     // A next token the model does not know changes nothing.
     CHECK(run(m.lm, {"<s>"}, {"co", "gang"}, "xyzzy") == std::vector<std::string>{"cố", "gắng"});
 }
+
+namespace {
+
+/* The suggestions for the word in progress once `keys` are typed into a
+ * state with the model (the words before committed by Space as they go). */
+std::vector<std::string> suggested(XKModels* lm, const std::string& keys, int max = 4) {
+    XKState* s = xk_state_new(XK_MODE_TELEX);
+    xk_state_set_models(s, lm);
+    for (char c : keys) xk_process_key(s, static_cast<unsigned char>(c), 0);
+    std::vector<char*> raw(static_cast<size_t>(max), nullptr);
+    int n = xk_state_restore_suggestions(s, raw.data(), max);
+    std::vector<std::string> out;
+    for (int i = 0; i < n; ++i) {
+        out.emplace_back(raw[static_cast<size_t>(i)]);
+        std::free(raw[static_cast<size_t>(i)]);
+    }
+    xk_state_free(s);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("the word in progress typed without marks is offered accented", "[restore][suggest]") {
+    Model m;
+    REQUIRE(m.vi != nullptr);
+    auto s = suggested(m.lm, "tooi khong");
+    REQUIRE(!s.empty());
+    CHECK(s[0] == "không");
+    CHECK(suggested(m.lm, "Khong").at(0) == "Không");
+    // Its other accented readings follow, none twice, never the word as typed.
+    s = suggested(m.lm, "duoc", 8);
+    REQUIRE(s.size() >= 2);
+    CHECK(s[0] == "được");
+    for (size_t i = 0; i < s.size(); ++i) {
+        CHECK(s[i] != "duoc");
+        for (size_t j = 0; j < i; ++j) CHECK(s[i] != s[j]);
+    }
+    CHECK(suggested(m.lm, "duoc", 1).size() == 1);
+}
+
+TEST_CASE("words typed without marks before the word are read with it", "[restore][suggest]") {
+    Model m;
+    REQUIRE(m.vi != nullptr);
+    // After "cái" the test text has "bàn", after "chào" "bạn" (as above).
+    // Typed without marks, those words are "cai" and "chao" in the field;
+    // read again with "ban", they still choose.
+    CHECK(suggested(m.lm, "cai ban").at(0) == "bàn");
+    CHECK(suggested(m.lm, "chao ban").at(0) == "bạn");
+    CHECK(suggested(m.lm, "co gang").at(0) == "gắng");
+    // A full stop starts afresh.
+    CHECK(suggested(m.lm, "cai. ban") == suggested(m.lm, "ban"));
+}
+
+TEST_CASE("a word with marks, or one that reads best as typed, is offered nothing", "[restore][suggest]") {
+    Model m;
+    REQUIRE(m.vi != nullptr);
+    CHECK(suggested(m.lm, "khoong").empty());  // shows "không" already
+    CHECK(suggested(m.lm, "khongf").empty());  // "không"
+    CHECK(suggested(m.lm, "gui file").empty());
+    CHECK(suggested(m.lm, "ko").empty());
+    CHECK(suggested(m.lm, "").empty());
+    CHECK(suggested(m.lm, "khong ").empty());  // no word in progress
+    // Without a model, nothing.
+    XKState* s = xk_state_new(XK_MODE_TELEX);
+    for (char c : std::string("khong")) xk_process_key(s, static_cast<unsigned char>(c), 0);
+    char* out[2] = {nullptr, nullptr};
+    CHECK(xk_state_restore_suggestions(s, out, 2) == 0);
+    CHECK(xk_state_restore_suggestions(nullptr, out, 2) == 0);
+    xk_state_free(s);
+}
+
+TEST_CASE("Space still commits the word as typed", "[restore][suggest]") {
+    Model m;
+    REQUIRE(m.vi != nullptr);
+    XKState* s = xk_state_new(XK_MODE_TELEX);
+    xk_state_set_models(s, m.lm);
+    std::string doc;
+    for (char c : std::string("toi khong ")) {
+        XKResult r = xk_process_key(s, static_cast<unsigned char>(c), 0);
+        doc += r.commit;
+        if (!r.consumed) doc += c;
+    }
+    CHECK(doc == "toi khong ");
+    xk_state_free(s);
+}
+
+TEST_CASE("a picked suggestion is the word before the next one", "[restore][suggest]") {
+    Model m;
+    REQUIRE(m.vi != nullptr);
+    for (auto [pick, want] : std::vector<std::pair<const char*, const char*>>{{"cái", "bàn"}, {"chào", "bạn"}}) {
+        INFO(pick);
+        XKState* s = xk_state_new(XK_MODE_TELEX);
+        xk_state_set_models(s, m.lm);
+        for (char c : std::string("cai")) xk_process_key(s, static_cast<unsigned char>(c), 0);
+        xk_state_take_word(s, pick);  // the frontend put it in the field
+        char* gone = xk_state_get_preedit(s);
+        CHECK(std::string(gone).empty());
+        std::free(gone);
+        xk_process_key(s, ' ', 0);
+        for (char c : std::string("ban")) xk_process_key(s, static_cast<unsigned char>(c), 0);
+        char* out[1] = {nullptr};
+        REQUIRE(xk_state_restore_suggestions(s, out, 1) == 1);
+        CHECK(std::string(out[0]) == want);
+        std::free(out[0]);
+        xk_state_free(s);
+    }
+}

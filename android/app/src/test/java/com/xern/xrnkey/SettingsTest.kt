@@ -57,7 +57,7 @@ class SettingsTest {
         assertEquals(400, d.holdMillis)
         val p = app().getSharedPreferences("o", Context.MODE_PRIVATE)
         assertEquals(d, Options.load(p))  // nothing saved yet: the defaults
-        val changed = d.copy(vni = true, correction = 2, numberRow = "off", holdMillis = 300, height = 110, theme = "light")
+        val changed = d.copy(vni = true, correction = 2, numberRow = "off", holdMillis = 300, height = 110, theme = "light", clipDay = true)
         changed.save(p)
         assertEquals(changed, Options.load(p))
         p.edit().putString("number_row", "sideways").putInt("correction", 9).putInt("hold_ms", 5).commit()
