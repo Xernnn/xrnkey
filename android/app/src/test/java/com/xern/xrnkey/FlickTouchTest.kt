@@ -312,27 +312,29 @@ class FlickTouchTest {
     }
 
     /**
-     * 🌐 opens the comma's menu at once, ⌨ VI EN JA あ: a slide and a lift chooses, as from the
-     * comma; a tap leaves it open for a tap to choose, and a tap elsewhere closes it, typing
-     * nothing. Its five cells (108 px from x 38) fit on the bottom row.
+     * 🌐 opens the comma's T at once: あ (in use) over it, VI to its right, ⌨ to its left, EN and
+     * JA above. 🌐 is at the keyboard's left edge, so the T moves a cell right (its middle at
+     * x 108-216) and ⌨ is under 🌐. A slide and a lift chooses, as from the comma; a tap leaves
+     * it open for a tap to choose, and a tap elsewhere closes it, typing nothing.
      */
     @Test
     fun theGlobeOpensTheKeyboardAndLanguageMenu() {
         val v = pad()
         touch(v, MotionEvent.ACTION_DOWN, cols[0], rows[3])
-        assertEquals(listOf(KeyboardView.KEYBOARD_MENU, "VI", "EN", "JA", "あ"), v.popupForms)
-        touch(v, MotionEvent.ACTION_MOVE, 307f, rows[3])
-        assertEquals("EN", v.popupChosen)
-        touch(v, MotionEvent.ACTION_UP, 307f, rows[3])
-        assertEquals(listOf("language en"), events)
+        assertEquals(listOf("あ", "VI", KeyboardView.KEYBOARD_MENU, "EN", "JA"), v.popupForms)
+        assertEquals("あ", v.popupChosen)
+        touch(v, MotionEvent.ACTION_MOVE, cols[0] + 108f, rows[3])
+        assertEquals("VI", v.popupChosen)
+        touch(v, MotionEvent.ACTION_UP, cols[0] + 108f, rows[3])
+        assertEquals(listOf("language vi"), events)
         assertEquals(emptyList<String>(), v.popupForms)
         events.clear()
         tap(v, 0, 3)
         assertEquals(5, v.popupForms.size)
         shot("flick-globe-menu-dark", v)
-        touch(v, MotionEvent.ACTION_DOWN, 415f, rows[3])   // JA
-        touch(v, MotionEvent.ACTION_UP, 415f, rows[3])
-        assertEquals(listOf("language ja"), events)
+        touch(v, MotionEvent.ACTION_DOWN, 162f, rows[3] - 132f)   // EN, a cell above the middle
+        touch(v, MotionEvent.ACTION_UP, 162f, rows[3] - 132f)
+        assertEquals(listOf("language en"), events)
         assertEquals(emptyList<String>(), v.popupForms)
         events.clear()
         tap(v, 0, 3)
@@ -346,22 +348,26 @@ class FlickTouchTest {
         assertEquals(listOf("keyboards"), events)
         events.clear()
         tap(v, 0, 3)
-        touch(v, MotionEvent.ACTION_DOWN, 523f, rows[3])   // あ, the one in use: nothing
-        touch(v, MotionEvent.ACTION_UP, 523f, rows[3])
+        touch(v, MotionEvent.ACTION_DOWN, 162f, rows[3])   // あ, the one in use: nothing
+        touch(v, MotionEvent.ACTION_UP, 162f, rows[3])
         assertEquals(emptyList<String>(), events)
+        assertEquals(emptyList<String>(), v.popupForms)
     }
 
-    /** The comma's menu on the letters has the fifth choice too, and it fits there. */
+    /**
+     * The comma's menu on the letters has the fifth choice too: JA in use under the finger, VI to
+     * its right, ⌨ to its left, EN and then あ above.
+     */
     @Test
     fun theCommasMenuOffersThePad() {
         val v = pad { home = Page.LETTERS; page = Page.LETTERS; language = "ja" }
         touch(v, MotionEvent.ACTION_DOWN, 216f, 954f)
         pause(450)
-        assertEquals(listOf(KeyboardView.KEYBOARD_MENU, "VI", "EN", "JA", "あ"), v.popupForms)
+        assertEquals(listOf("JA", "VI", KeyboardView.KEYBOARD_MENU, "EN", "あ"), v.popupForms)
         shot("flick-comma-menu-dark", v)
-        touch(v, MotionEvent.ACTION_MOVE, 216f + 4 * 108f, 954f)
+        touch(v, MotionEvent.ACTION_MOVE, 216f, 954f - 2 * 132f)
         assertEquals("あ", v.popupChosen)
-        touch(v, MotionEvent.ACTION_UP, 216f + 4 * 108f, 954f)
+        touch(v, MotionEvent.ACTION_UP, 216f, 954f - 2 * 132f)
         assertEquals(listOf("language ${Options.FLICK}"), events)
     }
 
