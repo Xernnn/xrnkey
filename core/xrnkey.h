@@ -243,6 +243,17 @@ int xk_restore_word(const XKModels* models, const char* const* context, int ctx_
  * or 0 when a word is not one xk_restore_word takes. */
 int xk_restore_run(const XKModels* models, const char* const* context, int ctx_len,
                    const char* const* typed, int n, const char* next, char** out);
+/* The accented readings of the word in progress when its keys are letters
+ * that took no mark ("khong"), for a frontend's suggestions; Space still
+ * commits the word as typed. First the reading the models give it after the
+ * words before (the state's own, from what it committed), those at their end
+ * typed without marks read again with it as one run (xk_restore_run): after
+ * "cai", "ban" is "bàn", as after "cái". Then its other accented readings,
+ * best first. Nothing when the word reads best as typed ("the", "file") or
+ * the state has no Vietnamese model (xk_state_set_models). Writes up to
+ * `max` newly allocated strings to `out` (the caller frees them), cased as
+ * typed, and returns how many. */
+int xk_state_restore_suggestions(XKState* state, char** out, int max);
 
 /* The choice between a word's English and Vietnamese readings. Telex keys
  * can spell both an English word and an attested syllable ("list" is

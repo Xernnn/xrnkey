@@ -403,4 +403,56 @@ int xk_restore_run(const XKModels* models, const char* const* context, int ctx_l
     return n;
 }
 
+int xk_state_restore_suggestions(XKState* state, char** out, int max) {
+    const auto* s = reinterpret_cast<const XKStateImpl*>(state);
+    if (!s || !out || max <= 0 || !s->models || !s->models->vi || s->word.empty()) return 0;
+    /* Letters the keys typed as they are: no Telex or VNI mark took effect
+     * ("khoong" shows "không"), and no key took one back ("ass" shows "as"). */
+    const std::string keys = word_raw(s->word);
+    if (!is_ascii_word(keys) || keys != word_display(s->word, s->opt)) return 0;
+    const auto* models = reinterpret_cast<const XKModels*>(s->models);
+    /* The words before, as the state kept them; those at the end that are
+     * letters without marks (typed so, or English) are read again together
+     * with this one, as xk_restore_run reads a run. */
+    std::vector<std::string> before;
+    if (s->ctx.start) before.emplace_back("<s>");
+    for (const std::string& t : s->ctx.tokens) before.push_back(t);
+    size_t first = before.size();
+    while (first > 0 && before.size() - first + 1 < XK_RESTORE_MAX_RUN && is_ascii_word(before[first - 1])) --first;
+    std::vector<const char*> ctx, run;
+    for (size_t i = 0; i < first; ++i) ctx.push_back(before[i].c_str());
+    for (size_t i = first; i < before.size(); ++i) run.push_back(before[i].c_str());
+    run.push_back(keys.c_str());
+    std::vector<char*> read(run.size(), nullptr);
+    const int n = xk_restore_run(models, ctx.data(), static_cast<int>(ctx.size()), run.data(),
+                                 static_cast<int>(run.size()), nullptr, read.data());
+    std::vector<std::string> readings;
+    for (int i = 0; i < n; ++i) {
+        char* r = read[static_cast<size_t>(i)];
+        readings.emplace_back(r ? r : "");
+        std::free(r);
+    }
+    /* Nothing when the word reads best as typed ("the", "file", "ok"): Space
+     * commits that anyway. */
+    if (n != static_cast<int>(run.size()) || readings.back().empty() || readings.back() == keys) return 0;
+    auto dup = [](const std::string& t) {
+        char* p = static_cast<char*>(std::malloc(t.size() + 1));
+        if (p) std::memcpy(p, t.c_str(), t.size() + 1);
+        return p;
+    };
+    int count = 0;
+    out[count++] = dup(readings.back());
+    /* Its other accented readings, after the earlier words as the run read
+     * them, best first. */
+    for (size_t i = 0; i + 1 < readings.size(); ++i) ctx.push_back(readings[i].c_str());
+    XKCandidate cands[16];
+    const int m = xk_restore_word(models, ctx.data(), static_cast<int>(ctx.size()), keys.c_str(), cands, 16);
+    for (int i = 0; i < m && count < max; ++i) {
+        const std::string t = cands[i].text;
+        if (cands[i].type != XK_CAND_RESTORED || t == keys || t == readings.back()) continue;
+        out[count++] = dup(t);
+    }
+    return count;
+}
+
 }  /* extern "C" */
