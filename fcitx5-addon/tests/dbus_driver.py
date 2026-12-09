@@ -177,6 +177,22 @@ def main():
     h.close()
     set_options("")
 
+    # xk-sync brings the phone's words into user-dict.txt and its word pairs into word-pairs.txt, then
+    # runs fcitx5-remote -r. A field already open types with them from its next word: after "cái", the
+    # models' "lít" gives way to the "list" the owner writes there on the phone.
+    k = Field(PREEDIT | FORMATTED | UNFOCUS_COMMIT | SURROUNDING)
+    k.type("cais list. ")
+    expect("without the phone's pairs, the models decide", k.text, "cái lít. ")
+    with open(os.path.join(data, "xrnkey", "user-dict.txt"), "w", encoding="utf-8") as fp:
+        fp.write("list\t3000\n")
+    with open(os.path.join(data, "xrnkey", "word-pairs.txt"), "w", encoding="utf-8") as fp:
+        fp.write("cái list\t3\n")
+    call("/controller", CONTROLLER, "ReloadConfig")
+    pump()
+    k.type("cais list ")
+    expect("after xk-sync's reload, the phone's pair decides in the open field", k.text, "cái lít. cái list ")
+    k.close()
+
     sys.exit(1 if failures else 0)
 
 
