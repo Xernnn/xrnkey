@@ -180,12 +180,35 @@ class ServiceTypingTest {
     }
 
     /**
-     * A tap inside a word offers what the whole word may be, and a pick from the strip replaces
-     * the whole word in the real field, the space after it too: "xin ch|ao ban " and the middle
-     * gives "xin chào ban ", the cursor before "ban". It used to give "xin chào ao ban ".
+     * A tap inside a word, and a pick from the strip replaces the whole word in the real field,
+     * the space after it too: "xin ch|ao ban " and the middle gives "xin <middle> ban ", the cursor
+     * before "ban". It used to give "xin <middle>ao ban ". Which word the middle holds depends on
+     * the bundled models (the test ones without the trained ones), so it is read from the strip.
      */
     @Test
     fun aPickAfterATapInsideAWordReplacesTheWholeWord() {
+        val (s, edit) = tappedInsideChao()
+        val middle = s.strip.pick(1)!!.text
+        assertTrue(middle, middle != "chao" && middle != "ch")
+        s.onCandidate(1)
+        assertEquals("xin $middle ban ", edit.text.toString())
+        assertEquals("xin $middle ".length, edit.selectionStart)
+        s.onDestroy()
+    }
+
+    /** With the trained models, the middle for "xin ch|ao" is the word meant: "chào". */
+    @Test
+    fun theTrainedModelsOfferChaoInsideChao() {
+        assumeTrue(TestModels.realAvailable)
+        val (s, edit) = tappedInsideChao()
+        assertEquals("chào", s.strip.pick(1)?.text)
+        s.onCandidate(1)
+        assertEquals("xin chào ban ", edit.text.toString())
+        s.onDestroy()
+    }
+
+    /** "xin chao ban " typed, then a tap between "ch" and "ao", the strip made. */
+    private fun tappedInsideChao(): Pair<XrnkeyService, EditText> {
         val (s, edit) = field()
         s.typeReported(edit, "xin chao ban ")
         edit.setSelection(6)
@@ -194,10 +217,7 @@ class ServiceTypingTest {
         assertEquals("ch", s.typist.shown)
         assertEquals("chao", s.typist.whole())
         shadowOf(Looper.getMainLooper()).idle()  // the strip follows
-        s.onCandidate(1)
-        assertEquals("xin chào ban ", edit.text.toString())
-        assertEquals(9, edit.selectionStart)
-        s.onDestroy()
+        return s to edit
     }
 
     /**

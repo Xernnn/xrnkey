@@ -97,7 +97,8 @@ class XrnkeyService :
      */
     private val input: Input get() = kana?.takeIf { !typist.raw && typist.autoCorrect } ?: typist
     private var options = Options()
-    private lateinit var strip: StripMaker
+    /** Internal for the tests, which read what a slot holds before picking it. */
+    internal lateinit var strip: StripMaker
     private var keyboard: KeyboardView? = null
     private var emojiPanel: EmojiPanelView? = null
     private var clipPanel: ClipboardPanelView? = null
