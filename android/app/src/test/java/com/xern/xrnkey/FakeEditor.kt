@@ -81,4 +81,10 @@ class FakeEditor(initial: String = "") : Editor {
     var after = ""
 
     override fun textAfter(n: Int): String = after.take(n)
+
+    override fun deleteAfter(codePoints: Int) {
+        val n = after.offsetByCodePoints(0, minOf(codePoints, after.codePointCount(0, after.length)))
+        after = after.substring(n)
+        log += "deleteAfter:$codePoints"
+    }
 }

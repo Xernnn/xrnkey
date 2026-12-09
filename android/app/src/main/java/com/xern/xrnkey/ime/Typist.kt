@@ -48,6 +48,9 @@ interface Editor {
 
     /** Up to `n` characters after the cursor ("" when the field doesn't say). */
     fun textAfter(n: Int): String
+
+    /** Delete `codePoints` characters right after the cursor. */
+    fun deleteAfter(codePoints: Int)
 }
 
 /**
@@ -153,6 +156,7 @@ class Typist(
             }
             if (value.isEmpty()) {
                 inside = false
+                rest = ""
                 touches.clear()
                 touchKeys = ""
             }
@@ -181,6 +185,13 @@ class Typist(
      * rest of the word is after it.
      */
     private var inside = false
+
+    /**
+     * The rest of that word, after the cursor ("ao" of "ch|ao"), as the field showed it when the
+     * word opened ("" when not known): with the word in progress, the whole word, which the strip
+     * offers fixes of and a pick replaces.
+     */
+    private var rest = ""
 
     /** What was committed lately, for the words before the next one. */
     private val tail = StringBuilder()
@@ -244,6 +255,12 @@ class Typist(
 
     /** The word in progress, as shown. */
     override val shown: String get() = composing
+
+    /**
+     * The whole word the cursor was put inside, as the field shows it: the word in progress and
+     * the rest after the cursor ("chao" for "ch|ao"); null when the cursor isn't inside a word.
+     */
+    fun whole(): String? = if (inside && rest.isNotEmpty() && composing.isNotEmpty()) composing + rest else null
 
     /** The keys of the word in progress, as typed ("dduowcj" while it shows "được"). */
     fun keys(): String = state?.keys() ?: composing
@@ -701,8 +718,9 @@ class Typist(
      * keys that make it, as for a form picked from a held key; a word they don't make again
      * exactly ("of" makes "ò") stays as it is, and so does the field. `after` is what follows
      * the cursor. A letter there means the cursor is inside a word: its part before the cursor
-     * opens, as on Laban Key ("ch|ao": "ch", the strip offering what starts so), and ends as
-     * typed. Not before a digit or inside "don't" or "e-mail". Returns whether a word was opened.
+     * opens, as on Laban Key ("ch|ao": "ch"), and ends as typed; the rest is read from the field,
+     * so the strip offers fixes of the whole word ([whole]) and a pick replaces it all. Not
+     * before a digit or inside "don't" or "e-mail". Returns whether a word was opened.
      */
     override fun reopenBefore(after: String): Boolean {
         val s = state ?: return false
@@ -738,6 +756,8 @@ class Typist(
         editor.setComposing(word)
         composing = word
         inside = inWord
+        // The rest of the word, when it is letters to its end (not "ch|ao2", "do|n't").
+        rest = if (inWord) restOfWord(editor.textAfter(REST)) ?: "" else ""
         // Its marks were typed and kept: it ends as shown, never as its keys.
         if (keys.toString() != word) {
             held = true
@@ -892,15 +912,29 @@ class Typist(
         state?.setContext(context())
     }
 
-    /** A candidate from the strip, in place of the word in progress, and a space. */
+    /**
+     * A candidate from the strip, in place of the word in progress, and a space. Inside a word
+     * ("xin ch|ao ban"), in place of the whole word: the rest after the cursor goes too, where the
+     * field still shows it, and so does the space after it ("xin chào |ban"); before other
+     * punctuation, no space is added ("chào|.").
+     */
     fun pick(word: String) {
         plain.clear()
-        commit("$word ")
+        val after = whole()?.let { rest.takeIf { editor.textAfter(it.length + 1).startsWith(it) } }
+        if (after != null) {
+            val next = editor.textAfter(after.length + 1).drop(after.length)
+            val space = next == " "
+            editor.deleteAfter(after.codePointCount(0, after.length) + if (space) 1 else 0)
+            commit(if (space || next.isEmpty()) "$word " else word)
+            spaceAfterWord = next.isEmpty()  // two spaces in the middle of a line make no full stop
+        } else {
+            commit("$word ")
+            spaceAfterWord = true
+        }
         composing = ""
         state?.reset()
         run.clear()
         undo = null
-        spaceAfterWord = true
         state?.setContext(context())
     }
 
@@ -1034,6 +1068,28 @@ class Typist(
 
         /** Characters that join letters into one word: no word opens right before them. */
         private const val JOINERS = "'’-_@"
+
+        /** How much after the cursor is read for the rest of a word the cursor was put inside. */
+        private const val REST = 48
+
+        /**
+         * The letters (and their marks) at the start of `after` when they end the word there: at
+         * the text's end, or before a space or punctuation; null before a digit or a joiner
+         * ("ch|ao2", "do|n't") or when the word runs on past what was read.
+         */
+        internal fun restOfWord(after: String): String? {
+            var i = 0
+            while (i < after.length) {
+                val cp = after.codePointAt(i)
+                if (!Character.isLetter(cp) && Character.getType(cp) != Character.NON_SPACING_MARK.toInt()) break
+                i += Character.charCount(cp)
+            }
+            if (i == 0) return null
+            if (i == after.length) return if (after.length < REST) after else null
+            val next = after[i]
+            if (Character.isDigit(next) || next in JOINERS) return null
+            return after.substring(0, i)
+        }
 
         private fun isSeparator(c: Char) = c == ' ' || c in ",.;:!?"
 

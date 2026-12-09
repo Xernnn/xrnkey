@@ -212,8 +212,9 @@ class TypistTest {
 
     /**
      * A tap inside a word opens its part before the cursor, as on Laban Key: "ch|ao" is "ch",
-     * which Telex goes on with and a pick replaces ("xin ch|ao" + "chào" is "xin chào ao"),
-     * the rest of the word left where it is.
+     * which Telex goes on with. The whole word is the part and the rest after the cursor, and a
+     * pick replaces it all, with the space after it ("xin ch|ao ban" + "chào" is
+     * "xin chào |ban"). It used to replace only the part: "xin chào ao ban".
      */
     @Test
     fun aTapInsideAWordOpensItsPartBeforeTheCursor() {
@@ -222,15 +223,62 @@ class TypistTest {
         t.text("xin chao ban")
         assertTrue(tap(f, t, 6))
         assertEquals("ch", t.shown)
+        assertEquals("chao", t.whole())
         assertEquals("xin chao ban", f.text)
         assertEquals(listOf("<s>", "xin"), t.context())
         t.pick("chào")
-        assertEquals("xin chào ao ban", f.text)
+        assertEquals("xin chào ban", f.text)
+        assertEquals("ban", f.after)  // the cursor is before the next word
+        assertEquals(listOf("<s>", "xin", "chào"), t.context())
         assertTrue(tap(f, t, 1))
         assertEquals("x", t.shown)
         t.text("a")
-        assertEquals("xain chào ao ban", f.text)
+        assertEquals("xa", t.shown)
+        assertEquals("xain", t.whole())
+        assertEquals("xain chào ban", f.text)
         assertEquals(false, tap(f, t, 0))  // nothing before the cursor
+        assertEquals(null, t.whole())
+    }
+
+    /**
+     * A pick inside the last word of the field ends with a space, as any pick does; inside a word
+     * before punctuation, with none ("chào|."). A word that runs into a digit or a joiner has no
+     * whole, and the field no longer showing the rest leaves it alone: only the part is replaced.
+     */
+    @Test
+    fun aPickInsideAWordReplacesTheWholeWordWhereTheFieldStillShowsIt() {
+        val f = FakeEditor()
+        val t = typist(f)
+        t.text("xin chao")
+        assertTrue(tap(f, t, 6))
+        t.pick("chào")
+        assertEquals("xin chào ", f.text)
+        assertEquals("", f.after)
+
+        val g = FakeEditor()
+        val u = typist(g)
+        u.text("ok chao. ")
+        assertTrue(tap(g, u, 5))
+        assertEquals("chao", u.whole())
+        u.pick("chào")
+        assertEquals("ok chào. ", g.text)
+        assertEquals(". ", g.after)
+
+        val h = FakeEditor()
+        val v = typist(h)
+        v.text("chao2 ")
+        assertTrue(tap(h, v, 2))
+        assertEquals(null, v.whole())
+        v.pick("chào")
+        assertEquals("chào ao2 ", h.text)
+
+        val k = FakeEditor()
+        val w = typist(k)
+        w.text("xin chao ban")
+        assertTrue(tap(k, w, 6))
+        k.after = "o ban"  // the app changed the rest meanwhile
+        w.pick("chào")
+        assertEquals("xin chào o ban", k.text)
     }
 
     /**
