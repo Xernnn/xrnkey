@@ -139,6 +139,17 @@ void xk_state_reset(XKState* state) {
     s->ctx.clear();
 }
 
+void xk_state_take_word(XKState* state, const char* text) {
+    if (!state) return;
+    auto* s = reinterpret_cast<xrnkey::XKStateImpl*>(state);
+    s->word.clear();
+    s->committed.clear();
+    if (text && *text) {
+        xrnkey::context_learn_word(*s, text);
+        xrnkey::context_note_word(*s, text);
+    }
+}
+
 void xk_state_set_instant_commit(XKState* state, int enabled) {
     if (!state) return;
     auto* s = reinterpret_cast<xrnkey::XKStateImpl*>(state);

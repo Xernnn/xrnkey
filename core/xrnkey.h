@@ -46,6 +46,11 @@ typedef struct XKEmojiDB XKEmojiDB;
 XKState* xk_state_new(int mode);
 void     xk_state_free(XKState* state);
 void     xk_state_reset(XKState* state);
+/* The frontend put `text` in the field in place of the word in progress (a
+ * suggestion picked): the word is emptied, and `text` is the word before the
+ * next one, as if the state had committed it (learned too, with
+ * XK_OPT_LEARN). xk_state_reset would forget the words before. */
+void     xk_state_take_word(XKState* state, const char* text);
 char*    xk_state_get_preedit(XKState* state);
 /* The keys of the word in progress as typed ("aa" while it shows "â"), less
  * those BackSpace took away: deleting a character takes the keys that typed,

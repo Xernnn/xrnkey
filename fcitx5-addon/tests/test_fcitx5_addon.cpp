@@ -873,6 +873,115 @@ TEST_CASE("fields that ask for no spell checking get no suggestions",
     CHECK(c.text() == "chào "); /* still Vietnamese */
 }
 
+/* The suggestions showing, in order ("" for none). */
+std::vector<std::string> suggestions(FakeClient &c) {
+    std::vector<std::string> out;
+    if (auto list = c.inputPanel().candidateList()) {
+        for (int i = 0; i < list->size(); ++i) {
+            out.push_back(list->candidate(i).text().toString());
+        }
+    }
+    return out;
+}
+
+TEST_CASE("a word typed without marks offers its accented reading first",
+          "[suggest][restore]") {
+    // With the language models (the small test ones), as the phone's strip
+    // has it in the middle. Suggestions (PredictionEnabled) stay off.
+    for (const char *instant : {"False", "True"}) {
+        INFO("InstantCommit=" << instant);
+        configure({{"InstantCommit", instant}});
+        auto app = std::string(instant) == "True" ? instantApp() : preeditApp();
+        {
+            FakeClient c(app);
+            c.type("toi khong");
+            auto s = suggestions(c);
+            REQUIRE(!s.empty());
+            CHECK(s[0] == "không");
+            /* Space keeps the word as typed, as Laban Key does. */
+            c.type(" ");
+            CHECK(c.text() == "toi khong ");
+            CHECK(suggestions(c).empty());
+        }
+        {
+            FakeClient c(app);
+            c.type("toi khong");
+            CHECK(c.key("Control+1"));
+            CHECK(c.text() == "toi không");
+            CHECK(c.preedit().empty());
+            CHECK(suggestions(c).empty());
+            /* The pick is the word before the next one. */
+            c.type(" duoc");
+            REQUIRE(!suggestions(c).empty());
+            CHECK(suggestions(c)[0] == "được");
+            c.type(" ");
+            CHECK(c.text() == "toi không duoc ");
+        }
+        {
+            FakeClient c(app);
+            c.type("Khong");
+            CHECK(c.key("Control+1"));
+            CHECK(c.text() == "Không");
+        }
+    }
+}
+
+TEST_CASE("the words typed without marks before a word choose its reading",
+          "[suggest][restore]") {
+    // The test text has "cái bàn" and "chào bạn": typed bare, "cai" and
+    // "chao" are read again with "ban" and still choose.
+    configure({{"InstantCommit", "False"}});
+    for (auto [keys, want] : std::vector<std::pair<const char *, const char *>>{
+             {"cai ban", "bàn"}, {"chao ban", "bạn"}, {"co gang", "gắng"}}) {
+        INFO(keys);
+        FakeClient c(preeditApp());
+        c.type(keys);
+        auto s = suggestions(c);
+        REQUIRE(!s.empty());
+        CHECK(s[0] == want);
+    }
+}
+
+TEST_CASE("no accented reading where none is wanted", "[suggest][restore]") {
+    configure({{"InstantCommit", "False"}});
+    /* A word with marks, or one that reads best as typed. */
+    for (const char *keys : {"khoong", "gui file", "ko", "my list"}) {
+        INFO(keys);
+        FakeClient c(preeditApp());
+        c.type(keys);
+        CHECK(suggestions(c).empty());
+    }
+    /* Terminals and fields that ask for no spell checking. */
+    for (auto flag : {CapabilityFlag::Terminal, CapabilityFlag::NoSpellCheck}) {
+        auto o = preeditApp();
+        o.extra = flag;
+        FakeClient c(o);
+        c.type("khong");
+        CHECK(suggestions(c).empty());
+    }
+    /* Turned off. */
+    configure({{"InstantCommit", "False"}, {"RestoreSuggestion", "False"}});
+    {
+        FakeClient c(preeditApp());
+        c.type("khong");
+        CHECK(suggestions(c).empty());
+        CHECK_FALSE(c.key("Control+1"));
+    }
+    configure();
+}
+
+TEST_CASE("with word suggestions on, the accented reading comes first",
+          "[suggest][restore]") {
+    configure({{"InstantCommit", "False"}, {"PredictionEnabled", "True"}});
+    FakeClient c(preeditApp());
+    c.type("khong");
+    auto s = suggestions(c);
+    REQUIRE(s.size() >= 1);
+    CHECK(s[0] == "không");
+    for (size_t i = 1; i < s.size(); ++i) CHECK(s[i] != s[0]);
+    configure();
+}
+
 TEST_CASE("changing the input mode applies to fields that are already open",
           "[config]") {
     configure({{"InputMode", "Telex"}, {"InstantCommit", "False"}});
