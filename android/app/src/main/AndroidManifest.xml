@@ -19,6 +19,16 @@
         android:knownCerts="@array/hub_certs"
         android:protectionLevel="signature|knownSigner"
         tools:targetApi="s" />
+    <!-- Guards the learned words the owner's flashcards app reads (sync/LearnedProvider.kt). xrncards
+         declares it too, so either can be installed first: both are signed with one key. -->
+    <permission
+        android:name="com.xern.xrnkey.permission.READ_LEARNED"
+        android:protectionLevel="signature" />
+
+    <!-- To check the signature of the app that reads them. -->
+    <queries>
+        <package android:name="com.xern.xrncards" />
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -49,6 +59,15 @@
             android:authorities="com.xern.xrnkey.words"
             android:exported="true"
             android:permission="com.xern.xrnkey.permission.SYNC_WORDS" />
+
+        <!-- The words learned, for the owner's flashcards app to read, while Settings has it on
+             (sync/LearnedProvider.kt). Direct-boot aware only to answer that there are none yet. -->
+        <provider
+            android:name=".sync.LearnedProvider"
+            android:authorities="com.xern.xrnkey.learned"
+            android:directBootAware="true"
+            android:exported="true"
+            android:readPermission="com.xern.xrnkey.permission.READ_LEARNED" />
 
         <!-- The clipboard history's images, for the field they are pasted into: not exported, each
              URI readable only by the app it is given to (commitContent's grant). -->

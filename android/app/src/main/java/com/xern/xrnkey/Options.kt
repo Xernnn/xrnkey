@@ -39,6 +39,12 @@ data class Options(
      * [learn] is off.
      */
     val syncWords: Boolean = false,
+    /**
+     * The owner's flashcards app may read the words learned, the Japanese ones too, to offer cards of
+     * them (sync/LearnedProvider.kt). Off until the owner turns it on, and nothing is read while
+     * [learn] is off.
+     */
+    val shareWords: Boolean = false,
     /** 0 off, 1 flexible, 2 strong (Models.CORRECT_*). */
     val correction: Int = 1,
     val keepForeign: Boolean = true,
@@ -88,6 +94,7 @@ data class Options(
             .putString("auto_cap_mode", autoCap)
             .putBoolean("learn", learn)
             .putBoolean("sync_words", syncWords)
+            .putBoolean("share_words", shareWords)
             .putInt("correction", correction)
             .putBoolean("keep_foreign", keepForeign)
             .putBoolean("double_space", doubleSpace)
@@ -146,6 +153,7 @@ data class Options(
                     ?: if (p.getBoolean("auto_cap", false)) "always" else d.autoCap,
                 learn = p.getBoolean("learn", d.learn),
                 syncWords = p.getBoolean("sync_words", d.syncWords),
+                shareWords = p.getBoolean("share_words", d.shareWords),
                 correction = p.getInt("correction", d.correction).coerceIn(0, 2),
                 keepForeign = p.getBoolean("keep_foreign", d.keepForeign),
                 doubleSpace = p.getBoolean("double_space", d.doubleSpace),
