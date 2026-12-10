@@ -63,6 +63,10 @@ The hub app also syncs the personal words with the laptop, while Settings → Pe
 **Sync through xrnhub** is on (off at first). It reads and patches them through
 `sync/WordsProvider.kt`, behind the keyboard's own signature permission (docs/feature-spec.md, "Sync").
 
+The owner's flashcards app (xrncards) reads the words learned, to offer cards of them, while Settings →
+Personal words → **Share with xrncards** is on (off at first): `sync/LearnedProvider.kt`
+(docs/feature-spec.md, "Words for cards").
+
 ## Credits
 
 MiSans (Xiaomi) for every label: `app/src/main/res/font/misans_vf.ttf`. The Japanese dictionary

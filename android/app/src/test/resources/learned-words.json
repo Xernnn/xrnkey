@@ -1,0 +1,81 @@
+{
+  "about": "What com.xern.xrnkey.learned answers (sync/LearnedProvider.kt) for the files the keyboard keeps: made-up words. xrncards has the same file, byte for byte, for its Inbox's tests. A change here is a change there.",
+  "columns": ["lang", "word", "reading", "count", "last"],
+  "cases": [
+    {
+      "name": "Japanese words, the latest first; a row for each reading, and no pairs",
+      "learn": true, "share": true,
+      "japanese": [
+        "# xrnkey japanese history 1 made-up",
+        "w\tとしょかん\t図書館\t1851\t1851\t3",
+        "w\tにほん\t日本\t1851\t1851\t1",
+        "w\tにっぽん\t日本\t1851\t1851\t2",
+        "w\tすーぱー\tスーパー\t1851\t1851\t14",
+        "w\tする\tする\t610\t610\t9",
+        "p\t図書館\tする\tする\t610\t610\t4"
+      ],
+      "rows": [
+        ["ja", "する", "する", 9, 5],
+        ["ja", "スーパー", "すーぱー", 14, 4],
+        ["ja", "日本", "にっぽん", 2, 3],
+        ["ja", "日本", "にほん", 1, 2],
+        ["ja", "図書館", "としょかん", 3, 1]
+      ]
+    },
+    {
+      "name": "English words, the most used first: no pairs, capitals, figures or Vietnamese letters, and no count below 1",
+      "learn": true, "share": true,
+      "words": [
+        "# xrnkey: words and word pairs learned on this device",
+        "ba\t40",
+        "covid19\t3",
+        "don't\t2.5",
+        "ephemeral\t0.6561",
+        "Hanoi\t7",
+        "phở\t12",
+        "serendipity\t5",
+        "ubiquitous\t5",
+        "well-known\t2.43",
+        "-\t2",
+        "broken",
+        "broken\tnan",
+        "<s> serendipity\t5",
+        "well-known serendipity\t2"
+      ],
+      "rows": [
+        ["en", "ba", "", 40, 0],
+        ["en", "serendipity", "", 5, 0],
+        ["en", "ubiquitous", "", 5, 0],
+        ["en", "don't", "", 3, 0],
+        ["en", "well-known", "", 2, 0],
+        ["en", "ephemeral", "", 1, 0]
+      ]
+    },
+    {
+      "name": "Both languages",
+      "learn": true, "share": true,
+      "japanese": ["# xrnkey japanese history 1 made-up", "w\tなおす\t直す\t700\t700\t2"],
+      "words": ["idempotent\t4"],
+      "rows": [["ja", "直す", "なおす", 2, 1], ["en", "idempotent", "", 4, 0]]
+    },
+    {
+      "name": "Nothing learned yet",
+      "learn": true, "share": true,
+      "rows": []
+    },
+    {
+      "name": "Learn words off",
+      "learn": false, "share": true,
+      "japanese": ["w\tなおす\t直す\t700\t700\t2"],
+      "words": ["idempotent\t4"],
+      "rows": []
+    },
+    {
+      "name": "Share with xrncards off",
+      "learn": true, "share": false,
+      "japanese": ["w\tなおす\t直す\t700\t700\t2"],
+      "words": ["idempotent\t4"],
+      "rows": []
+    }
+  ]
+}
