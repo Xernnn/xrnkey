@@ -307,6 +307,36 @@ class JapaneseServiceTest {
         f.service.onDestroy()
     }
 
+    /**
+     * What the flashcards app would read (sync/LearnedProvider.kt) after typing in a field of each
+     * kind: the open one's words, and nothing of an incognito or a password field's, in Japanese or
+     * English.
+     */
+    @Test
+    fun whatAPrivateFieldWasTypedNeverReachesTheCards() {
+        val app = RuntimeEnvironment.getApplication()
+        Options(shareWords = true).save(Options.prefs(app))
+        val provider = Robolectric.buildContentProvider(com.xern.xrnkey.sync.LearnedProvider::class.java).create(com.xern.xrnkey.sync.LearnedProvider.AUTHORITY).get()
+        fun shared() = provider.query(android.net.Uri.parse("content://com.xern.xrnkey.learned/words"), null, null, null, null)
+            .use { c -> buildList { while (c.moveToNext()) add(c.getString(1)) } }
+        fun typedIn(type: Int = InputType.TYPE_CLASS_TEXT, options: Int = 0) {
+            val f = field(type, imeOptions = options)
+            f.service.onLanguage("ja")
+            f.type("kami ka") // the next reading takes in what Space gave
+            f.service.onLanguage("en")
+            f.type("serendipity is ")
+            f.service.onFinishInputView(true)
+            f.service.onDestroy()
+        }
+        typedIn(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        val text = InputType.TYPE_CLASS_TEXT
+        for (secret in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) typedIn(text or secret)
+        typedIn(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        assertEquals(emptyList<String>(), shared())
+        typedIn()
+        assertEquals(setOf("紙", "serendipity", "is"), shared().toSet())
+    }
+
     /** The cursor moved elsewhere: the reading is committed as it is shown. */
     @Test
     fun aMovedCursorCommitsTheReading() {

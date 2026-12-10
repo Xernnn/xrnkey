@@ -649,6 +649,7 @@ class SettingsActivity : ComponentActivity() {
                 Card {
                     Toggle("Learn words", o.learn) { set(o.copy(learn = it)) }
                     Toggle("Sync through xrnhub", o.syncWords) { set(o.copy(syncWords = it)) }
+                    Toggle("Share with xrncards", o.shareWords) { set(o.copy(shareWords = it)) }
                 }
                 Card {
                     NavRow(Page.JAPANESE.title, "$japanese") { open(Page.JAPANESE) }
