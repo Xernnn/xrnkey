@@ -85,6 +85,23 @@ class LabanParityTest {
         }
     }
 
+    /**
+     * Vietnamese chat written as initials and a syllable: "bnhieu" (bao nhiêu), "qtam" and "wtam"
+     * (quan tâm). Laban keeps them; the real models read the first letter as a slip and made
+     * them "nhiều" and "tâm".
+     */
+    @Test
+    fun spaceKeepsVietnameseChatAbbreviationsAsTyped() {
+        val abbreviations = listOf("bnhieu", "qtam", "wtam")
+        TestModels.test().use { m -> for (w in abbreviations) assertEquals(w, "$w ", typed(w, m)) }
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            for (w in abbreviations) assertEquals(w, "$w ", typed(w, m))
+            assertEquals("Bnhieu ", typed("Bnhieu", m))
+            assertEquals("nhiều ", typed("nhieeuf", m))  // the word itself, typed with its marks
+        }
+    }
+
     /** Laban: a digit stops Telex for its word ("tooi2" stays); it used to end as "tôi2". */
     @Test
     fun aDigitKeepsTheWordAsTyped() = TestModels.test().use { m ->

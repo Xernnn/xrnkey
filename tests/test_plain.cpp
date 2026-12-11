@@ -74,6 +74,9 @@ TEST_CASE("chat words and laughs are left as typed", "[plain]") {
     // Teen code for thích and anh: English read them as "this" and "and".
     for (const char* w : {"thik", "ank", "bik", "mik", "nhak"})
         CHECK(m.fix(w) == "");
+    // Initials and a syllable: bao nhiêu, quan tâm.
+    for (const char* w : {"bnhieu", "qtam", "wtam"})
+        CHECK(m.fix(w) == "");
     CHECK(m.fix("teh") == "the");  // a slip is still fixed
 }
 
