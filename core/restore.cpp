@@ -164,7 +164,11 @@ bool keep_as_typed(const std::string& w) {
                                          * thích, anh, biết, mình, nha, nhé. English would read
                                          * "thik" as "this" and "ank" as "and". */
                                         "thik", "ank", "bik", "mik", "nhak", "nhek", "nka",
-                                        "ik", "thjk", "bjk"};
+                                        "ik", "thjk", "bjk",
+                                        /* Initials and a syllable: bao nhiêu, quan tâm (w for
+                                         * qu). The models read the first letter as a slip and
+                                         * made them "nhiều" and "tâm". */
+                                        "bnhieu", "qtam", "wtam"};
     for (const char* c : kChat)
         if (w == c) return true;
     if (w.size() >= 4 && w.size() % 2 == 0) {
