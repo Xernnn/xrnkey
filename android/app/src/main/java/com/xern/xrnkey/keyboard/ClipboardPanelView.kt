@@ -240,6 +240,9 @@ class ClipboardPanelView(context: Context) : View(context) {
     private var lastY = 0f
     private var dragging = false
     private var held = false
+
+    /** The finger came down on a list still moving, and stopped it: not a tap. */
+    private var stopped = false
     private var velocity: VelocityTracker? = null
     private var pressed = -1
 
@@ -267,12 +270,16 @@ class ClipboardPanelView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // A finger that stops the list moving is no tap: the card under it pasted itself.
+                // Brought up to date first: one whose time has run out isn't moving any more.
+                scroller.computeScrollOffset()
+                stopped = !scroller.isFinished
                 scroller.forceFinished(true)
                 downY = e.y; lastY = e.y
                 dragging = false
                 held = false
                 velocity = VelocityTracker.obtain().also { it.addMovement(e) }
-                pressed = if (actions == null) cardAt(e.x, e.y) else -1
+                pressed = if (actions == null && !stopped) cardAt(e.x, e.y) else -1
                 if (pressed >= 0) postDelayed(hold, 400)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -295,7 +302,7 @@ class ClipboardPanelView(context: Context) : View(context) {
                         scroller.fling(0, offset.toInt(), 0, -it.yVelocity.toInt(), 0, 0, 0, maxScroll().toInt())
                         postInvalidateOnAnimation()
                     }
-                } else if (!held) {
+                } else if (!held && !stopped) {
                     tap(e.x, e.y)
                 }
                 velocity?.recycle(); velocity = null
