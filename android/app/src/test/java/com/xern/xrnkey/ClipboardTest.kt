@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Looper
 import android.os.PersistableBundle
 import android.text.InputType
+import android.view.MotionEvent
 import android.view.View.MeasureSpec
 import android.view.inputmethod.EditorInfo
 import com.xern.xrnkey.clip.Clip
@@ -279,5 +280,44 @@ class ClipboardTest {
         p.tap(1040f, 70f)               // clear
         p.tap(30f, 70f)                 // ABC
         assertEquals(listOf("paste một", "paste hai", "pin một true", "delete ba", "clear", "close"), events)
+    }
+
+    /** A finger that stopped the moving list used to paste the card under it into the field. */
+    @Test
+    fun aTapThatStopsAScrollPastesNothing() {
+        val pasted = mutableListOf<String>()
+        val p = ClipboardPanelView(RuntimeEnvironment.getApplication())
+        p.clips = (40L downTo 1L).map { Clip("clip $it", it) }
+        p.listener = object : ClipboardPanelView.Listener {
+            override fun onPaste(text: String) { pasted += text }
+            override fun onPin(text: String, pinned: Boolean) = Unit
+            override fun onDelete(text: String) = Unit
+            override fun onClearClips() = Unit
+            override fun onClosePanel() = Unit
+        }
+        p.measure(MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(954, MeasureSpec.EXACTLY))
+        p.layout(0, 0, 1080, 954)
+        var t = 0L
+        fun touch(action: Int, y: Float) = MotionEvent.obtain(0, t, action, 200f, y, 0).let { p.onTouchEvent(it); it.recycle() }
+        fun tap() {
+            touch(MotionEvent.ACTION_DOWN, 500f)
+            t += 40
+            touch(MotionEvent.ACTION_UP, 500f)
+        }
+        touch(MotionEvent.ACTION_DOWN, 900f)
+        for (i in 1..5) {
+            t += 10
+            touch(MotionEvent.ACTION_MOVE, 900f - 120f * i)
+        }
+        touch(MotionEvent.ACTION_UP, 300f)
+        t += 50
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        tap()
+        assertEquals(emptyList<String>(), pasted)
+        // Standing still now, the next one is a tap.
+        t += 400
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+        tap()
+        assertEquals(1, pasted.size)
     }
 }
