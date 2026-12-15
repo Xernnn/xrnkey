@@ -335,7 +335,7 @@ class WordsProvider : ContentProvider() {
 /** Who may use the words: this app itself, or the one app each provider is for, holding its permission. */
 object Gate {
     const val HUB = "com.xern.xrnhub"
-    const val CARDS = "com.xern.xrncards"
+    const val CARDS = "com.xern.xrnlrn"
 
     fun allows(callerUid: Int, ownUid: Int, holdsPermission: Boolean, callerPackage: String?, whose: String = HUB): Boolean =
         callerUid == ownUid || (holdsPermission && callerPackage == whose)

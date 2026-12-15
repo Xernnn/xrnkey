@@ -37,7 +37,7 @@ import java.io.FileNotFoundException
 
 /**
  * The learned words' door for the owner's flashcards app: who gets in, when, and what it answers. The
- * cases are in learned-words.json, which xrncards has too. Made-up words only.
+ * cases are in learned-words.json, which xrnlrn has too. Made-up words only.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -70,13 +70,13 @@ class LearnedProviderTest {
         buildList { while (c.moveToNext()) add(listOf(c.getString(at[0]), c.getString(at[1]), c.getString(at[2]), c.getInt(at[3]), c.getLong(at[4]))) }
     }
 
-    /** As xrncards asks. */
+    /** As xrnlrn asks. */
     private fun read() = app.contentResolver.query(words, arrayOf("lang", "word", "reading", "count", "last"), null, null, null)!!.rows()
 
     // ---- what it answers -----------------------------------------------------------------------
 
     @Test
-    fun theCasesXrncardsHasToo() {
+    fun theCasesXrnlrnHasToo() {
         val fixture = JSONObject(javaClass.getResource("/learned-words.json")!!.readText())
         val cases = fixture.getJSONArray("cases")
         assertTrue(cases.length() > 4)
@@ -234,7 +234,7 @@ class LearnedProviderTest {
     }
 
     @Test
-    fun onlyXrncardsSignedAlikeAndHoldingThePermissionGetsIn() {
+    fun onlyXrnlrnSignedAlikeAndHoldingThePermissionGetsIn() {
         wordsFile.writeText("idempotent\t4\n")
         ShadowBinder.setCallingUid(WordsSyncTest.OTHER_UID)
         ShadowBinder.setCallingPid(WordsSyncTest.OTHER_PID)
@@ -245,11 +245,13 @@ class LearnedProviderTest {
         shadowOf(provider).setCallingPackage(Gate.CARDS)
         refused() // without the permission
         shadowOf(app).grantPermissions(LearnedProvider.PERMISSION)
-        for (other in listOf(null, "com.example.other", Gate.HUB)) {
+        // The flashcards app's id until it was renamed: that app is being replaced, and isn't let in any more.
+        install("com.xern.xrncards", "aa")
+        for (other in listOf(null, "com.example.other", Gate.HUB, "com.xern.xrncards")) {
             shadowOf(provider).setCallingPackage(other)
             refused()
         }
-        shadowOf(provider).setCallingPackage(Gate.CARDS)
+        shadowOf(provider).setCallingPackage("com.xern.xrnlrn")
         assertEquals(1, ask().count)
         // Called the same, but signed by someone else.
         install(Gate.CARDS, "bb")

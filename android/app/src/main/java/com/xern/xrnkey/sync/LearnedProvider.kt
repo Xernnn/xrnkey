@@ -23,9 +23,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * The words the keyboard learned, for the owner's flashcards app (xrncards), which offers to make cards
+ * The words the keyboard learned, for the owner's flashcards app (xrnlrn), which offers to make cards
  * of them (android/docs/feature-spec.md, "Words for cards"). Only to be read, and only while "Learn
- * words" and "Share with xrncards" are both on; else there are no rows.
+ * words" and "Share with xrnlrn" are both on; else there are no rows.
  *
  *     query(content://com.xern.xrnkey.learned/words)
  *       lang     "ja" or "en"
@@ -34,7 +34,7 @@ import java.util.concurrent.TimeoutException
  *       count    how often it was taken, at least 1
  *       last     the higher, the later it was last used; 0 for English, where it isn't known
  *
- * Only xrncards gets in: [PERMISSION] is a signature permission, and a caller must also be its
+ * Only xrnlrn gets in: [PERMISSION] is a signature permission, and a caller must also be its
  * package, signed with this app's own key. Both apps declare the permission, so either may be
  * installed first; the one that did not come first is ignored by Android, and both are signed alike.
  *
@@ -53,7 +53,7 @@ class LearnedProvider : ContentProvider() {
         if (!Gate.allows(uid, Process.myUid(), holds, caller, Gate.CARDS) ||
             app.packageManager.checkSignatures(app.packageName, Gate.CARDS) != PackageManager.SIGNATURE_MATCH
         ) {
-            throw SecurityException("Only xrncards may read the learned words")
+            throw SecurityException("Only xrnlrn may read the learned words")
         }
     }
 
@@ -104,7 +104,7 @@ class LearnedProvider : ContentProvider() {
         const val WORDS_PATH = "words"
         val COLUMNS = arrayOf("lang", "word", "reading", "count", "last")
 
-        /** xrncards waits five seconds, and the reading after this takes some too. */
+        /** xrnlrn waits five seconds, and the reading after this takes some too. */
         private const val SAVE_WAIT_MS = 700L
     }
 }

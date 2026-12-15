@@ -1,5 +1,5 @@
 {
-  "about": "What com.xern.xrnkey.learned answers (sync/LearnedProvider.kt) for the files the keyboard keeps: made-up words. xrncards has the same file, byte for byte, for its Inbox's tests. A change here is a change there.",
+  "about": "What com.xern.xrnkey.learned answers (sync/LearnedProvider.kt) for the files the keyboard keeps: made-up words. xrnlrn has the same file, byte for byte, for its Inbox's tests. A change here is a change there.",
   "columns": ["lang", "word", "reading", "count", "last"],
   "cases": [
     {
@@ -71,7 +71,7 @@
       "rows": []
     },
     {
-      "name": "Share with xrncards off",
+      "name": "Share with xrnlrn off",
       "learn": true, "share": false,
       "japanese": ["w\tなおす\t直す\t700\t700\t2"],
       "words": ["idempotent\t4"],
