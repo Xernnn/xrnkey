@@ -1478,7 +1478,7 @@ Rules:
 - **Leaves the phone**: nothing, except files the owner exports by hand through the system
   picker, an image the owner pastes from the clipboard panel (to the app it is pasted into, which
   is granted that one URI), and, with **Sync through xrnhub** on, the personal words and pairs with their counts,
-  which the owner's hub app reads to sync them through the owner's server. With **Share with xrncards** on,
+  which the owner's hub app reads to sync them through the owner's server. With **Share with xrnlrn** on,
   the owner's flashcards app on the same phone reads the single words, the Japanese ones too, and syncs only
   what the owner makes a card of or sends away. Never sentences, the shortcuts, the clipboard or anything
   typed in a password field.
@@ -1543,8 +1543,8 @@ is off until the owner turns it on.
 
 ## Words for cards
 
-xrncards, the owner's flashcards app, offers to make cards of the words the keyboard learned. It reads
-them while Settings → Personal words has both **Learn words** and **Share with xrncards** on; sharing is
+xrnlrn, the owner's flashcards app, offers to make cards of the words the keyboard learned. It reads
+them while Settings → Personal words has both **Learn words** and **Share with xrnlrn** on; sharing is
 off until the owner turns it on, as the sync is.
 
 - **The door.** A content provider, `sync/LearnedProvider.kt` (authority `com.xern.xrnkey.learned`),
@@ -1554,7 +1554,7 @@ off until the owner turns it on, as the sync is.
     ignores the other's, and gives the permission when it meets the declaration or the app that asks,
     whichever is later. If the app that declared it first is removed and installed again, the other
     has its permission back; none needs a reinstall.
-  - The provider also checks that the caller is `com.xern.xrncards`, with the keyboard's own signature.
+  - The provider also checks that the caller is `com.xern.xrnlrn`, with the keyboard's own signature.
 - **What it answers.** `query(content://com.xern.xrnkey.learned/words)` gives a row a word:
 
   | Column | What |
@@ -1573,7 +1573,7 @@ off until the owner turns it on, as the sync is.
 - **What it costs the keyboard.** A query runs on a thread of its own and reads the two files; neither
   the engine nor a second copy of the words is kept for it. The keyboard's own thread only saves what it
   learned since its last save, and if it is busy for 0.7 s the rows are those of that save.
-- `app/src/test/resources/learned-words.json` has the cases (files in, rows out). xrncards keeps the
+- `app/src/test/resources/learned-words.json` has the cases (files in, rows out). xrnlrn keeps the
   same file for its own tests.
 
 ## Updates
