@@ -56,7 +56,7 @@ class FlickTouchTest {
             override fun onKeyboardMenu() { events += "keyboards" }
             override fun onLanguage(code: String) { events += "language $code" }
             override fun onCursorStart() { events += "cursor" }
-            override fun onCursor(dx: Int, dy: Int) { events += "move $dx $dy" }
+            override fun onCursor(dx: Int) { events += "move $dx" }
             override fun onCursorEnd() { events += "end" }
             override fun onKana(text: String) { events += "kana $text" }
             override fun onKanaToggle(cycle: String) { events += "toggle $cycle" }
@@ -207,13 +207,13 @@ class FlickTouchTest {
         val v = pad()
         tap(v, 0, 1)
         tap(v, 4, 1)
-        assertEquals(listOf("cursor", "move -1 0", "end", "cursor", "move 1 0", "end"), events)
+        assertEquals(listOf("cursor", "move -1", "end", "cursor", "move 1", "end"), events)
         events.clear()
         v.composing = true
         tap(v, 4, 1)
         assertEquals(emptyList<String>(), events)
         tap(v, 0, 1)
-        assertEquals(listOf("cursor", "move -1 0", "end"), events)
+        assertEquals(listOf("cursor", "move -1", "end"), events)
     }
 
     /**
@@ -231,7 +231,7 @@ class FlickTouchTest {
             shot("flick-phrases-strip-$theme", v)
             tap(v, 4, 1)
             tap(v, 0, 1)
-            assertEquals(listOf("cursor", "move 1 0", "end", "cursor", "move -1 0", "end"), events)
+            assertEquals(listOf("cursor", "move 1", "end", "cursor", "move -1", "end"), events)
             events.clear()
             for (x in listOf(30f, 1050f, 540f)) {
                 touch(v, MotionEvent.ACTION_DOWN, x, 72f)

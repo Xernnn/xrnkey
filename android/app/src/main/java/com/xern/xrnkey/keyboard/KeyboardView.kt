@@ -44,10 +44,10 @@ class KeyboardView(context: Context) : View(context) {
         /** Holding the comma, then a language ("vi", "en", ...). */
         fun onLanguage(code: String) {}
         fun onStripMenu() {}
-        /** The space bar became a cursor pad: the word in progress ends. */
+        /** The space bar takes the cursor: the word in progress ends. */
         fun onCursorStart() {}
-        /** Move the cursor by characters (dx) and lines (dy). */
-        fun onCursor(dx: Int, dy: Int) {}
+        /** Move the cursor by characters. */
+        fun onCursor(dx: Int) {}
         fun onCursorEnd() {}
         fun onSearchClose() {}
         fun onSearchPick(emoji: String) {}
@@ -268,12 +268,12 @@ class KeyboardView(context: Context) : View(context) {
             if (keyPreview && !page.isPad && it.key.kind == KeyKind.CHAR && !holdFired) drawPreview(canvas, it)
             if (keyPreview && it.key.kind == KeyKind.KANA) drawGuide(canvas, it)
         }
-        if (cursor != Cursor.OFF) drawCursorPad(canvas)
+        if (sliding) drawSlide(canvas)
         popup?.let { drawPopup(canvas, it) }
     }
 
-    /** The cursor pad: the keys fade, the space bar shows the arrows. */
-    private fun drawCursorPad(canvas: Canvas) {
+    /** The space bar moves the cursor: the keys fade, it shows the arrows. */
+    private fun drawSlide(canvas: Canvas) {
         fill.color = palette.background
         fill.alpha = 225
         canvas.drawRect(0f, stripHeight, width.toFloat(), height.toFloat(), fill)
@@ -287,12 +287,6 @@ class KeyboardView(context: Context) : View(context) {
             val x = cx + dir * 22 * dp
             canvas.drawLine(x, cy - s, x + dir * s, cy, line)
             canvas.drawLine(x + dir * s, cy, x, cy + s, line)
-        }
-        if (cursor == Cursor.PAD) {
-            canvas.drawLine(cx - s, cy - 14 * dp, cx, cy - 14 * dp - s, line)
-            canvas.drawLine(cx, cy - 14 * dp - s, cx + s, cy - 14 * dp, line)
-            canvas.drawLine(cx - s, cy + 14 * dp, cx, cy + 14 * dp + s, line)
-            canvas.drawLine(cx, cy + 14 * dp + s, cx + s, cy + 14 * dp, line)
         }
     }
 
@@ -1015,13 +1009,11 @@ class KeyboardView(context: Context) : View(context) {
     private var holdFired = false
     private var lastShiftTap = 0L
 
-    private enum class Cursor { OFF, SWIPE, PAD }
-
-    private var cursor = Cursor.OFF
+    /** The space bar is moving the cursor. */
+    private var sliding = false
     private var anchorX = 0f
     private var anchorY = 0f
     private val cursorStep get() = if (converting) 30 * dp else 10 * dp
-    private val lineStep get() = 28 * dp
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     /** How far a finger must slide before a key gives way to the one under it: 0.4 of a key. */
@@ -1107,7 +1099,7 @@ class KeyboardView(context: Context) : View(context) {
     private fun cursorKey(dx: Int) {
         if (dx > 0 && composing && !converting) return
         listener?.onCursorStart()
-        listener?.onCursor(dx, 0)
+        listener?.onCursor(dx)
         listener?.onCursorEnd()
     }
 
@@ -1134,8 +1126,8 @@ class KeyboardView(context: Context) : View(context) {
         k.flick(flickDirection).takeIf { it.isNotEmpty() }?.let { if (page == Page.KANA_NUMBERS) listener?.onText(it) else listener?.onKana(it) }
     }
 
-    private fun startCursor(mode: Cursor) {
-        cursor = mode
+    private fun startSlide() {
+        sliding = true
         holdFired = true
         listener?.onCursorStart()
         invalidate()
@@ -1148,22 +1140,20 @@ class KeyboardView(context: Context) : View(context) {
 
     /** The finger moved while the space bar is held or swiped. */
     private fun moveCursor(x: Float, y: Float) {
-        if (cursor == Cursor.OFF) {
+        if (!sliding) {
             // A slide, not a thumb's roll on a quick tap: half a key sideways, and more sideways
             // than up or down. At the touch slop (8 dp) a fast Space often lost its space and
             // moved the cursor a character, so the next letters went in the wrong place.
             val dx = Math.abs(x - anchorX)
             if (!spaceSwipe || dx < spaceSlide || dx < Math.abs(y - anchorY)) return
             removeCallbacks(hold)
-            startCursor(Cursor.SWIPE)
+            startSlide()
             anchorX += if (x > anchorX) spaceSlide else -spaceSlide
         }
         val dx = ((x - anchorX) / cursorStep).toInt()
-        val dy = if (cursor == Cursor.PAD) ((y - anchorY) / lineStep).toInt() else 0
-        if (dx != 0 || dy != 0) {
-            listener?.onCursor(dx, dy)
+        if (dx != 0) {
+            listener?.onCursor(dx)
             anchorX += dx * cursorStep
-            anchorY += dy * lineStep
         }
     }
 
@@ -1196,47 +1186,8 @@ class KeyboardView(context: Context) : View(context) {
             }
         }
 
-    /** The cursor pad from the tool row: it stays until a tap that doesn't drag. */
-    private var padOpen = false
-    private var padMoved = false
-
-    fun openCursorPad() {
-        if (padOpen) return
-        padOpen = true
-        startCursor(Cursor.PAD)
-    }
-
-    private fun closeCursorPad() {
-        padOpen = false
-        cursor = Cursor.OFF
-        holdFired = false
-        listener?.onCursorEnd()
-        invalidate()
-    }
-
-    /** Touches while the pad is open: drags move the cursor, a tap closes it. */
-    private fun padTouch(e: MotionEvent) {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                anchorX = e.x
-                anchorY = e.y
-                padMoved = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!padMoved && Math.abs(e.x - anchorX) < slop && Math.abs(e.y - anchorY) < slop) return
-                padMoved = true
-                moveCursor(e.x, e.y)
-            }
-            MotionEvent.ACTION_UP -> if (!padMoved) closeCursorPad()
-        }
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (padOpen) {
-            padTouch(e)
-            return true
-        }
         if (menuOpen) {
             menuTouch(e)
             return true
@@ -1387,8 +1338,8 @@ class KeyboardView(context: Context) : View(context) {
         val shown = popup
         popup = null
         when {
-            cursor != Cursor.OFF -> {
-                cursor = Cursor.OFF
+            sliding -> {
+                sliding = false
                 listener?.onCursorEnd()
             }
             // 🌐 lifted where its menu opened: the menu stays, for a tap to choose.
@@ -1696,8 +1647,8 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     /**
-     * The keyboard hides (or goes) with a finger down or the cursor pad open: what they started
-     * stops, a held ⌫'s repeat too (the field may still be there), and the keys come back as keys.
+     * The keyboard hides (or goes) with a finger down: what it started stops, a held ⌫'s repeat
+     * too (the field may still be there), and the keys come back as keys.
      * Nothing acts: a word the cursor's end opened again would be left composing in the field.
      */
     private fun dropTouch() {
@@ -1707,8 +1658,7 @@ class KeyboardView(context: Context) : View(context) {
         pressedPointer = -1
         if (!menuOpen) popup = null
         holdFired = false
-        padOpen = false
-        cursor = Cursor.OFF
+        sliding = false
         invalidate()
     }
 

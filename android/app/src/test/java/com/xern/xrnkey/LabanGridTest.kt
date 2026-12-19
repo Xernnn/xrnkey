@@ -38,7 +38,7 @@ class LabanGridTest {
             override fun onKeyboardMenu() = Unit
             override fun onLanguage(code: String) = Unit
             override fun onCursorStart() = Unit
-            override fun onCursor(dx: Int, dy: Int) = Unit
+            override fun onCursor(dx: Int) = Unit
             override fun onCursorEnd() = Unit
             override fun onDeleteWord() = Unit
             override fun onEmoticon(text: String) = Unit
