@@ -25,6 +25,15 @@ interface Editor {
     /** Put `text` in the field, in place of the word in progress if there is one. */
     fun commit(text: String)
 
+    /**
+     * `text`, right before the cursor, is the word in progress from here on. A field need show
+     * nothing of it until the word changes.
+     */
+    fun adopt(text: String) {
+        deleteBefore(text.codePointCount(0, text.length))
+        setComposing(text)
+    }
+
     /** Keep the word in progress as it stands, ending it. */
     fun finishComposing()
 
@@ -170,8 +179,14 @@ class Typist(
                 rest = ""
                 touches.clear()
                 touchKeys = ""
+                states.clear()
+            } else if (states.lastOrNull() != value) {
+                states += value
             }
         }
+
+    /** What the field has shown for the word in progress, key by key, for [resume]. */
+    private val states = ArrayList<String>()
 
     /**
      * Where each key of the word in progress was touched, one per key of [touchKeys] (null: not
@@ -823,8 +838,7 @@ class Typist(
             return false
         }
         val keys = s.keys()
-        editor.deleteBefore(word.codePointCount(0, word.length))
-        editor.setComposing(word)
+        editor.adopt(word)
         composing = word
         inside = inWord
         // The rest of the word, when it is letters to its end (not "ch|ao2", "do|n't").
@@ -944,6 +958,80 @@ class Typist(
         refused = null
         spaceAfterWord = false
         learnSettled(all = true)
+    }
+
+    /** The cursor was put elsewhere (a tap): the word stays as the field shows it. */
+    override fun leave() {
+        val s = state ?: return
+        if (composing.isNotEmpty()) {
+            // "tém" that would have ended "terms": the keys meant another word, so neither is learned.
+            val r = s.flush()
+            editor.finishComposing()
+            tail.append(composing)
+            if (r.commit.isEmpty() || r.commit == composing) pending.append(composing)
+        }
+        composing = ""
+        s.reset()
+        run.clear()
+        undo = null
+        refused = null
+        spaceAfterWord = false
+        learnSettled(all = true)
+    }
+
+    /**
+     * The same text as before, through a new connection: the word in progress goes on if the field
+     * shows it before the cursor, or an earlier state of it, when the last keys went to the old
+     * connection after the app had closed it (those are put in now). Before, its first letter stayed
+     * behind as text and the next began a word of its own: "dd" never became "đ".
+     */
+    override fun resume(cursor: Int): Boolean {
+        if (composing.isEmpty() || raw || state == null) return false
+        val word = composing
+        val before = editor.textBefore(TAIL)
+        val shown = states.lastOrNull { it.isNotEmpty() && before.endsWith(it) && follows(before.dropLast(it.length), before.length < TAIL) } ?: return false
+        val lead = before.dropLast(shown.length)
+        tail.clear()
+        tail.append(lead)
+        wholeField = before.length < TAIL
+        anchor = when {
+            cursor >= 0 -> maxOf(0, cursor - before.length)
+            wholeField -> 0
+            else -> -1
+        }
+        editor.adopt(shown)
+        if (shown != word) editor.setComposing(word)
+        return true
+    }
+
+    override fun strays(): Int {
+        if (composing.isEmpty() || raw) return -1
+        val before = editor.textBefore(TAIL)
+        if (!before.endsWith(composing)) return -1
+        val lead = before.dropLast(composing.length)
+        val whole = before.length < TAIL
+        fun from(end: Int, depth: Int): Int {
+            if (follows(lead.substring(0, end), whole)) return end
+            if (depth == 0) return -1
+            for (s in states) {
+                if (s.isEmpty() || s.length > end || !lead.startsWith(s, end - s.length)) continue
+                val at = from(end - s.length, depth - 1)
+                if (at >= 0) return at
+            }
+            return -1
+        }
+        val at = from(lead.length, STRAYS)
+        return if (at < 0) -1 else lead.length - at
+    }
+
+    /**
+     * `lead`, what the field shows before the word in progress, is what this typist has there.
+     * `whole`: it starts at the field's start.
+     */
+    private fun follows(lead: String, whole: Boolean): Boolean = when {
+        whole && wholeField -> lead.contentEquals(tail)
+        lead.length >= tail.length -> lead.endsWith(tail)
+        else -> !whole && tail.endsWith(lead)
     }
 
     /**
@@ -1115,14 +1203,18 @@ class Typist(
     companion object {
         /** How much committed text is kept: enough for three words and where the sentence began. */
         private const val TAIL = 120
+        
+        /** How many earlier states of a word [strays] looks for. */
+        private const val STRAYS = 8
         private val WORD = Regex("[\\p{L}\\p{N}]+")
 
         /**
          * The word the cursor is at the end of: letters (and their marks) after a space, an
          * opening bracket or quote, or the field's start; never part of "don't", "e-mail",
-         * "2nd" or an address.
+         * "2nd" or an address. Its end is the text's own (\z): a `$` is met before a last line break
+         * too, and the word of the line above was taken for one at the cursor.
          */
-        private val WORD_END = Regex("(?<![^\\s(\\[{\"“«])\\p{L}[\\p{L}\\p{M}]*$")
+        private val WORD_END = Regex("(?<![^\\s(\\[{\"“«])\\p{L}[\\p{L}\\p{M}]*\\z")
 
         /**
          * English words typed without their apostrophe, and "i": only those that are no word

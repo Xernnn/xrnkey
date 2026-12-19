@@ -108,8 +108,6 @@ class OneHandShotsTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(450))
         shot("onehand-comma-menu-$name", k)
         k.keys.onTouchEvent(MotionEvent.obtain(0, 500, MotionEvent.ACTION_CANCEL, x, y, 0))
-        k.keys.openCursorPad()
-        shot("onehand-cursor-pad-$name", k)
     }
 
     @Test

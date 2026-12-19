@@ -280,7 +280,7 @@ class FlickServiceTest {
         assertEquals(KeyKind.LEFT, key.kind)
         f.act {
             f.service.onCursorStart()
-            f.service.onCursor(-1, 0)
+            f.service.onCursor(-1)
             f.service.onCursorEnd()
         }
         assertEquals("か", f.edit.text.toString())

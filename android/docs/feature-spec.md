@@ -48,10 +48,10 @@ Swipe typing is not used.
 - **Revert**: Backspace right after an auto-correct, which puts back what was typed (after Space,
   as the word in progress).
 - **Tool row**: the strip's other face, a row of buttons: ≡ (folds the row away), settings,
-  clipboard, cursor pad, one-handed and emoji.
+  clipboard, cursor panel, one-handed and emoji.
 - **Chip**: the strip's pill for a text just copied, which pastes it.
 - **One-handed**: the keys, the strip and the panels narrowed against one edge of the screen.
-- **Panel**: a full-keyboard-height view in place of the keys: emoji, clipboard, cursor pad or
+- **Panel**: a full-keyboard-height view in place of the keys: emoji, clipboard, cursor panel or
   the expanded candidate list.
 - **Personal words**: words and word pairs learned from what the owner types. They are kept on
   the phone only.
@@ -82,7 +82,7 @@ Swipe typing is not used.
 8. Clipboard panel: history, pin, delete and paste.
 9. Personal words learned on the phone, which can be viewed, deleted, exported and imported.
 10. Shortcuts, with import and export as a file in the laptop's `macros.txt` format.
-11. Settings for each of the above, plus the cursor pad and dark, light or system theme.
+11. Settings for each of the above, plus the cursor panel and dark, light or system theme.
 12. No INTERNET permission, and no other permission asked for. It declares one of its own, for
     the owner's hub app (see Sync).
 
@@ -199,7 +199,17 @@ keyboard's hide button.
     gesture and closes the keyboard, as on the reference. A swipe from the key's left part, or
     one that rests a moment first, deletes.
 - **A tap at the end of a word** opens it again the same way (the cursor moved there by the
-  finger, with nothing selected).
+  finger, with nothing selected). The field is not touched: the word is marked and changed only
+  by the next key, so Android's cursor handle, its Paste bubble and the selection stay as the
+  finger left them. A handle being dragged is read where it rests (120 ms), not at each character
+  it passes. A word ends at a line break: the start of a line opens nothing of the line above.
+- **Selected text** is the finger's: the keyboard writes nothing while a selection is made or
+  its handles are dragged, the word in progress ends as it is shown, and the strip shows the tools.
+- **A field that starts its input again** while a word is typed (a chat's Send button coming up,
+  a box that grows) goes on with the word, from what it shows, and keeps the page of keys or the
+  panel that is open. An app that writes its own text again at each letter takes the composing
+  mark off; the word is then looked for before each key, and an earlier state of it left in the
+  field ("t" before "the") is taken out.
 - **A tap inside a word** opens its part before the cursor, as on Laban Key: in "xin ch|ao"
   the word in progress is `ch`, underlined. The strip offers what the whole word `chao` may be,
   best in the middle: its readings in context (chào, cháo), its other tones when it has one
@@ -220,7 +230,9 @@ keyboard's hide button.
   under the finger only after a slide of 0.4 of a key, so a thumb rolling over a key's edge
   still types the key it landed on.
 - **Holding the space bar** types a space, nothing more. (It used to turn the keys into a
-  trackpad; the owner doesn't use that. The tool row's cursor pad does the same.)
+  trackpad; the owner doesn't use that. The tool row's cursor panel moves by lines too.) The
+  slide sets the cursor itself, an emoji as one step, and stops at the text's ends: an arrow key
+  there goes to the app's next button, which closes the keyboard.
 - **Double Space**: replaces "␠␠" after a word with ". ". This happens only straight after a
   word, a number (`1␠␠` → `1. `) or closing punctuation, and never in password, URL or email
   fields.
@@ -333,7 +345,7 @@ Key for key as the reference has them.
 - **The chip of a text just copied**, as Gboard's: in the place of the tool row (or of the bare
   strip, the tool row folded away), a pill after ≡ with the clipboard's icon and the start of the
   text on one line, as much as fits between ≡ and the emoji button. Its rule:
-  - it is offered when a text is copied in any app (or with the cursor pad), and it shows while
+  - it is offered when a text is copied in any app (or with the cursor panel), and it shows while
     the strip has nothing better: no word in progress and no next words, the strip that would
     show the tool row. A copy while the strip has words leaves them, and the chip shows once it
     is idle, in this field or the next, if nothing was typed meanwhile;
@@ -397,7 +409,7 @@ The strip never shows a sentence of explanation, only candidates.
 
 ### What it shows
 
-Six buttons, evenly spaced: ≡, settings, clipboard, cursor pad, one-handed (a keyboard outline
+Six buttons, evenly spaced: ≡, settings, clipboard, cursor, one-handed (a keyboard outline
 narrowed by a line) and emoji; in landscape five, without one-handed. There is no mic:
 the keyboard is fully offline and has no voice typing, and no theme button (the theme is in
 Settings). The tool row shows whenever there is no word in progress and no prediction to show,
@@ -409,7 +421,7 @@ with nothing between, as on Laban Key, in every field after, until ≡ brings it
 - **≡**: folds the tool row away (see above).
 - **Settings**: opens Settings.
 - **Clipboard**: opens the clipboard panel.
-- **Cursor pad**: opens the cursor pad.
+- **Cursor**: opens the cursor panel.
 - **One-handed**: turns the one-handed keyboard on, or off again (see "One-handed").
 - **Emoji**: opens the emoji panel.
 
@@ -419,7 +431,7 @@ As Gboard's one-handed mode, in portrait only.
 
 ### What it shows
 
-- The keys, the strip and every panel (emoji, clipboard, the cursor pad, the more-suggestions
+- The keys, the strip and every panel (emoji, clipboard, the cursor panel, the more-suggestions
   panel, the comma's menu and the held keys' popups) are 82 % of the width, against the left or
   the right edge, as tall as at full width. The keys keep their proportions of the width: each
   letter key is a tenth of the narrowed keyboard.
@@ -823,7 +835,7 @@ Levels:
   Otherwise it leaves the text alone, as the laptop's instant commit does. Backspace as the very
   next key after a look-back fix undoes that fix (the earlier syllable goes back to what was
   there), the same way Revert undoes an auto-correct.
-- The cursor moving by the owner's own action (a tap in the text, the cursor pad, or a selection
+- The cursor moving by the owner's own action (a tap in the text, the cursor panel, or a selection
   change the keyboard didn't cause) ends the word in progress as Space would, without
   auto-correct, and starts a new run.
 
@@ -1264,26 +1276,26 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
 - Storage is a list file and a folder of images (`clip-images/`) in credential-encrypted private
   storage. They are read only after unlock.
 
-## The cursor pad
+## The cursor panel
 
-What is built is a trackpad: the tool row's button turns the keys into a pad (drag to move by
-characters and lines, a tap leaves it). The panel below is the plan, not built.
+The tool row's cursor button opens it in place of the strip and the keys, as on Laban Key.
 
 ### What it shows
 
-The panel holds:
+- **Arrows** ← → ↑ ↓ around **Select**, with the line's start and end under them.
+- **All**, ⌫, **Copy**, **Cut**, **Paste** and ↵ beside them. Copy and Cut are dimmed with nothing
+  selected, Paste with nothing copied.
+- **ABC** goes back to the keys. The panel stays until then: a tap in the text moves where the
+  arrows go on from.
 
-- arrows ← → ↑ ↓;
-- Home and End;
-- a Select toggle;
-- Select all, Copy, Cut, Paste and Delete;
-- `ABC` to go back.
+### What it does
 
-### What you can do
-
-- **Arrows**: move the cursor (`setSelection` when the extracted text is known, D-pad key events
-  otherwise). With Select on, they extend the selection.
-- **Copy, Cut and Paste**: `performContextMenuAction`.
+- **← →** set the cursor by characters (an emoji as one), and stop at the text's ends. **↑ ↓**, the
+  line's start and its end are the field's own keys (only it knows its lines), never sent at the
+  text's ends. The arrows and ⌫ go on while held.
+- With **Select** on, whatever moves the cursor selects from where it was, back past it too. With
+  it off and text selected, an arrow goes to the selection's side.
+- **All, Copy, Cut and Paste** are the field's own menu's. **⌫ and ↵** are the keyboard's own.
 
 ## Settings
 
@@ -1394,7 +1406,7 @@ keep passing.
   - Kotlin, with an `InputMethodService`.
   - The keys and the strip are one custom `View` drawn on a `Canvas`. That is the hot path, as in
     AOSP's LatinIME, with no recomposition per key.
-  - The panels (emoji grid, clipboard, cursor pad, expanded list) and Settings are Jetpack
+  - The panels (emoji grid, clipboard, cursor panel, expanded list) and Settings are Jetpack
     Compose.
   - The Compose views in the IME window get the lifecycle and saved-state owners set on the
     window's decor view.
@@ -1747,10 +1759,10 @@ reference's own numbers where it beats them.
    The first build the owner can install.
 6. **The strip and auto-correct.** Candidates, Space and punctuation, Revert, the expanded list,
    next-word predictions, double Space, field types.
-7. **Gestures and popups.** Moving the cursor with the space bar and the trackpad, long-press
+7. **Gestures and popups.** Moving the cursor with the space bar, long-press
    digits and variants, comma to the picker, the key preview, Backspace repeat.
 8. **The emoji panel** and emoji suggestions.
-9. **The clipboard panel, cursor pad, tool row, themes and height.**
+9. **The clipboard panel, cursor panel, tool row, themes and height.**
 10. **Settings in full.** Personal words, shortcut import and export, About with licences and
     latency.
 11. **A pass on the phone.**
@@ -1763,9 +1775,8 @@ reference's own numbers where it beats them.
 
 Steps 1 to 10 are built, with these differences from the text above:
 
-- **Cursor pad:** the tool row's button turns the keys into a trackpad (drag to move by
-  characters and lines, tap to leave), the same pad as holding the space bar. The edit panel
-  with Home, End, Select, Copy, Cut and Paste is not built.
+- **Cursor:** the tool row's button opens the cursor panel (arrows, Select, Home, End, All, Copy,
+  Cut and Paste), since 0.17.0 in place of a trackpad over the keys.
 - **Settings** are a main list with a page per section (Keyboard, Typing, Suggestions &
   auto-correct, Personal words, Shortcuts, Clipboard, Theme, About and its Licences), in the
   keyboard's theme. Personal words: the list, search, delete one and clear all; adding a word,
