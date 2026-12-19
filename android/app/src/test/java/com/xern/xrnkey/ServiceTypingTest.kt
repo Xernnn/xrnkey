@@ -2,6 +2,7 @@ package com.xern.xrnkey
 
 import android.content.res.AssetFileDescriptor
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -357,17 +358,17 @@ class ServiceTypingTest {
         s.onUpdateSelection(13, 13, 6, 6, -1, -1)
         s.report(edit, 6)
         assertEquals("xin chao ban ", edit.text.toString())
-        assertEquals(4, BaseInputConnection.getComposingSpanStart(edit.text))
-        assertEquals(6, BaseInputConnection.getComposingSpanEnd(edit.text))
+        assertEquals(-1, BaseInputConnection.getComposingSpanStart(edit.text))
         assertEquals("ch", s.typist.shown)
+        SystemClock.sleep(XrnkeyService.FOLLOW_MILLIS)
         edit.setSelection(8)
-        s.onUpdateSelection(6, 6, 8, 8, 4, 6)
+        s.onUpdateSelection(6, 6, 8, 8, -1, -1)
         assertEquals("xin chao ban ", edit.text.toString())
-        assertEquals(4, BaseInputConnection.getComposingSpanStart(edit.text))
-        assertEquals(8, BaseInputConnection.getComposingSpanEnd(edit.text))
         assertEquals("chao", s.typist.shown)
         s.onText("s")
         assertEquals("xin cháo ban ", edit.text.toString())
+        assertEquals(4, BaseInputConnection.getComposingSpanStart(edit.text))
+        assertEquals(8, BaseInputConnection.getComposingSpanEnd(edit.text))
         s.onDestroy()
     }
 
@@ -425,8 +426,7 @@ class ServiceTypingTest {
             s.onBackspace()
             s.report(edit, 5)
             assertEquals("late $late", "việt", edit.text.toString())
-            assertEquals("late $late", 0, BaseInputConnection.getComposingSpanStart(edit.text))
-            assertEquals("late $late", 4, BaseInputConnection.getComposingSpanEnd(edit.text))
+            assertEquals("late $late", "việt", s.typist.shown)
             s.onText("s")
             s.report(edit, 4)
             assertEquals("late $late", "viết", edit.text.toString())
@@ -489,8 +489,6 @@ class ServiceTypingTest {
         assertEquals(-1, BaseInputConnection.getComposingSpanStart(edit.text))
         s.onCursorEnd()
         assertEquals("xin", s.typist.shown)
-        assertEquals(0, BaseInputConnection.getComposingSpanStart(edit.text))
-        assertEquals(3, BaseInputConnection.getComposingSpanEnd(edit.text))
         assertEquals("xin chao ban ", edit.text.toString())
         s.onDestroy()
     }

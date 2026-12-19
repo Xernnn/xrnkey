@@ -11,6 +11,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserManager
 import android.text.InputType
 import android.text.SpannableString
@@ -22,6 +23,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.core.content.FileProvider
@@ -58,6 +61,7 @@ import com.xern.xrnkey.keyboard.Strip
 import com.xern.xrnkey.keyboard.Tool
 import java.io.File
 import java.io.IOException
+import java.text.BreakIterator
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -119,6 +123,22 @@ class XrnkeyService :
      */
     private val expected = ArrayDeque<Int>()
 
+    /**
+     * The word in progress while the field has it as plain text, not marked as composing: one the
+     * cursor was put in ([Editor.adopt]), or one whose mark the app took off by writing its text
+     * again. The next change to it marks it first; null with none.
+     */
+    private var adopted: String? = null
+
+    /** Where [adopted] ends in the field, as it said right before this edit (-1: it doesn't say). */
+    private var adoptedEnd = -1
+
+    /**
+     * The app writes the field's text again as it is typed in (to colour a name, to count), which
+     * takes the composing mark off the word: each key finds the word first, not the mark.
+     */
+    private var rewrites = false
+
     /** The field has a selection, as it last said: Backspace goes to it as the key. */
     private var selected = false
 
@@ -136,22 +156,53 @@ class XrnkeyService :
 
     private val editor = object : Editor {
         override fun setComposing(text: String) {
+            claim()
             // A Spannable with no spans of its own gets no underline from the editor's theme.
             currentInputConnection?.setComposingText(if (options.underline) text else SpannableString(text), 1)
         }
 
         /** A Japanese conversion's phrases, the focused one marked ([phrasesText]). */
         override fun setComposing(text: String, focus: IntRange) {
+            claim()
             val accent = (keyboard?.palette ?: savedPalette()).accent
             currentInputConnection?.setComposingText(phrasesText(text, focus, options.underline, accent), 1)
         }
 
         override fun commit(text: String) {
+            val word = adopted
+            if (word != null && text.startsWith(word)) {
+                // The word ends as the field has it: only what follows goes in.
+                finishComposing()
+                if (text.length > word.length) currentInputConnection?.commitText(text.substring(word.length), 1)
+                return
+            }
+            claim()
             currentInputConnection?.commitText(text, 1)
         }
 
         override fun finishComposing() {
+            adopted = null
             currentInputConnection?.finishComposingText()
+        }
+
+        /**
+         * Nothing is written: Android hides the cursor's handle and its Paste menu at any change of
+         * the text. A word used to be deleted and put back at each tap in it, so the handle went as
+         * it came up and couldn't be dragged, and some apps took the gap for an emptied box.
+         */
+        override fun adopt(text: String) {
+            adopted = text
+        }
+
+        /** The adopted word is about to change: the field marks it as the word the change replaces. */
+        private fun claim() {
+            val word = adopted ?: return
+            adopted = null
+            val ic = currentInputConnection ?: return
+            if (adoptedEnd >= word.length && ic.setComposingRegion(adoptedEnd - word.length, adoptedEnd)) return
+            // Compose's fields don't say where the cursor is. They take the batch as one change.
+            ic.finishComposingText()
+            ic.deleteSurroundingText(word.length, 0)
         }
 
         override fun backspace(last: String): Boolean {
@@ -289,6 +340,7 @@ class XrnkeyService :
         handler.removeCallbacks(stripTask)
         handler.removeCallbacks(copiedEnd)
         handler.removeCallbacks(clipsExpire)
+        handler.removeCallbacks(follow)
         worker?.shutdown()
         models?.user = null
         converter?.history = null
@@ -338,8 +390,18 @@ class XrnkeyService :
     /** Never the full-screen editor in landscape. */
     override fun onEvaluateFullscreenMode() = false
 
+    /**
+     * The field with the keyboard, new or started again. Apps start the same one again as it is
+     * typed in (Send comes up at the first letter, the box grows a line): then the word in progress
+     * goes on, and the page of keys or the panel that is open stays. Before, each start began
+     * afresh: the first letter of a message was cut off its word, and the emoji panel closed at the
+     * first emoji.
+     */
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        val old = fieldInfo
+        val again = restarting && old != null && old.packageName == info.packageName &&
+            old.fieldId == info.fieldId && old.inputType == info.inputType
         applyOptions(Options.load(prefs()))
         inputFrame?.claimInsets()
         // Numbers, PINs, phone numbers and dates get a pad; what is typed there goes in as it is.
@@ -355,12 +417,33 @@ class XrnkeyService :
         if (clips == null && options.clipboard) showClips()
         expected.clear()
         selected = info.initialSelStart != info.initialSelEnd
+        handler.removeCallbacks(follow)
+        followed = null
+        slide = null
+        // What the old connection left marked as composing is text now: a key would replace it.
+        if (restarting) currentInputConnection?.finishComposingText()
+        adopted = null
+        val writing = input.shown.isNotEmpty()
+        val resumed = again && !selected && input.resume(info.initialSelStart)
+        if (!again) rewrites = false
+        if (!resumed) {
+            input.reset(info.initialSelStart)
+            // The app wrote in the box while a word was in progress: it goes on as the box has it.
+            if (again && writing && !selected) input.reopenBefore(editor.textAfter(1))
+        }
+        if (again && info.initialSelStart > 0) {
+            keyboard?.enterAction = enterActionOf(info)
+            if (searchQuery == null) showStrip()
+            return
+        }
         // A cursor slide or pad the keyboard's hiding cut short (KeyboardView.dropTouch) is over.
         movingCursor = false
         phraseSlide = false
-        input.reset(info.initialSelStart)
-        searchQuery = null
-        showKeys()
+        // Emptied (a message sent): the letters again, but the panel stays, for the next emoji.
+        if (!again) {
+            searchQuery = null
+            showKeys()
+        }
         val japanese = input is KanaTypist
         val letters = if (home == Page.LETTERS) lettersPage() else home
         keyboard?.apply {
@@ -400,6 +483,8 @@ class XrnkeyService :
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        handler.removeCallbacks(follow)
+        followed = null
         input.finish()
         onDevice?.save()
         super.onFinishInputView(finishingInput)
@@ -411,6 +496,11 @@ class XrnkeyService :
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selected = newSelStart != newSelEnd
+        // The space bar's slide reads the field again where it stops.
+        if (movingCursor) {
+            slide?.let { if (!it.passed(newSelStart)) slide = null }
+            return
+        }
         // A report of this keyboard's own edits, on time or late: nothing else moved.
         val active = input
         val cursor = active.cursor()
@@ -418,11 +508,15 @@ class XrnkeyService :
             if (newSelStart == cursor) {
                 expected.clear()
                 if (candidatesStart >= 0) composingStart = candidatesStart
+                // No word marked where there is one: the app wrote its text again and took the mark
+                // off (or it is a field that doesn't say). The next letter would go in after it.
+                else if (active.shown.isNotEmpty()) unmarked()
                 return
             }
             val ours = expected.indexOf(newSelStart)
             if (ours >= 0) {
                 repeat(ours + 1) { expected.removeFirst() }
+                if (candidatesStart < 0 && active.shown.isNotEmpty()) unmarked()
                 return
             }
         }
@@ -438,18 +532,72 @@ class XrnkeyService :
             else -> -1
         }
         val inWord = at >= 0 && newSelStart == at && newSelEnd == at
+        // A report from before the last keys, or the word is in the field with its earlier self.
+        if (active.shown.isNotEmpty() && newSelStart == newSelEnd && cursor >= 0 && mend()) return
         if (active.shown.isEmpty()) composingStart = -1
         if (active.shown.isNotEmpty() && !inWord) {
             composingStart = -1
-            active.finish()
-            refresh(newSelStart, reopen = newSelStart == newSelEnd)  // the context is what is before the cursor there
+            active.leave()
+            moved(newSelStart, reopen = newSelStart == newSelEnd)  // the context is what is before the cursor there
             return
         }
         if (active.shown.isNotEmpty()) return
         // No word in progress, and the field changed in a way this keyboard's edits don't
         // explain (an app cleared it after Send, select-all and delete, a tap elsewhere): what is
         // before the cursor is read again, once.
-        if (cursor < 0 && newSelStart == newSelEnd) active.anchorAt(newSelStart) else refresh(newSelStart, reopen = newSelStart == newSelEnd)
+        if (cursor < 0 && newSelStart == newSelEnd) active.anchorAt(newSelStart) else moved(newSelStart, reopen = newSelStart == newSelEnd)
+    }
+
+    /**
+     * The word in progress is before the cursor all the same: true, and what it looked like
+     * earlier goes from before it. The app wrote its text again between two letters, so the first
+     * stayed as text and the word was put in after it ("tthe").
+     */
+    private fun mend(): Boolean {
+        val strays = input.strays()
+        if (strays < 0) return false
+        unmarked()
+        if (strays == 0) return true
+        val word = input.shown
+        val ic = currentInputConnection ?: return false
+        ic.beginBatchEdit()
+        ic.finishComposingText()
+        ic.deleteSurroundingText(strays + word.length, 0)
+        ic.setComposingText(if (options.underline) word else SpannableString(word), 1)
+        ic.endBatchEdit()
+        composingStart = -1
+        return true
+    }
+
+    /** The word in progress may have lost its mark: each key looks for the word from here on. */
+    private fun unmarked() {
+        rewrites = true
+        adopted = input.shown
+    }
+
+    /** Where the cursor was put last, with whether a word may open there, until the field is read. */
+    private var followed: Pair<Int, Boolean>? = null
+    private var movedAt = -FOLLOW_MILLIS
+    private val follow = Runnable { followNow() }
+
+    /**
+     * The cursor is somewhere else. A tap is read at once; a handle dragged through the text, which
+     * reports each character it passes, once it rests (or at the next key): reading the field waits
+     * for the app, which was drawing the drag.
+     */
+    private fun moved(cursor: Int, reopen: Boolean) {
+        val now = SystemClock.uptimeMillis()
+        val dragging = now - movedAt < FOLLOW_MILLIS
+        movedAt = now
+        followed = cursor to reopen
+        handler.removeCallbacks(follow)
+        if (dragging) handler.postDelayed(follow, FOLLOW_MILLIS) else followNow()
+    }
+
+    private fun followNow() {
+        handler.removeCallbacks(follow)
+        val (cursor, reopen) = followed ?: return
+        refresh(cursor, reopen)
     }
 
     /**
@@ -458,10 +606,37 @@ class XrnkeyService :
      * does. Not while the space bar moves the cursor: each step would open the word it passes.
      */
     private fun refresh(cursor: Int, reopen: Boolean) {
+        followed = null
         expected.clear()
+        adopted = null
         input.reset(cursor)
-        if (reopen && !movingCursor) edit(typing = false) { input.reopenBefore(editor.textAfter(1)) }
+        if (reopen && !movingCursor) input.reopenBefore(editor.textAfter(1))
         showStrip()
+    }
+
+    /**
+     * Before a key: where the cursor was put last is read if it wasn't yet, and a word adopted since
+     * is given up if the field no longer has it there (an app may change its text and say nothing).
+     */
+    private fun catchUp() {
+        followNow()
+        val word = adopted ?: return
+        adoptedEnd = -1
+        val ic = currentInputConnection ?: return
+        if (Build.VERSION.SDK_INT >= 31) {
+            val near = ic.getSurroundingText(word.length, 0, 0)
+            if (near != null && near.offset >= 0 && near.selectionStart == near.selectionEnd &&
+                near.text.substring(0, near.selectionStart) == word
+            ) {
+                adoptedEnd = near.offset + near.selectionStart
+                return
+            }
+        }
+        if (editor.textBefore(word.length) == word) return
+        adopted = null
+        if (selected || input.resume(-1)) return
+        input.reset()
+        input.reopenBefore(editor.textAfter(1))
     }
 
     /** The space bar is moving the cursor (from [onCursorStart] to [onCursorEnd]). */
@@ -472,11 +647,11 @@ class XrnkeyService :
 
     /**
      * One edit of the field by this keyboard: one selection update from the editor, at the
-     * position the typist expects. Anything [typing] (every edit but a word opened again where
-     * the cursor stopped) ends the chip of a text just copied.
+     * position the typist expects. It ends the chip of a text just copied.
      */
-    private inline fun edit(typing: Boolean = true, block: () -> Unit) {
-        if (typing) justCopied.clear()
+    private inline fun edit(block: () -> Unit) {
+        justCopied.clear()
+        catchUp()
         val ic = currentInputConnection
         ic?.beginBatchEdit()
         try {
@@ -484,6 +659,7 @@ class XrnkeyService :
         } finally {
             ic?.endBatchEdit()
         }
+        if (rewrites && input.shown.isNotEmpty()) adopted = input.shown
         input.cursor().takeIf { it >= 0 }?.let {
             expected.addLast(it)
             while (expected.size > EXPECTED) expected.removeFirst()
@@ -610,9 +786,55 @@ class XrnkeyService :
             phraseSlide = true
             return
         }
+        followNow()
         movingCursor = true
+        slide = null
         input.finish()
         keyboard?.strip = idleStrip()
+    }
+
+    /** The text the space bar's slide or the cursor pad goes through, from where it starts in the field, and where in it the cursor is. */
+    private class Slide(val text: String, val offset: Int, var at: Int) {
+        private val steps = ArrayDeque<Int>().apply { add(offset + at) }
+
+        fun to(i: Int) {
+            at = i
+            steps += offset + i
+        }
+
+        /** The editor says the cursor is at `position`: a step of this slide, not a tap meanwhile. */
+        fun passed(position: Int): Boolean {
+            val i = steps.indexOf(position)
+            repeat(i) { steps.removeFirst() }
+            return i >= 0
+        }
+    }
+
+    /** Read at a slide's first step, and again after the arrow keys moved the cursor (null: to read). */
+    private var slide: Slide? = null
+
+    private fun readSlide(ic: InputConnection): Slide? {
+        if (Build.VERSION.SDK_INT >= 31) {
+            val near = ic.getSurroundingText(SLIDE, SLIDE, 0)
+            if (near != null && near.offset >= 0) return Slide(near.text.toString(), near.offset, near.selectionEnd)
+        }
+        val all = ic.getExtractedText(ExtractedTextRequest(), 0)
+        val text = all?.text ?: return null
+        return if (all.selectionEnd in 0..text.length) Slide(text.toString(), maxOf(0, all.startOffset), all.selectionEnd) else null
+    }
+
+    /** `dx` characters along the text, an emoji as one, and no further than its ends. False where the field doesn't say where the cursor is. */
+    private fun slideBy(ic: InputConnection, dx: Int): Boolean {
+        val s = slide ?: readSlide(ic)?.also { slide = it } ?: return false
+        val to = stepped(s.text, s.at, dx)
+        if (to == s.at) {
+            // The end of what was read: the text may go on past it.
+            if (s.at == 0 && s.offset > 0 || s.at == s.text.length && s.text.length >= SLIDE) slide = null
+            return true
+        }
+        if (!ic.setSelection(s.offset + to, s.offset + to)) return false
+        s.to(to)
+        return true
     }
 
     override fun onCursor(dx: Int, dy: Int) {
@@ -625,8 +847,15 @@ class XrnkeyService :
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
         }
-        press(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, Math.abs(dx))
-        press(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, Math.abs(dy))
+        // An arrow at the text's end is the app's: it goes to the next button, and the keyboard closes.
+        fun room(forward: Boolean) = (if (forward) editor.textAfter(1) else editor.textBefore(1)).isNotEmpty()
+        if (dx != 0 && !slideBy(ic, dx) && room(dx > 0)) {
+            press(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, Math.abs(dx))
+        }
+        if (dy != 0 && room(dy > 0)) {
+            press(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, Math.abs(dy))
+            slide = null
+        }
     }
 
     /**
@@ -639,7 +868,9 @@ class XrnkeyService :
             return
         }
         movingCursor = false
-        refresh(-1, reopen = true)
+        val at = slide?.let { it.offset + it.at } ?: -1
+        slide = null
+        refresh(at, reopen = true)
     }
 
     /** The strip's ⇤ or ⇥ after Space: the focused phrase shrinks or stretches by a kana. */
@@ -1160,6 +1391,25 @@ class XrnkeyService :
 
         /** Edits whose selection updates may still be on their way. */
         private const val EXPECTED = 32
+
+        /** Two moves of the cursor this close are a handle being dragged. */
+        internal const val FOLLOW_MILLIS = 120L
+
+        /** How much of the text each side of the cursor a slide reads at a time. */
+        internal const val SLIDE = 1_000
+
+        /** `steps` characters from `at` in `text` (back when negative), an emoji as one, within its ends. */
+        internal fun stepped(text: String, at: Int, steps: Int): Int {
+            val characters = BreakIterator.getCharacterInstance()
+            characters.setText(text)
+            var i = at
+            repeat(Math.abs(steps)) {
+                val next = if (steps < 0) characters.preceding(i) else characters.following(i)
+                if (next == BreakIterator.DONE) return i
+                i = next
+            }
+            return i
+        }
         private const val MAX_CLIP = 20_000
 
         fun isPassword(info: EditorInfo): Boolean {

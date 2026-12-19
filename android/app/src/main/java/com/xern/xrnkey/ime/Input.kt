@@ -22,8 +22,28 @@ interface Input {
      */
     fun reset(cursor: Int = -1)
 
-    /** The cursor moved, or the field is being left: what is in progress ends as it is. */
+    /**
+     * The field started its input again (an app does, as its Send button comes up at the first
+     * letter): true when the word in progress is still before the cursor, and goes on from there.
+     * [cursor] is where the cursor is, as [reset] takes it.
+     */
+    fun resume(cursor: Int): Boolean = false
+
+    /**
+     * Whether the field has the word in progress before the cursor, after the text it was typed
+     * after: 0 if so, -1 if not, or the length of what it showed for it earlier, left in between
+     * ("t" and "the", "tthe").
+     */
+    fun strays(): Int = -1
+
+    /** The field is being left, or the space bar takes the cursor: what is in progress ends. */
     fun finish()
+
+    /**
+     * The cursor was put elsewhere: what is in progress ends as the field shows it, with no text
+     * written, which would take the cursor back there.
+     */
+    fun leave() = finish()
 
     /** The cursor stopped at the end of a word, or inside one: it may open again. */
     fun reopenBefore(after: String): Boolean
