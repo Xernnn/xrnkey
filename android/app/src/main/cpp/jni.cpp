@@ -140,6 +140,10 @@ FN(jbyteArray, statePreviewFinal)(JNIEnv* env, jobject, jlong s) {
     return a;
 }
 
+FN(jboolean, stateOpenWord)(JNIEnv* env, jobject, jlong s, jbyteArray word) {
+    return xk_state_open_word(as<XKState>(s), text_of(env, word).c_str()) ? JNI_TRUE : JNI_FALSE;
+}
+
 FN(void, stateSetContext)(JNIEnv* env, jobject, jlong s, jobjectArray words) {
     const auto w = strings(env, words);
     const auto p = pointers(w);
@@ -401,6 +405,28 @@ FN(jbyteArray, stateFixTypo)(JNIEnv* env, jobject, jlong state, jobjectArray con
     jbyteArray out = bytes(env, f);
     std::free(f);
     return out;
+}
+
+FN(jobjectArray, stateTypoList)(JNIEnv* env, jobject, jlong state, jobjectArray context, jfloatArray touchX,
+                                jfloatArray touchY, jint max) {
+    const auto c = strings(env, context);
+    const auto p = pointers(c);
+    const jsize n = touchX && touchY ? std::min(env->GetArrayLength(touchX), env->GetArrayLength(touchY)) : 0;
+    std::vector<float> x(static_cast<size_t>(n)), y(static_cast<size_t>(n));
+    if (n > 0) {
+        env->GetFloatArrayRegion(touchX, 0, n, x.data());
+        env->GetFloatArrayRegion(touchY, 0, n, y.data());
+    }
+    std::vector<char*> got(static_cast<size_t>(max > 0 ? max : 0));
+    const int k = max > 0 ? xk_state_typo_list(as<XKState>(state), p.data(), static_cast<int>(p.size()), x.data(),
+                                               y.data(), n, got.data(), max)
+                          : 0;
+    std::vector<std::string> out;
+    for (int i = 0; i < k; ++i) {
+        out.emplace_back(got[static_cast<size_t>(i)]);
+        std::free(got[static_cast<size_t>(i)]);
+    }
+    return byte_arrays(env, out);
 }
 
 /* The touch keyboard's key height (in key widths) and the owner's offsets per letter (26 each,

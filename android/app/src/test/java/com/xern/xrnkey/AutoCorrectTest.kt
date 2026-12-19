@@ -49,8 +49,8 @@ class AutoCorrectTest {
     /**
      * A word that opens again ends as it did. Backspace right after a Space brings back what was
      * shown before it: "of" showed "ò" until Space made it English, so "ò" comes back and stays.
-     * Once that moment has passed, "of" (English, kept) would come back as "ò" through its keys,
-     * so it stays as it is; a picked "ò" opens as "ò" and stays "ò".
+     * Once that moment has passed, "of" opens as "of", letters that go on as typed ("off"); it
+     * stayed closed, since its keys make "ò". A picked "ò" opens as "ò" and stays "ò".
      */
     @Test
     fun aWordOpensAgainOnlyAsItWas() = typing(tones = Typist.TONES_OFF) { t, f, _ ->
@@ -62,7 +62,7 @@ class AutoCorrectTest {
         t.text("of x")
         t.backspace(); t.backspace()
         assertEquals("ò of", f.text)
-        assertEquals("", f.composing)
+        assertEquals("of", f.composing)
         t.text(" ò"); t.text(" ")
         t.backspace()
         assertEquals("ò", f.composing)

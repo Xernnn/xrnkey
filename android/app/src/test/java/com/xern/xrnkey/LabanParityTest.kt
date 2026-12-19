@@ -1,7 +1,9 @@
 package com.xern.xrnkey
 
+import com.xern.xrnkey.engine.PersonalWords
 import com.xern.xrnkey.engine.TypingState
 import com.xern.xrnkey.ime.StripMaker
+import com.xern.xrnkey.ime.Touch
 import com.xern.xrnkey.ime.Typist
 import com.xern.xrnkey.keyboard.Strip
 import org.junit.Assert.assertEquals
@@ -202,6 +204,122 @@ class LabanParityTest {
             val u = Typist(s, g, m.models).also { it.reset() }
             u.text("khong")
             assertEquals(null, u.phrase())
+        }
+    }
+
+    /** Types `keys` ('<' is Backspace) with Laban's settings; what the field shows after each. */
+    private fun shows(keys: String, m: TestModels.Opened, before: String = ""): List<String> = TypingState().use { s ->
+        s.useModels(m.models)
+        s.setOption(TypingState.OPT_W_SHORTCUT, false)
+        val f = FakeEditor(before)
+        val t = Typist(s, f, m.models).also { it.reset() }
+        keys.map { c ->
+            if (c == '<') t.backspace() else t.text(c.toString())
+            f.text
+        }
+    }
+
+    /**
+     * A wrong letter leaves the word its marks, and Backspace and the right one are enough, as on
+     * Laban Key: "đợ" and a y went back to "ddowjy", and stayed letters after Backspace, so the
+     * whole word had to be deleted and typed again.
+     */
+    @Test
+    fun aWrongLetterLeavesTheWordItsMarks() = TestModels.test().use { m ->
+        assertEquals("đợy", shows("ddowjy", m).last())
+        assertEquals("đợt", shows("ddowjy<t", m).last())
+        assertEquals("đợt ", shows("ddowjy<t ", m).last())
+        assertEquals("việt", shows("vieejy<t", m).last())
+        // Space leaves it so, and Backspace opens it again to be put right.
+        assertEquals("đợy ", shows("ddowjy ", m).last())
+        assertEquals("đợt ", shows("ddowjy <<t ", m).last())
+        assertEquals("text", shows("text", m).last())
+        assertEquals("tex", shows("text<", m).last())
+    }
+
+    /** Any word before the cursor opens again and is changed in place, English ones too. */
+    @Test
+    fun anyWordOpensAgainToBeChanged() = TestModels.test().use { m ->
+        assertEquals("tests ", shows("test <s ", m).last())
+        assertEquals("the tes", shows("the test a<<<", m).last())
+        assertEquals("off ", shows("of x<<f ", m).last())
+        assertEquals("tói ", shows("test <<<ois ", m).last())
+    }
+
+    /** A word opened again and left as it is stays, though Space would fix it typed anew. */
+    @Test
+    fun aWordOpenedAgainIsNotFixed() = TestModels.test().use { m ->
+        assertEquals("the ", shows("teh ", m).last())
+        assertEquals("teh ", shows(" ", m, before = "teh").last())
+        TypingState().use { s ->
+            s.useModels(m.models)
+            val f = FakeEditor("teh")
+            val t = Typist(s, f, m.models).also { it.reset() }
+            assertTrue(t.reopenBefore(""))
+            assertEquals("teh", f.composing)
+            t.text(" ")
+            assertEquals("teh ", f.text)
+        }
+    }
+
+    /** One Backspace after a fix teaches the word: it is never fixed again. */
+    @Test
+    fun aFixTakenBackOnceIsNotMadeAgain() = TestModels.test().use { m ->
+        PersonalWords().use { words ->
+            m.models.user = words
+            TypingState().use { s ->
+                s.useModels(m.models)
+                val f = FakeEditor()
+                val t = Typist(s, f, m.models).also { it.reset(); it.personal = words }
+                t.text("tooi khpng ")
+                assertEquals("tôi không ", f.text)
+                t.backspace()
+                t.text(" ")
+                assertEquals("tôi khpng ", f.text)
+                t.enter()
+                t.text("tooi khpng ")
+                assertEquals("tôi khpng \ntôi khpng ", f.text)
+            }
+            m.models.user = null
+        }
+    }
+
+    /** Loanwords every chat has, also those whose keys spell a rare syllable: "momo" was "môm". */
+    @Test
+    fun spaceKeepsModernLoanwords() {
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            for (w in listOf("wifi", "momo", "manga", "messenger", "buffet", "matcha", "canva", "otp", "visa", "checkin", "kpop")) {
+                assertEquals(w, "tôi có $w ", shows("$w ", m, before = "tôi có ").last())
+            }
+            for ((keys, word) in listOf("gif" to "gì", "teen" to "tên", "moms" to "móm", "aa" to "â", "zoo" to "zô")) {
+                assertEquals(keys, "$word ", shows("$keys ", m).last())
+            }
+        }
+    }
+
+    /** The strip puts a slip right with one tap, also where Space leaves the word. */
+    @Test
+    fun theStripOffersWhatASlipMayBe() {
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            TypingState().use { s ->
+                s.useModels(m.models)
+                s.setOption(TypingState.OPT_W_SHORTCUT, false)
+                val f = FakeEditor("cho tôi ")
+                val t = Typist(s, f, m.models).also { it.reset() }
+                "nuwownj".forEachIndexed { i, c -> t.text(c.toString(), Touch(if (i == 0) 0.45f else 0f, 0f, 1.4f)) }
+                assertEquals("nượn", f.composing)
+                val rare = StripMaker(m.models).make(t) as Strip.Candidates
+                assertEquals("mượn", rare.centre)
+                assertFalse(rare.bold)  // Space keeps "nượn"
+                t.pick(rare.centre!!)
+                assertEquals("cho tôi mượn ", f.text)
+                t.text("ddowjy")
+                val slip = StripMaker(m.models).make(t) as Strip.Candidates
+                assertEquals("đợt", slip.centre)
+                assertTrue(slip.bold)  // Space takes it
+            }
         }
     }
 }

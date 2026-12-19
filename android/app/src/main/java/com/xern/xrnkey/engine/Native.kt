@@ -29,6 +29,7 @@ internal object Native {
     external fun stateFlush(state: Long, out: IntArray): Array<ByteArray>
     external fun stateKeys(state: Long): ByteArray
     external fun statePreviewFinal(state: Long): ByteArray
+    external fun stateOpenWord(state: Long, word: ByteArray): Boolean
     external fun stateSetContext(state: Long, words: Array<ByteArray>)
 
     external fun restoreRun(models: Long, context: Array<ByteArray>, typed: Array<ByteArray>, next: ByteArray?): Array<ByteArray>?
@@ -68,6 +69,7 @@ internal object Native {
     external fun predictScored(models: Long, context: Array<ByteArray>, scores: FloatArray): Array<ByteArray>
     external fun complete(models: Long, context: Array<ByteArray>, typed: ByteArray, scores: FloatArray): Array<ByteArray>
     external fun stateFixTypo(state: Long, context: Array<ByteArray>, touchX: FloatArray, touchY: FloatArray, level: Int, known: IntArray): ByteArray?
+    external fun stateTypoList(state: Long, context: Array<ByteArray>, touchX: FloatArray, touchY: FloatArray, max: Int): Array<ByteArray>
     external fun modelsSetKeyboard(models: Long, height: Float, sweetX: FloatArray?, sweetY: FloatArray?)
     external fun wordLanguages(models: Long, context: Array<ByteArray>, word: ByteArray, out: FloatArray)
 }

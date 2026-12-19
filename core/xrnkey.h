@@ -355,6 +355,11 @@ char* xk_state_fix_typo(XKState* state, const char* const* context, int ctx_len,
  * by the models alone (log10), `among` its share among the fixes. */
 char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
                          const float* touch_y, int n_touches, int level, float* lead, float* among);
+/* The words the one in progress may be with a slip or two in it, the likeliest first, whether or
+ * not Space would take one ("đợy": đợt, đợi): for the strip. At most `max` into `out`, each newly
+ * allocated (the caller frees them); returns how many, 0 for a word. */
+int   xk_state_typo_list(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
+                         const float* touch_y, int n_touches, char** out, int max);
 /* The touch keyboard's letter keys, for those fixes: a key's height in key widths (the rows are
  * that far apart; the phone's keys are taller than wide), and where the owner's taps on each
  * letter a..z land on average, as offsets like the touches' (NULL: the centres). */

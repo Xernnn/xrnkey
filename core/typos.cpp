@@ -211,6 +211,7 @@ struct Fix {
     double share = 0;   /* among every reading, leaving the word included */
     double lead = 0;    /* over leaving the word, a chat spelling's allowance left out */
     double among = 0;   /* among the fixes alone */
+    std::vector<std::pair<double, std::string>> ranked;  /* every fix and its score, best first */
 };
 
 /* The key sequences one or two slips from `keys`, each with its slips' cost (the likeliest way
@@ -315,6 +316,11 @@ bool find_fix(const XKStateImpl& s, const Models& m, const Context& ctx, const s
     fix->share = 1.0 / (fixes + std::pow(10.0, typed - top_score));
     fix->lead = fix->margin + (chat ? kChatSpelling : 0.0);
     fix->among = 1.0 / fixes;
+    fix->ranked.clear();
+    for (const auto& [text, score] : best) fix->ranked.emplace_back(score, text);
+    std::sort(fix->ranked.begin(), fix->ranked.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
     return fix->margin >= kMargin[level] && fix->share >= kShare[level];
 }
 
@@ -348,6 +354,9 @@ std::string styled(const std::string& token, bool modern) {
     }
     return out;
 }
+
+/* The most fixes xk_state_typo_list gives. */
+constexpr size_t kMostFixes = 8;
 
 /* What typo_fix found. */
 constexpr int kNone = 0, kWord = 1, kFixed = 2, kBelow = 3;
@@ -426,6 +435,8 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
     const Context ctx = context_from(&m, context, ctx_len, false);
     const bool ok = find_fix(*s, m, ctx, keys, w, level, as_typed, chat, fix);
     fix->text = with_case(styled(fix->text, s->opt.modern_style), cs);
+    if (fix->ranked.size() > kMostFixes) fix->ranked.resize(kMostFixes);
+    for (auto& [score, text] : fix->ranked) text = with_case(styled(text, s->opt.modern_style), cs);
     if (fix->text.empty()) return kNone;
     /* A syllable typed with its marks is what was meant, however rare ("nượn", "kái"): Space
      * leaves it at Flexible, as Laban Key does, and the strip offers the fix. Not one that starts
@@ -482,6 +493,22 @@ char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len
     if (lead) *lead = static_cast<float>(fix.lead);
     if (among) *among = static_cast<float>(fix.among);
     return (r == kFixed || r == kBelow) && !fix.text.empty() ? strdup(fix.text.c_str()) : nullptr;
+}
+
+int xk_state_typo_list(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
+                       const float* touch_y, int n_touches, char** out, int max) {
+    /* Nothing 100 times less likely than the best one, nor than the word as typed. */
+    constexpr double kWorth = 2.0;
+    if (!out || max <= 0) return 0;
+    Fix fix;
+    const int r = typo_fix(state, context, ctx_len, touch_x, touch_y, n_touches, XK_CORRECT_FLEXIBLE, &fix);
+    if ((r != kFixed && r != kBelow) || fix.lead < -kWorth) return 0;
+    int n = 0;
+    for (const auto& [score, text] : fix.ranked) {
+        if (n >= max || score < fix.ranked[0].first - kWorth) break;
+        out[n++] = strdup(text.c_str());
+    }
+    return n;
 }
 
 } /* extern "C" */

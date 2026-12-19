@@ -125,6 +125,12 @@ class Typist(
      */
     private var held = false
 
+    /**
+     * [held] only until the next letter: a word opened again ends as shown while it is as it was,
+     * and by the setting once it changes ("test␣⌫" is "tét", and an s makes "tests").
+     */
+    private var heldUntilKey = false
+
     private fun applyKeepForeign() {
         state?.setOption(TypingState.OPT_AUTO_RESTORE, keepForeign && !held)
     }
@@ -155,10 +161,12 @@ class Typist(
             // The word ended (or went): the next one ends by the setting again.
             if (value.isEmpty() && held) {
                 held = false
+                heldUntilKey = false
                 applyKeepForeign()
             }
             if (value.isEmpty()) {
                 inside = false
+                opened = null
                 rest = ""
                 touches.clear()
                 touchKeys = ""
@@ -181,6 +189,10 @@ class Typist(
     /** The last typo fix worked out, for the same keys, touches and words before. */
     private var fixFor: String? = null
     private var fixMade: TypoFix? = null
+
+    /** The last list of what the word may be ([typoList]), for the same. */
+    private var listFor: String? = null
+    private var listMade: List<String> = emptyList()
 
     /**
      * The word in progress is the part before the cursor of a word the cursor was put inside
@@ -221,6 +233,7 @@ class Typist(
         val after: String,
         val reopen: String? = null,
         val touches: List<Touch?>? = null,
+        val typo: Boolean = false,
     )
     private var undo: Undo? = null
 
@@ -231,10 +244,22 @@ class Typist(
     private var refused: String? = null
 
     /**
+     * The keys of a word whose typo fix Backspace took back: when Space then keeps it, it is one of
+     * the owner's words from then on, and never fixed again ([learnRefused]).
+     */
+    private var refusedFix: String? = null
+
+    /**
      * The keys of the last word Space kept as typed after Backspace refused its change: opened
      * again, it is still kept ("khong␣⌫␣⌫␣" stays "khong").
      */
     private var kept: String? = null
+
+    /**
+     * The keys of a word opened again after it was left as it stands ([reopenBefore]): its typos
+     * are not fixed, as in LatinIME, until it changes.
+     */
+    private var opened: String? = null
 
     /**
      * The word in progress is one Backspace opened again, or the part before the cursor of a
@@ -395,7 +420,7 @@ class Typist(
     private fun typoResult(search: Boolean = true): TypoFix? {
         val s = state ?: return null
         if (models == null || raw || !autoCorrect || composing.isEmpty() || held || keptAsTyped()) return null
-        val level = if (search) maxOf(0, correctWrong) else 0
+        val level = if (search && opened != keys()) maxOf(0, correctWrong) else 0
         followTouches(null)
         giveKeyboard()
         val ctx = context()
@@ -457,6 +482,40 @@ class Typist(
         if (touches.any { it != null }) spots.learn(touchKeys, touches)
     }
 
+    /**
+     * Space keeps a word as typed after Backspace took its typo fix back: once is enough for it to
+     * be one of the owner's words (typed twice, as the models count them), so it is never fixed
+     * again. It used to be fixed, and taken back, every time.
+     */
+    private fun learnRefused() {
+        if (refusedFix != null && refusedFix == keys() && learnHere) {
+            personal?.learn(null, composing)
+            fixFor = null  // worked out before the word was known
+            listFor = null
+        }
+        refusedFix = null
+    }
+
+    /**
+     * What else the word in progress may be, when it is no word as it stands: the words a slip or
+     * two away, the likeliest first ("đợy": đợt, đợi), whether or not Space would take one.
+     */
+    fun typoList(): List<String> {
+        val s = state ?: return emptyList()
+        if (models == null || raw || !autoCorrect || composing.isEmpty() || correctWrong <= 0) return emptyList()
+        followTouches(null)
+        giveKeyboard()
+        val ctx = context()
+        val xs = FloatArray(touches.size) { touches[it]?.dx ?: Float.NaN }
+        val ys = FloatArray(touches.size) { touches[it]?.dy ?: Float.NaN }
+        val key = "$touchKeys|$spotsVersion|${ctx.joinToString(" ")}|${xs.contentToString()}|${ys.contentToString()}"
+        if (key != listFor) {
+            listMade = s.typoList(ctx, xs, ys)
+            listFor = key
+        }
+        return listMade.filter { it != composing }
+    }
+
     /** The touches of the word in progress, for the tests. */
     internal fun touchesNow(): List<Touch?> {
         followTouches(null)
@@ -464,7 +523,7 @@ class Typist(
     }
 
     private fun wrongWordFix(typed: String): String? {
-        if (correctWrong <= 0 || !autoCorrect) return null
+        if (correctWrong <= 0 || !autoCorrect || opened == typed) return null
         if (english) CONTRACTIONS[typed.lowercase()]?.let { fix ->
             return if (typed.first().isUpperCase() && fix.first().isLowerCase()) fix.replaceFirstChar { it.uppercase() } else fix
         }
@@ -484,8 +543,9 @@ class Typist(
         // A letter's Vietnamese form (held on its key) goes in as the keys that make it, so the
         // word goes on taking marks: "vi" + "ê" + "tj" is "việt".
         val keys = if (s != null && !raw && t.length == 1) VietKeys.of(t[0], s.mode) ?: t else t
-        if (keys != t && !held) {
+        if (keys != t && (!held || heldUntilKey)) {
             held = true
+            heldUntilKey = false
             applyKeepForeign()
         }
         for (c in keys) {
@@ -498,7 +558,15 @@ class Typist(
         val wasSpaceAfterWord = spaceAfterWord
         spaceAfterWord = false
         undo = null
-        if (!isSeparator(c)) refused = null  // the word changes: Space may change it again
+        if (!isSeparator(c)) {  // the word changes: Space may change it again
+            refused = null
+            refusedFix = null
+            if (heldUntilKey) {
+                held = false
+                heldUntilKey = false
+                applyKeepForeign()
+            }
+        }
         val s = state
         if (raw || s == null) {
             commit(c.toString())
@@ -529,6 +597,7 @@ class Typist(
             when {
                 keptAsTyped() -> {
                     if (!inside) kept = typed
+                    learnRefused()
                     endAsTyped(c, null)
                 }
                 tonesOnSpace == TONES_ALWAYS -> {
@@ -549,6 +618,7 @@ class Typist(
         // A word typed with marks that is no word, fixed ("chapf" is "chào"); or one that is, whose
         // taps teach where the owner's land.
         if (isSeparator(c) && composing.isNotEmpty() && !raw) {
+            learnRefused()
             val fixed = typoResult()
             if (fixed?.fix != null) {
                 endAsTyped(c, fixed.fix)
@@ -593,7 +663,11 @@ class Typist(
         state?.reset()
         run.clear()
         if (fix != null) {
-            undo = if (c == ' ') Undo("", fix + c, reopen = typed, touches = tapped) else Undo(shown + c, fix + c)
+            undo = if (c == ' ') {
+                Undo("", fix + c, reopen = typed, touches = tapped, typo = true)
+            } else {
+                Undo(shown + c, fix + c)
+            }
             plain.clear()
         } else {
             plain += shown
@@ -661,6 +735,7 @@ class Typist(
             u.reopen?.let { keys ->
                 for (k in keys) apply(s.key(k.code))
                 refused = keys
+                refusedFix = keys.takeIf { u.typo }
                 // Its taps come back with it, so a change to the word is weighed as before.
                 followTouches(null)
                 u.touches?.takeIf { it.size == touches.size }?.let {
@@ -670,6 +745,7 @@ class Typist(
                 // Its marks came back with it: it ends as shown, never as its keys.
                 if (composing != keys) {
                     held = true
+                    heldUntilKey = true
                     applyKeepForeign()
                 }
             }
@@ -718,8 +794,8 @@ class Typist(
      * The cursor is at the end of a word (Backspace took what followed it, or a tap put it
      * there): that word is the word in progress again, as on Laban Key, so Telex goes on
      * marking it ("việt␣⌫s" is "viết") and the strip offers its suggestions. The core takes the
-     * keys that make it, as for a form picked from a held key; a word they don't make again
-     * exactly ("of" makes "ò") stays as it is, and so does the field. `after` is what follows
+     * keys that make it, as for a form picked from a held key, or its letters where those would make
+     * something else ("of", "test"), and Space leaves it as it is until it changes. `after` is what follows
      * the cursor. A letter there means the cursor is inside a word: its part before the cursor
      * opens, as on Laban Key ("ch|ao": "ch"), and ends as typed; the rest is read from the field,
      * so the strip offers fixes of the whole word ([whole]) and a pick replaces it all. Not
@@ -735,26 +811,16 @@ class Typist(
         val start = m.range.first
         if (start == 0 && !wholeField) return false  // it may begin before what the typist holds
         val word = m.value
-        val keys = StringBuilder()
-        for (c in word) keys.append(VietKeys.of(c, s.mode) ?: c.toString())
         tail.setLength(start)
         s.reset()
         s.setContext(context())
-        var shown: String? = ""
-        for (k in keys) {
-            val r = s.key(k.code)
-            if (r.commit.isNotEmpty() || !r.consumed || r.deleteBefore > 0) {
-                shown = null
-                break
-            }
-            shown = r.preedit
-        }
-        if (shown != word) {
+        if (!s.openWord(word)) {
             s.reset()
             tail.append(word)
             s.setContext(context())
             return false
         }
+        val keys = s.keys()
         editor.deleteBefore(word.codePointCount(0, word.length))
         editor.setComposing(word)
         composing = word
@@ -762,13 +828,15 @@ class Typist(
         // The rest of the word, when it is letters to its end (not "ch|ao2", "do|n't").
         rest = if (inWord) restOfWord(editor.textAfter(REST)) ?: "" else ""
         // Its marks were typed and kept: it ends as shown, never as its keys.
-        if (keys.toString() != word) {
+        if (keys != word) {
             held = true
+            heldUntilKey = true
             applyKeepForeign()
         }
         if (pending.endsWith(word)) pending.setLength(pending.length - word.length)
         undo = null
-        refused = kept?.takeIf { it == keys.toString() }
+        refused = kept?.takeIf { it == keys }
+        opened = keys
         run.clear()
         plain.clear()
         spaceAfterWord = false

@@ -168,6 +168,19 @@ class TypingState(val mode: Int = TELEX) : AutoCloseable {
         return TypoFix(fix, known[0] != 0)
     }
 
+    /**
+     * The words the one in progress may be with a slip or two in it, the likeliest first, whether
+     * or not Space would take one ("đợy": đợt, đợi). None for a word.
+     */
+    fun typoList(context: List<String>, touchX: FloatArray, touchY: FloatArray, max: Int = 4): List<String> =
+        Native.stateTypoList(handle, context.utf8(), touchX, touchY, max).map { it.text() }
+
+    /**
+     * `word`, which the field already shows, is the word in progress again, as it stands ("việt"
+     * takes a tone key, "test" stays letters). False when no keys make it.
+     */
+    fun openWord(word: String): Boolean = Native.stateOpenWord(handle, word.utf8())
+
     fun reset() = Native.stateReset(handle)
 
     private fun result(r: Array<ByteArray>) = KeyResult(r[0].text(), r[1].text(), out[0] != 0, out[1])

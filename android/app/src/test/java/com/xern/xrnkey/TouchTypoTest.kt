@@ -279,7 +279,11 @@ class TouchTypoTest {
             assertEquals("chào", spaced("xin", "cjaof", mapOf(1 to (-0.4f to 0f))))
             assertEquals("chào", spaced("em", "chapf", mapOf(3 to (-0.45f to 0f))))
             assertEquals("đẹp", spaced("cô ấy", "ddeeoj", mapOf(4 to (0.45f to 0f))))
-            assertEquals("người", spaced("mọi", "nhuowif", mapOf(1 to (-0.4f to 0.1f))))
+            assertEquals("người", spaced("mọi", "nguowiff".dropLast(1) + "h", mapOf(7 to (0f to 0f))))
+            // A syllable spelled as Vietnamese spells is what was meant, however the taps fell
+            // ("nượn" used to become "mượn"); the strip offers the other word (below).
+            assertEquals("nượn", spaced("cho tôi", "nuwownj", mapOf(0 to (0.45f to 0f))))
+            assertEquals("nhười", spaced("mọi", "nhuowif", mapOf(1 to (-0.4f to 0.1f))))
             assertEquals("biết", spaced("tôi không", "bieetd", mapOf(5 to (-0.45f to 0f))))
             assertEquals("nay", spaced("hôm", "nsy", mapOf(1 to (-0.45f to 0f))))
             assertEquals("meeting", spaced("the", "meetimg", mapOf(5 to (-0.4f to 0f))))

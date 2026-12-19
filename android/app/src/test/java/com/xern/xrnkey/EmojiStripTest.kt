@@ -187,26 +187,26 @@ class EmojiStripTest {
 
     @Test
     fun anEnglishWordTelexMarkedMatchesAsSpaceEndsIt() = withModels { m, index ->
-        // "sorry" shows "sory" while typed (rr undoes the mark), and Space ends it "sorry".
-        val sorry = typed(m, index, "sorry")
-        assertEquals("sory", sorry.typist.shown)
-        assertEquals("😔", sorry.slots()[2])
-        sorry.tap(2)
-        assertEquals("sorry 😔", sorry.field.text)
+        // "cheers" shows "chế" while typed, and Space ends it "cheers".
+        val cheers = typed(m, index, "cheers")
+        assertEquals("chế", cheers.typist.shown)
+        assertEquals("🍻", cheers.slots()[2])
+        cheers.tap(2)
+        assertEquals("cheers 🍻", cheers.field.text)
     }
 
     /**
-     * With one word to offer, a second emoji takes the left, as Laban Key lays it out: "sorry"
+     * With one word to offer, a second emoji takes the left, as Laban Key lays "sorry" out: it
      * was " | sorry | 😔", the left empty.
      */
     @Test
     fun withOneWordASecondEmojiTakesTheLeft() = withModels { m, index ->
-        val sorry = typed(m, index, "sorry")
-        assertEquals(listOf("🙏", "sorry", "😔"), sorry.slots())
-        assertEquals(listOf(0, 2), sorry.emojiSlots())
-        assertTrue((sorry.strip() as Strip.Candidates).bold)  // Space ends "sory" as "sorry"
-        sorry.tap(0)
-        assertEquals("sorry 🙏", sorry.field.text)
+        val cheers = typed(m, index, "cheers")
+        assertEquals(listOf("🥂", "cheers", "🍻"), cheers.slots())
+        assertEquals(listOf(0, 2), cheers.emojiSlots())
+        assertTrue((cheers.strip() as Strip.Candidates).bold)  // Space ends "chế" as "cheers"
+        cheers.tap(0)
+        assertEquals("cheers 🥂", cheers.field.text)
     }
 
     /**
