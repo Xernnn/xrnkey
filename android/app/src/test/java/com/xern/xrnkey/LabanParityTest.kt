@@ -339,4 +339,15 @@ class LabanParityTest {
             }
         }
     }
+
+    /** "ddc" and "ddt" are the English model's too (DDC, DDT): they must still end as the đ they show. */
+    @Test
+    fun abbreviationsKeepTheirBar() {
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            for ((keys, want) in listOf("ddc" to "đc", "ddt" to "đt", "ddg" to "đg", "ddh" to "đh", "ddd" to "dd")) {
+                assertEquals(keys, "$want ", typed(keys, m))
+            }
+        }
+    }
 }

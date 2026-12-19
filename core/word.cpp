@@ -322,8 +322,13 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
     }
     if (const std::string* en = english()) return *en;
     /* A word the English model knows, where Vietnamese can't spell what it shows ("fox", not "fõ").
-     * "zô" is a cheer, not a "zoo", and two keys are a mark ("aa" is "â"). */
-    if (s && raw.size() > 2 && letters[0] != U'z' && context_knows_english(*s, v, raw)) return raw;
+     * "zô" is a cheer, not a "zoo", and two keys are a mark ("aa" is "â"). Nor is a đ with only
+     * letters after it English: "đc" and "đt" are chat's commonest abbreviations, and the model
+     * knows "ddc" and "ddt". With nothing marked, a key typed again took its effect back ("dd"). */
+    bool vowel = false;
+    for (const Letter& l : w.letters) vowel = vowel || is_vowel_char(l.base);
+    const bool marked = has_vn_marks(w) || (v != eff && vowel && letters[0] != U'đ');
+    if (s && marked && raw.size() > 2 && letters[0] != U'z' && context_knows_english(*s, v, raw)) return raw;
     /* A spelling chat uses, its marks typed on purpose ("đơu", "zậy"). */
     if (chat_syllable_valid(letters, w.tone)) return v;
     /* Stretched for feeling, it stays so (word_stretched). */
