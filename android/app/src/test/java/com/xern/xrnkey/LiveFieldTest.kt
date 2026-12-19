@@ -17,7 +17,10 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import com.xern.xrnkey.ime.XrnkeyService
+import com.xern.xrnkey.keyboard.CursorKey
 import com.xern.xrnkey.keyboard.EmojiPanelView
+import com.xern.xrnkey.keyboard.KeyboardView
+import com.xern.xrnkey.keyboard.Strip
 import com.xern.xrnkey.keyboard.Tool
 import java.time.Duration
 import org.junit.After
@@ -49,6 +52,7 @@ class LiveFieldTest {
         val s: XrnkeyService
         private val frame: ViewGroup
         val panelOpen: Boolean get() = (0 until frame.childCount).map(frame::getChildAt).single { it is EmojiPanelView }.visibility == View.VISIBLE
+        val strip: Strip get() = (0 until frame.childCount).map(frame::getChildAt).filterIsInstance<KeyboardView>().single().strip
         val edit = EditText(RuntimeEnvironment.getApplication()).apply {
             id = 7
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -60,8 +64,11 @@ class LiveFieldTest {
         /** Times the text was changed (an app's watchers run, and Android hides the cursor's handle). */
         var changes = 0
 
-        /** Arrow keys the app got. */
+        val selection: Pair<Int, Int> get() = minOf(edit.selectionStart, edit.selectionEnd) to maxOf(edit.selectionStart, edit.selectionEnd)
+
+        /** Arrow keys the app got, and whether each came with Shift. */
         val arrows = ArrayList<Int>()
+        val shifted = ArrayList<Boolean>()
         private var told = listOf(0, 0, -1, -1)
         private val reports = ArrayDeque<List<Int>>()
 
@@ -86,11 +93,16 @@ class LiveFieldTest {
 
         private inner class Connection(target: InputConnection) : InputConnectionWrapper(target, true) {
             override fun sendKeyEvent(event: KeyEvent): Boolean {
-                if (event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    if (event.action == KeyEvent.ACTION_DOWN) arrows += event.keyCode
-                    return true
+                when (event.keyCode) {
+                    in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END ->
+                        if (event.action == KeyEvent.ACTION_DOWN) {
+                            arrows += event.keyCode
+                            shifted += event.isShiftPressed
+                        }
+                    // As the app's window hands it on (there is none here).
+                    else -> edit.dispatchKeyEvent(event)
                 }
-                return super.sendKeyEvent(event)
+                return true
             }
 
             override fun getSurroundingText(before: Int, after: Int, flags: Int): SurroundingText? {
@@ -137,6 +149,11 @@ class LiveFieldTest {
 
         fun key(c: Char) {
             if (c == '<') s.onBackspace() else s.onText(c.toString())
+            report()
+        }
+
+        fun press(key: CursorKey, times: Int = 1) = repeat(times) {
+            s.onCursorKey(key)
             report()
         }
 
@@ -279,6 +296,71 @@ class LiveFieldTest {
         assertEquals(where, 4, f.cursor)
     }
 
+    /**
+     * The cursor put at the start of a line, or dragged across it, leaves the lines as they are. The
+     * last word of the line above was opened there: its line break went and its first letter stayed
+     * twice, "xin chao\n" became "xin cchao".
+     */
+    @Test
+    fun aLinesStartOpensNothingOfTheLineAbove() = everyField { f, where ->
+        val text = "xin chao\nban oi\n\nhen gap\n"
+        f.edit.setText(text)
+        f.rest()
+        for (at in text.length downTo 0) f.tap(at)
+        assertEquals(where, text, f.text)
+        for (at in listOf(text.length, 17, 16, 15, 9)) {
+            f.tap(at)
+            assertEquals("$where at $at", if (at == 15) "oi" else "", f.s.typist.shown.takeLast(2))
+        }
+        f.type("a")
+        assertEquals(where, "xin chao\naban oi\n\nhen gap\n", f.text)
+    }
+
+    /**
+     * Paragraphs selected and the selection's handles dragged, a word in progress or not: the
+     * keyboard writes nothing, and the selection stays what the finger made it.
+     */
+    @Test
+    fun aSelectionsHandlesAreTheFingersAlone() = everyField { f, where ->
+        f.type("mot hai\nba bon\nterms")
+        f.rest()
+        val text = f.text
+        f.changes = 0
+        fun select(a: Int, b: Int) {
+            f.edit.setSelection(a, b)
+            f.report()
+            assertEquals("$where $a-$b", a to b, f.selection)
+        }
+        select(15, text.length)                       // a word held: the one in progress
+        for (a in 14 downTo 0) select(a, text.length)  // the left handle, over two lines
+        for (b in text.length - 1 downTo 7) select(0, b)  // the right one
+        for (b in 8..14) select(0, b)
+        f.rest()
+        assertEquals(where, 0 to 14, f.selection)
+        assertEquals(where, text, f.text)
+        assertEquals(where, 0, f.changes)
+        assertEquals(where, "", f.s.typist.shown)
+        f.type("a")  // in place of what is selected
+        assertEquals(where, "a" + text.substring(14), f.text)
+    }
+
+    /** With text selected the strip offers the tools: a suggestion tapped took the selection's place. */
+    @Test
+    fun selectedTextHasTheToolsAboveTheKeysNotSuggestions() {
+        Live().use { f ->
+            f.type("xin chao ban")
+            f.rest()
+            f.edit.setSelection(10)  // in a word: its suggestions
+            f.report()
+            f.rest()
+            assertTrue("${f.strip}", f.strip is Strip.Candidates)
+            f.edit.setSelection(9, 12)
+            f.report()
+            f.rest()
+            assertEquals(Strip.Tools, f.strip)
+        }
+    }
+
     /** The handle dragged along the text: one read when it stops, or at the next key. */
     @Test
     fun aHandleDraggedIsFollowedWhereItStops() {
@@ -324,18 +406,18 @@ class LiveFieldTest {
         f.rest()
         f.s.onCursorStart()
         repeat(3) {
-            f.s.onCursor(1, 0)
+            f.s.onCursor(1)
             f.report()
         }
         assertEquals(where, 8, f.cursor)
-        f.s.onCursor(-2, 0)
-        f.s.onCursor(-1, 0)
+        f.s.onCursor(-2)
+        f.s.onCursor(-1)
         f.report()
         assertEquals(where, 5, f.cursor)
-        f.s.onCursor(-20, 0)
+        f.s.onCursor(-20)
         f.report()
         assertEquals(where, 0, f.cursor)
-        f.s.onCursor(3, 0)
+        f.s.onCursor(3)
         f.report()
         f.s.onCursorEnd()
         f.rest()
@@ -347,7 +429,7 @@ class LiveFieldTest {
         assertEquals(where, "xín chao", f.text)
     }
 
-    /** An emoji, skin tone and all, is one step; up and down are the field's own, but not past its ends. */
+    /** An emoji, skin tone and all, is one step. */
     @Test
     fun aSlideStepsOverAnEmojiWhole() {
         Live().use { f ->
@@ -355,35 +437,115 @@ class LiveFieldTest {
             f.edit.setSelection(6)
             f.rest()
             f.s.onCursorStart()
-            f.s.onCursor(-1, 0)
+            f.s.onCursor(-1)
             assertEquals(5, f.cursor)
-            f.s.onCursor(-1, 0)
+            f.s.onCursor(-1)
             assertEquals(1, f.cursor)
-            f.s.onCursor(1, 0)
+            f.s.onCursor(1)
             assertEquals(5, f.cursor)
-            f.s.onCursor(1, 0)
-            f.s.onCursor(0, 1)
-            assertEquals(emptyList<Int>(), f.arrows)
-            f.s.onCursor(0, -1)
-            assertEquals(listOf(KeyEvent.KEYCODE_DPAD_UP), f.arrows)
+            f.s.onCursor(1)
+            assertEquals(6, f.cursor)
             f.s.onCursorEnd()
         }
     }
 
-    /** The pad is open and the finger taps in the text: the next drag goes on from there. */
+    /**
+     * The cursor panel: the arrows move by characters, Select selects from where the cursor is, back
+     * past it too, and an arrow after that goes to the selection's side.
+     */
     @Test
-    fun aTapWhileThePadIsOpenMovesWhereItSlidesFrom() {
+    fun theCursorPanelMovesAndSelects() = everyField { f, where ->
+        f.type("xin chao ban")
+        f.rest()
+        f.s.onTool(Tool.CURSOR)
+        f.press(CursorKey.LEFT, 4)
+        assertEquals(where, 8 to 8, f.selection)
+        f.press(CursorKey.SELECT)
+        f.press(CursorKey.LEFT, 3)
+        assertEquals(where, 5 to 8, f.selection)
+        f.press(CursorKey.RIGHT, 5)
+        assertEquals(where, 8 to 10, f.selection)
+        f.press(CursorKey.SELECT)
+        f.press(CursorKey.LEFT)
+        assertEquals(where, 8 to 8, f.selection)
+        f.tap(3)  // in the text: the arrows go on from there
+        f.press(CursorKey.RIGHT)
+        assertEquals(where, 4 to 4, f.selection)
+        f.press(CursorKey.SELECT)
+        f.tap(0)
+        f.press(CursorKey.RIGHT, 3)
+        assertEquals(where, 0 to 3, f.selection)
+        f.press(CursorKey.DELETE)
+        assertEquals(where, " chao ban", f.text)
+        f.press(CursorKey.RIGHT, 5)
+        f.s.onClosePanel()
+        f.rest()
+        assertEquals(where, "chao", f.s.typist.shown)
+        f.type("f")
+        assertEquals(where, " chào ban", f.text)
+    }
+
+    /** The panel's arrows up and down, Home and End are the field's own keys, with Shift while Select is on. */
+    @Test
+    fun theCursorPanelsLineKeysAreTheFieldsOwn() {
         Live().use { f ->
-            f.type("xin chao ban")
+            f.s.onTool(Tool.CURSOR)
+            f.press(CursorKey.UP)
+            f.press(CursorKey.DOWN)
+            assertEquals("an empty field gets none: the app would move on", emptyList<Int>(), f.arrows)
+            f.s.onClosePanel()
+            f.type("xin chao")
             f.rest()
+            f.s.onTool(Tool.CURSOR)
+            f.press(CursorKey.DOWN)
+            f.press(CursorKey.END)
+            assertEquals(emptyList<Int>(), f.arrows)
+            f.press(CursorKey.UP)
+            f.press(CursorKey.HOME)
+            assertEquals(listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_MOVE_HOME), f.arrows)
+            assertEquals(listOf(false, false), f.shifted)
+            f.press(CursorKey.SELECT)
+            f.press(CursorKey.HOME)
+            assertEquals(KeyEvent.KEYCODE_MOVE_HOME, f.arrows.last())
+            assertTrue(f.shifted.last())
+        }
+    }
+
+    /** Select all, copy, cut and paste, and Enter: what is in the field, not what the word in progress was. */
+    @Test
+    fun theCursorPanelCopiesCutsAndPastes() {
+        Live().use { f ->
+            f.type("xin chao")
+            f.rest()
+            f.s.onTool(Tool.CURSOR)
+            f.press(CursorKey.ALL)
+            assertEquals(0 to 8, f.selection)
+            f.press(CursorKey.CUT)
+            assertEquals("", f.text)
+            f.press(CursorKey.PASTE)
+            f.press(CursorKey.PASTE)
+            assertEquals("xin chaoxin chao", f.text)
+            f.press(CursorKey.ENTER)
+            assertEquals("xin chaoxin chao\n", f.text)
+            f.s.onClosePanel()
+            f.type("ddi")
+            assertEquals("xin chaoxin chao\nđi", f.text)
+        }
+    }
+
+    /** The space bar doesn't select after the panel closed with Select on. */
+    @Test
+    fun selectEndsWithThePanel() {
+        Live().use { f ->
+            f.type("xin chao")
+            f.rest()
+            f.s.onTool(Tool.CURSOR)
+            f.press(CursorKey.SELECT)
+            f.s.onClosePanel()
             f.s.onCursorStart()
-            f.s.onCursor(-1, 0)
-            f.report()
-            f.edit.setSelection(3)
-            f.report()
-            f.s.onCursor(1, 0)
-            assertEquals(4, f.cursor)
+            f.s.onCursor(-3)
             f.s.onCursorEnd()
+            assertEquals(5 to 5, f.selection)
         }
     }
 
@@ -469,25 +631,5 @@ class LiveFieldTest {
         }
         plain.close()
         assertTrue("$runs runs", runs > 50)
-    }
-
-    /**
-     * The cursor put at the start of a line, or dragged across it, leaves the lines as they are. The
-     * last word of the line above was opened there: its line break went and its first letter stayed
-     * twice, "xin chao\n" became "xin cchao".
-     */
-    @Test
-    fun aLinesStartOpensNothingOfTheLineAbove() = everyField { f, where ->
-        val text = "xin chao\nban oi\n\nhen gap\n"
-        f.edit.setText(text)
-        f.rest()
-        for (at in text.length downTo 0) f.tap(at)
-        assertEquals(where, text, f.text)
-        for (at in listOf(text.length, 17, 16, 15, 9)) {
-            f.tap(at)
-            assertEquals("$where at $at", if (at == 15) "oi" else "", f.s.typist.shown.takeLast(2))
-        }
-        f.type("a")
-        assertEquals(where, "xin chao\naban oi\n\nhen gap\n", f.text)
     }
 }

@@ -167,7 +167,7 @@ class JapaneseServiceTest {
         assertTrue(f.keys.converting)
         val old = f.edit.selectionStart
         f.service.onCursorStart()
-        f.service.onCursor(1, 0)
+        f.service.onCursor(1)
         f.service.onCursorEnd()
         f.report(old)
         assertEquals("私は学生です", f.composing)

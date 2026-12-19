@@ -19,6 +19,7 @@ import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.UnderlineSpan
 import android.util.Log
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -46,6 +47,8 @@ import com.xern.xrnkey.ja.Converter
 import com.xern.xrnkey.ja.Dictionary
 import com.xern.xrnkey.ja.JapaneseEmoji
 import com.xern.xrnkey.keyboard.ClipboardPanelView
+import com.xern.xrnkey.keyboard.CursorKey
+import com.xern.xrnkey.keyboard.CursorPanelView
 import com.xern.xrnkey.keyboard.EmojiPanelView
 import com.xern.xrnkey.keyboard.EmojiTab
 import com.xern.xrnkey.keyboard.EnterAction
@@ -77,6 +80,7 @@ class XrnkeyService :
     InputMethodService(),
     KeyboardView.Listener,
     EmojiPanelView.Listener,
+    CursorPanelView.Listener,
     ClipboardPanelView.Listener {
     private var vi: Model? = null
     private var en: Model? = null
@@ -107,6 +111,7 @@ class XrnkeyService :
     internal lateinit var strip: StripMaker
     private var keyboard: KeyboardView? = null
     private var emojiPanel: EmojiPanelView? = null
+    private var cursorPanel: CursorPanelView? = null
     private var clipPanel: ClipboardPanelView? = null
     private var inputFrame: KeyboardFrame? = null
     private var clips: ClipHistory? = null
@@ -380,8 +385,14 @@ class XrnkeyService :
             it.visibility = View.GONE
             clipPanel = it
         }
+        val cursor = CursorPanelView(this).also {
+            it.listener = this
+            it.palette = keys.palette
+            it.visibility = View.GONE
+            cursorPanel = it
+        }
         frame.addView(keys, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        for (v in listOf(panel, clipboard)) {
+        for (v in listOf(panel, clipboard, cursor)) {
             frame.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         return frame
@@ -436,14 +447,14 @@ class XrnkeyService :
             if (searchQuery == null) showStrip()
             return
         }
-        // A cursor slide or pad the keyboard's hiding cut short (KeyboardView.dropTouch) is over.
-        movingCursor = false
+        // A slide the keyboard's hiding cut short (KeyboardView.dropTouch), or the cursor panel, is over.
         phraseSlide = false
         // Emptied (a message sent): the letters again, but the panel stays, for the next emoji.
         if (!again) {
             searchQuery = null
             showKeys()
         }
+        movingCursor = cursorPanel?.visibility == View.VISIBLE
         val japanese = input is KanaTypist
         val letters = if (home == Page.LETTERS) lettersPage() else home
         keyboard?.apply {
@@ -496,9 +507,10 @@ class XrnkeyService :
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selected = newSelStart != newSelEnd
-        // The space bar's slide reads the field again where it stops.
+        // The space bar's slide and the cursor panel read the field again where they stop.
         if (movingCursor) {
-            slide?.let { if (!it.passed(newSelStart)) slide = null }
+            if (slide?.passed(newSelStart, newSelEnd) == false) slide = null
+            cursorPanel?.hasSelection = selected
             return
         }
         // A report of this keyboard's own edits, on time or late: nothing else moved.
@@ -610,7 +622,7 @@ class XrnkeyService :
         expected.clear()
         adopted = null
         input.reset(cursor)
-        if (reopen && !movingCursor) input.reopenBefore(editor.textAfter(1))
+        if (reopen && !movingCursor && !selected) input.reopenBefore(editor.textAfter(1))
         showStrip()
     }
 
@@ -793,69 +805,98 @@ class XrnkeyService :
         keyboard?.strip = idleStrip()
     }
 
-    /** The text the space bar's slide or the cursor pad goes through, from where it starts in the field, and where in it the cursor is. */
-    private class Slide(val text: String, val offset: Int, var at: Int) {
-        private val steps = ArrayDeque<Int>().apply { add(offset + at) }
+    /**
+     * The text the space bar's slide or the cursor panel goes through, from [offset] in the field:
+     * where in it the cursor is ([at]), and where the selection began ([from], the same with none).
+     */
+    private class Slide(val text: String, val offset: Int, var from: Int, var at: Int) {
+        private val steps = ArrayDeque<Pair<Int, Int>>().apply { add(place()) }
 
-        fun to(i: Int) {
-            at = i
-            steps += offset + i
+        private fun place() = offset + minOf(from, at) to offset + maxOf(from, at)
+
+        fun to(from: Int, at: Int) {
+            this.from = from
+            this.at = at
+            steps += place()
         }
 
-        /** The editor says the cursor is at `position`: a step of this slide, not a tap meanwhile. */
-        fun passed(position: Int): Boolean {
-            val i = steps.indexOf(position)
+        /** The editor says this is selected: a step of this slide, not a tap meanwhile. */
+        fun passed(start: Int, end: Int): Boolean {
+            val i = steps.indexOf(minOf(start, end) to maxOf(start, end))
             repeat(i) { steps.removeFirst() }
             return i >= 0
         }
     }
 
-    /** Read at a slide's first step, and again after the arrow keys moved the cursor (null: to read). */
+    /** Read at a slide's first step, and again after something else moved the cursor (null: to read). */
     private var slide: Slide? = null
 
     private fun readSlide(ic: InputConnection): Slide? {
+        fun of(text: CharSequence, offset: Int, start: Int, end: Int): Slide? {
+            if (start !in 0..text.length || end !in 0..text.length) return null
+            val back = selecting && offset + end == selectFrom
+            return Slide(text.toString(), offset, if (back) end else start, if (back) start else end).also { selectFrom = offset + it.from }
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             val near = ic.getSurroundingText(SLIDE, SLIDE, 0)
-            if (near != null && near.offset >= 0) return Slide(near.text.toString(), near.offset, near.selectionEnd)
+            if (near != null && near.offset >= 0) return of(near.text, near.offset, near.selectionStart, near.selectionEnd)
         }
         val all = ic.getExtractedText(ExtractedTextRequest(), 0)
-        val text = all?.text ?: return null
-        return if (all.selectionEnd in 0..text.length) Slide(text.toString(), maxOf(0, all.startOffset), all.selectionEnd) else null
+        return of(all?.text ?: return null, maxOf(0, all.startOffset), all.selectionStart, all.selectionEnd)
     }
 
-    /** `dx` characters along the text, an emoji as one, and no further than its ends. False where the field doesn't say where the cursor is. */
+    /**
+     * `dx` characters along the text, an emoji as one, and no further than its ends; with Select on,
+     * the selection goes along, else what was selected ends on that side. False where the field
+     * doesn't say where the cursor is.
+     */
     private fun slideBy(ic: InputConnection, dx: Int): Boolean {
         val s = slide ?: readSlide(ic)?.also { slide = it } ?: return false
-        val to = stepped(s.text, s.at, dx)
-        if (to == s.at) {
+        val to = when {
+            selecting || s.from == s.at -> stepped(s.text, s.at, dx)
+            dx < 0 -> minOf(s.from, s.at)
+            else -> maxOf(s.from, s.at)
+        }
+        val from = if (selecting) s.from else to
+        if (to == s.at && from == s.from) {
             // The end of what was read: the text may go on past it.
             if (s.at == 0 && s.offset > 0 || s.at == s.text.length && s.text.length >= SLIDE) slide = null
             return true
         }
-        if (!ic.setSelection(s.offset + to, s.offset + to)) return false
-        s.to(to)
+        if (!ic.setSelection(s.offset + from, s.offset + to)) return false
+        s.to(from, to)
         return true
     }
 
-    override fun onCursor(dx: Int, dy: Int) {
+    override fun onCursor(dx: Int) {
         if (phraseSlide) {
             kanaEdit { it.moveFocus(dx) }
             return
         }
         val ic = currentInputConnection ?: return
-        fun press(code: Int, times: Int) = repeat(times) {
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        if (!slideBy(ic, dx)) press(ic, if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, Math.abs(dx))
+    }
+
+    /**
+     * An arrow, or Home and End, as the field's own keys (only it knows its lines), with Shift held
+     * while Select is on. Not at the text's end: an arrow there is the app's, which goes to its next
+     * button, and the keyboard closes.
+     */
+    private fun press(ic: InputConnection, code: Int, times: Int = 1) {
+        val forward = code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MOVE_END
+        if ((if (forward) editor.textAfter(1) else editor.textBefore(1)).isEmpty()) return
+        val shift = if (selecting) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        fun send(action: Int, key: Int, meta: Int) {
+            val now = SystemClock.uptimeMillis()
+            ic.sendKeyEvent(KeyEvent(now, now, action, key, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
         }
-        // An arrow at the text's end is the app's: it goes to the next button, and the keyboard closes.
-        fun room(forward: Boolean) = (if (forward) editor.textAfter(1) else editor.textBefore(1)).isNotEmpty()
-        if (dx != 0 && !slideBy(ic, dx) && room(dx > 0)) {
-            press(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, Math.abs(dx))
+        if (selecting) send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, shift)
+        repeat(times) {
+            send(KeyEvent.ACTION_DOWN, code, shift)
+            send(KeyEvent.ACTION_UP, code, shift)
         }
-        if (dy != 0 && room(dy > 0)) {
-            press(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, Math.abs(dy))
-            slide = null
-        }
+        if (selecting) send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0)
+        slide = null
     }
 
     /**
@@ -927,7 +968,7 @@ class XrnkeyService :
             }
             Tool.EMOJI -> showEmoji()
             Tool.CLIPBOARD -> showClipboard()
-            Tool.CURSOR -> keyboard?.openCursorPad()
+            Tool.CURSOR -> showCursorPanel()
             Tool.ONE_HAND -> saveOptions(options.copy(oneHanded = !options.oneHanded))
         }
     }
@@ -943,7 +984,8 @@ class XrnkeyService :
 
     private val handler = Handler(Looper.getMainLooper())
     private val stripTask = Runnable {
-        val made = (input as? KanaTypist)?.let { kanaStrip.make(it) } ?: strip.make(typist)
+        // With text selected, the tools: a suggestion tapped would take the selection's place.
+        val made = if (selected) Strip.Tools else (input as? KanaTypist)?.let { kanaStrip.make(it) } ?: strip.make(typist)
         idle = made == Strip.Tools
         keyboard?.strip = if (idle) idleStrip() else made
         autoCapitalise()
@@ -989,11 +1031,74 @@ class XrnkeyService :
         showStrip()
     }
 
+    // ---- the cursor panel --------------------------------------------------------------------
+
+    /** Select is on in the cursor panel: what moves the cursor selects, from [selectFrom] in the field. */
+    private var selecting = false
+        set(value) {
+            field = value
+            cursorPanel?.selecting = value
+        }
+    private var selectFrom = 0
+
+    private fun showCursorPanel() {
+        val panel = cursorPanel ?: return
+        input.finish()
+        onCursorStart()
+        selecting = false
+        panel.hasSelection = selected
+        panel.canPaste = getSystemService(ClipboardManager::class.java)?.hasPrimaryClip() == true
+        panel.holdMillis = options.holdMillis.toLong()
+        emojiPanel?.visibility = View.GONE
+        clipPanel?.visibility = View.GONE
+        keyboard?.visibility = View.INVISIBLE
+        panel.visibility = View.VISIBLE
+    }
+
+    override fun onCursorKey(key: CursorKey) {
+        val ic = currentInputConnection ?: return
+        when (key) {
+            CursorKey.LEFT -> onCursor(-1)
+            CursorKey.RIGHT -> onCursor(1)
+            CursorKey.UP -> press(ic, KeyEvent.KEYCODE_DPAD_UP)
+            CursorKey.DOWN -> press(ic, KeyEvent.KEYCODE_DPAD_DOWN)
+            CursorKey.HOME -> press(ic, KeyEvent.KEYCODE_MOVE_HOME)
+            CursorKey.END -> press(ic, KeyEvent.KEYCODE_MOVE_END)
+            CursorKey.SELECT -> {
+                slide = null
+                if (!selecting) readSlide(ic)
+                selecting = !selecting
+            }
+            CursorKey.ALL -> menu(ic, android.R.id.selectAll)
+            CursorKey.COPY -> menu(ic, android.R.id.copy)
+            CursorKey.CUT -> menu(ic, android.R.id.cut)
+            CursorKey.PASTE -> menu(ic, android.R.id.paste)
+            CursorKey.DELETE, CursorKey.ENTER -> {
+                // The typist reads what is before the cursor where the panel put it.
+                selecting = false
+                slide = null
+                refresh(-1, reopen = false)
+                if (key == CursorKey.DELETE) edit { input.backspace() } else edit { input.enter() }
+                input.leave()
+            }
+        }
+    }
+
+    /** One of the field's own menu's choices. */
+    private fun menu(ic: InputConnection, choice: Int) {
+        selecting = false
+        slide = null
+        ic.performContextMenuAction(choice)
+        if (choice != android.R.id.paste && choice != android.R.id.selectAll) cursorPanel?.canPaste = true
+    }
+
     // ---- the emoji panel ----------------------------------------------------------------------
 
     private fun showKeys() {
         emojiPanel?.visibility = View.GONE
         clipPanel?.visibility = View.GONE
+        cursorPanel?.visibility = View.GONE
+        selecting = false
         keyboard?.visibility = View.VISIBLE
     }
 
@@ -1020,8 +1125,9 @@ class XrnkeyService :
     }
 
     override fun onClosePanel() {
+        val cursor = cursorPanel?.visibility == View.VISIBLE
         showKeys()
-        showStrip()
+        if (cursor) onCursorEnd() else showStrip()
     }
 
     override fun onEmojiSearch() {
@@ -1333,6 +1439,7 @@ class XrnkeyService :
         inputFrame?.hand = handOf(o)
         emojiPanel?.palette = palette
         clipPanel?.palette = palette
+        cursorPanel?.palette = palette
         inputFrame?.palette = palette
         navBarButtons(palette)
     }

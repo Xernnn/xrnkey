@@ -48,7 +48,7 @@ class KeyTouchTest {
             override fun onKeyboardMenu() { events += "keyboards" }
             override fun onLanguage(code: String) { events += "language $code" }
             override fun onCursorStart() { events += "cursor" }
-            override fun onCursor(dx: Int, dy: Int) { events += "move $dx $dy" }
+            override fun onCursor(dx: Int) { events += "move $dx" }
             override fun onCursorEnd() { events += "end" }
             override fun onDeleteWord() { events += "word" }
             override fun onEmoticon(text: String) { events += "emoticon $text" }
@@ -94,7 +94,7 @@ class KeyTouchTest {
         touch(v, MotionEvent.ACTION_MOVE, 540f + dead + 150f, spaceY)
         touch(v, MotionEvent.ACTION_MOVE, 540f + dead + 90f, spaceY)
         touch(v, MotionEvent.ACTION_UP, 540f + dead + 90f, spaceY)
-        assertEquals(listOf("cursor", "move 5 0", "move -2 0", "end"), events)
+        assertEquals(listOf("cursor", "move 5", "move -2", "end"), events)
         events.clear()
         touch(v, MotionEvent.ACTION_DOWN, 540f, spaceY)
         touch(v, MotionEvent.ACTION_UP, 545f, spaceY)
@@ -533,27 +533,6 @@ class KeyTouchTest {
         File(dir, "more-panel-dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test
-    fun theToolRowsCursorPadStaysUntilATap() {
-        val v = keyboard()
-        v.openCursorPad()
-        shot("cursor-pad-dark", v)
-        // Each drag moves from where it starts: 10 dp (30 px) a character, 28 dp (84 px) a line.
-        touch(v, MotionEvent.ACTION_DOWN, 300f, 500f)
-        touch(v, MotionEvent.ACTION_MOVE, 420f, 590f)
-        touch(v, MotionEvent.ACTION_UP, 420f, 590f)
-        touch(v, MotionEvent.ACTION_DOWN, 600f, 500f)
-        touch(v, MotionEvent.ACTION_MOVE, 450f, 500f)
-        touch(v, MotionEvent.ACTION_UP, 450f, 500f)
-        touch(v, MotionEvent.ACTION_DOWN, 500f, 500f)  // a tap: closed
-        touch(v, MotionEvent.ACTION_UP, 500f, 500f)
-        assertEquals(listOf("cursor", "move 4 1", "move -5 0", "end"), events)
-        events.clear()
-        touch(v, MotionEvent.ACTION_DOWN, 270f, 387f)  // e: the keys type again
-        touch(v, MotionEvent.ACTION_UP, 270f, 387f)
-        assertEquals(listOf("e"), events)
-    }
-
     /**
      * A thumb that rolls off a letter onto a key that isn't one types the letter: from the bottom
      * of l down onto ⌫ (or from n, m onto the bottom row's keys). The roll used to take ⌫'s place
@@ -577,22 +556,6 @@ class KeyTouchTest {
         touch(v, MotionEvent.ACTION_MOVE, 380f, 387f)  // onto r: a slide between letters
         touch(v, MotionEvent.ACTION_UP, 380f, 387f)
         assertEquals(listOf("r"), events)
-    }
-
-    /**
-     * The keyboard hidden with the cursor pad open (Back, or the app closing it): it comes back as
-     * keys, and the first tap types. The pad used to stay open, so that tap only closed it.
-     */
-    @Test
-    fun theCursorPadClosesWithTheKeyboard() {
-        val v = keyboard()
-        v.openCursorPad()
-        v.dispatchWindowVisibilityChanged(View.GONE)
-        v.dispatchWindowVisibilityChanged(View.VISIBLE)
-        events.clear()
-        touch(v, MotionEvent.ACTION_DOWN, 270f, 387f)  // e
-        touch(v, MotionEvent.ACTION_UP, 270f, 387f)
-        assertEquals(listOf("e"), events)
     }
 
     /** ⌫ held as the keyboard hides: its repeat stops with it (the field may still be there). */
