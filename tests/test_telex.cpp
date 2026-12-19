@@ -584,3 +584,24 @@ TEST_CASE("A written word opens again as it stands", "[telex]") {
     }
     xk_state_free(s);
 }
+
+/* Words every chat has, though the 2020 English lists don't: "wifi" ended "wìi",
+ * "messenger" "mesenger", "buffet" "bufet". A well-formed syllable no dictionary has is still
+ * Vietnamese, though its keys are an English word outside the lists. */
+TEST_CASE("Modern loanwords end as typed", "[telex]") {
+    for (const char* w : {"wifi", "messenger", "buffet", "matcha", "Wifi", "canva", "ex", "otp"}) {
+        XKState* s = make_telex();
+        xk_state_set_option(s, XK_OPT_W_SHORTCUT, 0);
+        INFO("typing " << w);
+        CHECK(process_string(s, w) == std::string(w) + " ");
+        xk_state_free(s);
+    }
+    struct Case { const char* keys; const char* want; };
+    const Case vietnamese[] = {{"moms", "móm "}, {"cops", "cóp "}, {"gif", "gì "}, {"teen", "tên "}, {"nerf", "nè "}};
+    for (const auto& c : vietnamese) {
+        XKState* s = make_telex();
+        INFO("typing " << c.keys);
+        CHECK(process_string(s, c.keys) == c.want);
+        xk_state_free(s);
+    }
+}

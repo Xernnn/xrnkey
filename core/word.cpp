@@ -320,6 +320,9 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
         return v;
     }
     if (const std::string* en = english()) return *en;
+    /* A word the English model knows, where Vietnamese can't spell what it shows ("fox", not "fõ").
+     * "zô" is a cheer, not a "zoo", and two keys are a mark ("aa" is "â"). */
+    if (s && raw.size() > 2 && letters[0] != U'z' && context_knows_english(*s, v, raw)) return raw;
     /* A spelling chat uses, its marks typed on purpose ("đơu", "zậy"). */
     if (chat_syllable_valid(letters, w.tone)) return v;
     /* Stretched for feeling, it stays so (word_stretched). */

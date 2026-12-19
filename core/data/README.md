@@ -1,6 +1,6 @@
 # Word lists for auto-restore
 
-Both lists are compiled into libxrnkey (see `core/CMakeLists.txt`): one entry
+The lists are compiled into libxrnkey (see `core/CMakeLists.txt`): one entry
 per line, UTF-8, lines starting with `#` are comments. Auto-restore uses them
 only when a word ends: if the keys typed spell a common English word and the
 Vietnamese result is not an attested syllable, the keys are committed as
@@ -30,6 +30,13 @@ SCOWL's licence asks for this notice:
 > documentation. Kevin Atkinson makes no representations about the
 > suitability of this array for any purpose. It is provided "as is" without
 > express or implied warranty.
+
+## loanwords.txt
+
+Modern words, apps, shops and trends as Vietnamese chat writes them ("wifi", "momo", "matcha",
+"buffet", "visa"), which the 2020 lists above lack: they ended "wìi", "môm", "bufet" and "vía".
+Written by hand for this project, in the same format. Not listed: words whose Telex keys are an
+everyday syllable ("gif" is "gì", "teen" is "tên").
 
 ## vi-syllables.txt
 
