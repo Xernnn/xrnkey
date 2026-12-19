@@ -21,6 +21,9 @@ drives an Android keyboard (Vietnamese, English and Japanese) in `android/`: see
   terminals and apps without surrounding text keep the classic preedit (TROUBLESHOOTING.md §8)
 - **English passes through** — a word that cannot be Vietnamese, or a common English word or
   loanword that is not a Vietnamese syllable (`terms`, not `tém`; `wifi`, not `wìi`), is left as typed
+- **Chat's own words** — abbreviations, spellings and slang no dictionary has, Vietnamese and English
+  (`sđt`, `ngta`, `zậy`, `trmúa`, `homie`, `sus`), end as typed; about 1,900 are listed by hand in
+  `core/data/slang-*.txt`
 - **A wrong letter keeps the marks** — `ddowjy` (a `y` for the `t`) shows `đợy`, so Backspace and the
   right letter make `đợt`; letters that look English (`vercel`, `samsung`) show as typed
 - **Abbreviations** — `ko` + Space → `không`, from your own list (`xk-macro`)

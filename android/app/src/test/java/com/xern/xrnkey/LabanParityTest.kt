@@ -19,9 +19,14 @@ import org.junit.Test
  * Space; the accented reading waits in the strip.
  */
 class LabanParityTest {
-    private fun typed(text: String, opened: TestModels.Opened, setup: Typist.() -> Unit = {}): String {
+    private fun typed(text: String, opened: TestModels.Opened, setup: Typist.() -> Unit = {}): String =
+        typed(text, opened, false, setup)
+
+    /** With [simple] Telex, as the owner has it, a w alone stays a w. */
+    private fun typed(text: String, opened: TestModels.Opened, simple: Boolean, setup: Typist.() -> Unit = {}): String {
         TypingState().use { s ->
             s.useModels(opened.models)
+            if (simple) s.setOption(TypingState.OPT_W_SHORTCUT, false)
             val f = FakeEditor()
             val t = Typist(s, f, opened.models).also { it.setup(); it.reset() }
             t.text("$text ")
@@ -348,6 +353,23 @@ class LabanParityTest {
             for ((keys, want) in listOf("ddc" to "đc", "ddt" to "đt", "ddg" to "đg", "ddh" to "đh", "ddd" to "dd")) {
                 assertEquals(keys, "$want ", typed(keys, m))
             }
+        }
+    }
+
+    /** Words chat has and no dictionary does, as Laban Key keeps them. */
+    private val chatWords = listOf(
+        "sddt" to "sđt", "gdd" to "gđ", "hdd" to "hđ",
+        "ngta" to "ngta", "trmuas" to "trmúa", "bmej" to "bmẹ", "nhmaf" to "nhmà", "zaayj" to "zậy",
+        "asap" to "asap", "sus" to "sus", "homie" to "homie", "ghosted" to "ghosted", "finna" to "finna",
+        "randoms" to "randoms", "ngta nois" to "ngta nói", "ddepj was" to "đẹp wá", "it was" to "it was",
+        "nay ddi ddc ko" to "nay đi đc ko", "thawngf nayf sus lawms" to "thằng này sus lắm", "haauj hix" to "hậu hĩ",
+    )
+
+    @Test
+    fun chatWordsEndAsTyped() {
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            for ((keys, want) in chatWords) assertEquals(keys, "$want ", typed(keys, m, true))
         }
     }
 

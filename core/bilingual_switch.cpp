@@ -1,5 +1,6 @@
 #include "xrnkey.h"
 #include "xrnkey_internal.h"
+#include "learn.h"
 #include "lm_internal.h"
 #include "score.h"
 #include <cmath>
@@ -42,7 +43,19 @@ std::string context_token(const std::string& text) {
     bool digits = true;
     for (char c : text) digits = digits && ((c >= '0' && c <= '9') || c == '.' || c == ',');
     if (digits && text[0] >= '0' && text[0] <= '9') return "<num>";
-    return "<unk>";
+    /* Letters with marks that are no syllable ("trmúa", "đc"): no model knows them, but the owner's
+     * words may hold them, and they are Vietnamese. They used to be "<unk>", never learned. */
+    std::string low;
+    char buf[8];
+    for (size_t i = 0; i < text.size();) {
+        uint32_t cp;
+        int len;
+        if (utf8_decode(text.c_str() + i, &cp, &len) != 0 || len <= 0) return "<unk>";
+        if (!syllable_split(text.substr(i, static_cast<size_t>(len)), &letters, &tone) || letters.size() != 1) return "<unk>";
+        low.append(buf, static_cast<size_t>(utf8_encode(static_cast<uint32_t>(vn_toned(letters[0], tone)), buf)));
+        i += static_cast<size_t>(len);
+    }
+    return low;
 }
 
 bool bilingual_ready(const XKStateImpl& s) {
@@ -63,15 +76,29 @@ bool context_knows_english(const XKStateImpl& s, const std::string& shown, const
            bilingual_prefers_english(s, shown, typed);
 }
 
+bool context_is_own(const XKStateImpl& s, const std::string& token) {
+    if (!s.models || !s.models->user) return false;
+    const auto it = s.models->user->words.find(token);
+    return it != s.models->user->words.end() && it->second >= 2.0;
+}
+
 /* What chat typed as itself is worth over the syllable its keys make (log10): the syllable wins
- * only where the words before make it a hundred times likelier. typos.cpp gives chat's own
- * spellings the same lead. */
-constexpr double kChatAsTyped = 2.0;
+ * only where the words before make it hundreds of times likelier ("anh Tú" over "anh tus", but
+ * "làm asap" over "làm ấp"). */
+constexpr double kChatAsTyped = 2.5;
+/* And over an English word: typos.cpp gives chat's own spellings the same lead. */
+constexpr double kSlangLead = 2.0;
 
 bool context_prefers_syllable(const XKStateImpl& s, const std::string& syllable, const std::string& typed) {
     if (!s.models || !s.models->vi) return false;
     return mix_logprob(*s.models, s.ctx, context_token(syllable)) >
            mix_logprob(*s.models, s.ctx, context_token(typed)) + kChatAsTyped;
+}
+
+bool context_prefers_slang(const XKStateImpl& s, const std::string& slang, const std::string& en) {
+    if (!bilingual_ready(s) || previous_lang(s.ctx) != LANG_VI) return false;
+    return mix_logprob(*s.models, s.ctx, context_token(slang)) + kSlangLead >
+           mix_logprob(*s.models, s.ctx, context_token(en));
 }
 
 void context_learn_word(XKStateImpl& s, const std::string& text) {

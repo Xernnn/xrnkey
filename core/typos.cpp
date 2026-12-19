@@ -79,6 +79,12 @@ bool az(std::string_view w) {
 
 bool has_vowel(std::string_view w) { return w.find_first_of("aeiouy") != std::string_view::npos; }
 
+/* A coarse word is left as typed, but it is never what something else is fixed into. */
+bool coarse(const std::string& w) {
+    const Slang* slang = slang_token(w);
+    return slang && slang->coarse;
+}
+
 /* An English word: the common list, or one the English model has often enough (it holds web
  * text's typos too, rarely). */
 bool english(const Models& m, const std::string& w) {
@@ -98,6 +104,7 @@ bool personal(const Models& m, const std::string& token) {
 bool known_syllable(const Models& m, const std::string& token) {
     std::u32string letters;
     int tone;
+    if (slang_token(token)) return true;
     if (!syllable_split(token, &letters, &tone) || !syllable_valid(letters, tone)) return false;
     if (lexicon_is_attested(letters, tone)) return true;
     if (!m.vi) return false;
@@ -176,7 +183,7 @@ class Resolver {
         /* Marks typed: the syllable Telex makes of them, and the keys as English ("need"), each
          * a reading of its own for the models to weigh. */
         const std::u32string letters = word_letters(w_);
-        if (syllable_valid(letters, w_.tone)) {
+        if (chat_syllable_valid(letters, w_.tone)) {
             const std::string text = apply_tone_to_syllable(utf8_of(letters), w_.tone);
             if (known_syllable(m_, text)) add(text, channel, slips, out);
         }
@@ -193,6 +200,7 @@ class Resolver {
     }
 
     void add(const std::string& text, double channel, int slips, std::vector<Cand>& out, uint32_t vi = kUnk - 1) {
+        if (coarse(text)) return;
         const uint32_t vid = vi != kUnk - 1 ? vi : m_.vi ? lm_id(*m_.vi, text) : kUnk;
         const uint32_t eid = m_.en && az(text) ? lm_id(*m_.en, text) : kUnk;
         out.push_back({text, vid, eid, channel, slips});
@@ -383,9 +391,11 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
     std::u32string letters;
     int tone;
     const bool syllable = !az(as_typed) && syllable_split(ends, &letters, &tone) && chat_syllable_valid(letters, tone);
+    /* Chat's spelling, or the owner's own ("trmúa"). */
+    if (!az(as_typed) && (slang_token(as_typed) || personal(m, as_typed))) return kWord;
     /* A syllable with a slip in it ends with its marks ("đợy", "tiêp"), which no model has a token
      * for: it is weighed as its keys. */
-    if (as_typed == "<unk>" && !syllable) {
+    if (!az(as_typed) && !syllable) {
         as_typed = word_raw_effective(s->word);
         for (char& c : as_typed)
             if (c >= 'A' && c <= 'Z') c = static_cast<char>(c | 0x20);

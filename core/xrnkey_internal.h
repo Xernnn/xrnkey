@@ -215,8 +215,28 @@ bool is_valid_vn_syllable(const std::string& word);
 std::string utf8_of(const std::u32string& s);
 
 /* lexicon.cpp */
-/* `word` (ASCII, any case) is in the list of common English words. */
+/* A word chat uses and no dictionary has (data/slang-vi.txt, data/slang-en.txt). */
+struct Slang {
+    bool vi = false;             /* Vietnamese ("ngta", "zậy"), else English ("rizz") */
+    bool coarse = false;         /* kept as typed, never offered */
+    bool over_syllable = false;  /* kept over the syllable its keys make ("hix", "hĩ") */
+    std::string means;           /* what the models read it as ("người ta"), or "" */
+};
+/* `word` (any case, its tone wherever it sits) in those lists, or nullptr. */
+const Slang* slang_find(const std::string& word);
+const Slang* slang_find(const std::u32string& letters, int tone);
+/* The same for a model token (context_token), without taking it apart: the fixer asks this of
+ * thousands of candidates per Space. */
+const Slang* slang_token(std::string_view token);
+/* One of theirs with marks starts with these letters, tones aside ("trmu": "trmúa"). */
+bool slang_starts(const std::u32string& letters);
+/* Their words to offer whose letters, marks aside, go on from `prefix`, added to `out`. */
+void slang_completions(const std::string& prefix, std::vector<std::string>& out);
+
+/* `word` (ASCII, any case) is in the list of common English words, or English chat's. */
 bool lexicon_is_english(const std::string& word);
+/* The same, or Vietnamese chat's ("ngta"): letters that are a word as they stand. */
+bool lexicon_is_plain(const std::string& word);
 /* How much more the letters typed (a-z) look like English than like the keys of a Vietnamese
  * syllable (log10, by their trigrams): "vercel" is 5, "ddowjy" -10; 0 when they aren't all
  * letters. */
@@ -234,14 +254,22 @@ bool lexicon_is_attested(const std::u32string& letters, int tone);
 /* The ASCII shape of a syllable ("được" -> "duoc"), or "" if `word` is not
  * one: how accent restoration indexes syllables (restore.cpp). */
 std::string syllable_shape(const std::string& word);
+/* Any word's letters without their marks ("trmúa" -> "trmua"), or "" if some are not Vietnamese. */
+std::string letters_shape(const std::string& word);
 /* Every attested syllable, as the list writes it (NFC, the engine's tone
  * placement). */
 const std::vector<std::string>& lexicon_attested_words();
 
 /* bilingual_switch.cpp */
 /* `text` as a model token: a syllable lowercase with the engine's tone
- * placement, a-z words lowercase, digits "<num>", , ; : "<p>", else "<unk>". */
+ * placement, a-z words and other words with marks ("trmúa") lowercase,
+ * digits "<num>", , ; : "<p>", else "<unk>". */
 std::string context_token(const std::string& text);
+/* The owner has typed this token twice or more (learn.cpp). */
+bool context_is_own(const XKStateImpl& s, const std::string& token);
+/* The keys spell both `slang`, Vietnamese as chat writes it, and the English `en` ("wá", "was"):
+ * the words before make the first the likelier one. */
+bool context_prefers_slang(const XKStateImpl& s, const std::string& slang, const std::string& en);
 /* With learning on and personal words in the models, learn a finished
  * word as following the context's last one. */
 void context_learn_word(XKStateImpl& s, const std::string& text);
@@ -262,6 +290,8 @@ bool context_prefers_syllable(const XKStateImpl& s, const std::string& syllable,
 /* restore.cpp */
 /* `w` (lowercase ASCII) is chat meant as typed ("oke", "hehe", "hahaha"): never corrected. */
 bool keep_as_typed(const std::string& w);
+/* One of them that is a laugh ("hahaha"). */
+bool is_laugh(const std::string& w);
 
 /* plain.cpp */
 /* The fix of an English typo common enough that models have it ("teh" -> "the"), or nullptr. */

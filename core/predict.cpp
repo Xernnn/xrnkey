@@ -107,7 +107,7 @@ extern "C" int xk_predict_scored(const XKModels* models, const char* const* cont
     }
     std::vector<std::pair<double, std::string>> scored;
     for (const auto& w : cand)
-        if (xrnkey::offerable(w)) scored.emplace_back(xrnkey::mix_logprob(m, c, w), w);
+        if (xrnkey::offerable(w) && xrnkey::may_offer(m, w)) scored.emplace_back(xrnkey::mix_logprob(m, c, w), w);
     std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) {
         return a.first != b.first ? a.first > b.first : a.second < b.second;
     });

@@ -85,7 +85,9 @@ std::u32string word_letters(const Word& w) {
 /* What typing takes, chat's spellings too: "zaa" becomes "zâ", "ddowu" stays
  * "đơu" (they used to fall back to their keys, as English words do). */
 bool word_prefix_ok(const Word& w) {
-    return chat_syllable_prefix_ok(word_letters(w), w.tone);
+    const std::u32string letters = word_letters(w);
+    /* And chat's own words that are no syllable ("trmúa", "bmẹ"): they take their marks too. */
+    return chat_syllable_prefix_ok(letters, w.tone) || slang_starts(letters);
 }
 
 /* Index into w.letters of the vowel that carries the tone, or -1. In a word with letters no
@@ -96,7 +98,9 @@ static int tone_letter(const Word& w, bool modern) {
     const std::u32string all = word_letters(w);
     std::u32string letters = all;
     while (letters.size() > 1 && !chat_syllable_prefix_ok(letters, w.tone)) letters.pop_back();
-    if (letters.size() < 2 && all.size() > 1 && find_tone_vowel_index(utf8_of(letters), modern) < 0) letters = all;
+    /* A word of chat's that is no syllable ("vuýp"), or whose vowel comes after letters no syllable
+     * starts with ("trmúa", "ngkhác"), takes its tone as a whole. */
+    if (slang_starts(all) || find_tone_vowel_index(utf8_of(letters), modern) < 0) letters = all;
     int off = find_tone_vowel_index(utf8_of(letters), modern);
     char buf[8];
     int at = 0;
@@ -164,11 +168,10 @@ static bool undid_from_afar(const Word& w) {
     return false;
 }
 
-/* The keys are chat no dictionary has, meant as typed ("hix", keep_as_typed). */
+/* The keys are chat meant as typed though they make a syllable ("hix", "hĩ"). */
 static bool chat_as_typed(const Word& w) {
-    std::string lower = word_raw(w);
-    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return keep_as_typed(lower);
+    const Slang* slang = slang_find(word_raw(w));
+    return slang && slang->over_syllable;
 }
 
 /* Marks other than đ, or a tone: what makes text recognisably Vietnamese.
@@ -256,6 +259,7 @@ static bool broken_keeps_marks(const Word& w, const Models* m) {
  * of the names come back. */
 static bool ends_with_marks(const Word& w, const XKStateImpl* s) {
     constexpr double kSlip = 0.5;
+    if (s && context_is_own(*s, context_token(word_render(w, s->opt)))) return true;
     if (!broken_keeps_marks(w, s ? s->models : nullptr)) return false;
     return english_likeness(word_raw(w)) < kVietnamese || (s && slip_margin(*s) > kSlip);
 }
@@ -298,21 +302,27 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
     auto english = [&]() -> const std::string* {
         const std::string* first = undone_at_end ? &eff : &raw;
         const std::string* second = undone_at_end ? &raw : &eff;
-        if (lexicon_is_english(*first)) return first;
-        if (lexicon_is_english(*second)) return second;
+        if (lexicon_is_plain(*first)) return first;
+        if (lexicon_is_plain(*second)) return second;
         return nullptr;
     };
+    /* Chat spells it so ("wá", "bủh", "trmúa"), unless the keys are an English word too and the words
+     * before are no Vietnamese ones ("it was"). */
+    const std::u32string letters = word_letters(w);
+    const Slang* slang = slang_find(letters, w.tone);
+    auto spelt_so = [&](const std::string* en) {
+        return slang && (!en || (s && context_prefers_slang(*s, v, *en)));
+    };
 
-    std::u32string letters = word_letters(w);
     if (syllable_valid(letters, w.tone)) {
         /* Chat typed as itself: "hix" stays, as in Laban Key, though its keys make "hĩ", unless
          * the words before make the syllable far likelier ("hậu hĩ"). */
-        if (chat_as_typed(w) && !(s && context_prefers_syllable(*s, v, raw))) return raw;
+        if (chat_as_typed(w)) return s && context_prefers_syllable(*s, v, raw) ? v : raw;
         /* A real syllable, but the keys also spell a common English word and
          * the syllable is not one Vietnamese uses ("terms" -> "tém",
          * "more" -> "mỏe"): the English word was meant. */
         const std::string* en = english();
-        if (!lexicon_is_attested(letters, w.tone)) return en ? *en : v;
+        if (!lexicon_is_attested(letters, w.tone)) return en && !spelt_so(en) ? *en : v;
         /* Both are real words: "list" is "lít", "turn" is "tủn". With the
          * language models, the words around decide ("my list", "hai lít").
          * Without them the syllable wins, as in Bamboo: typing Vietnamese
@@ -320,7 +330,9 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
         if (en && s && bilingual_ready(*s) && bilingual_prefers_english(*s, v, *en)) return *en;
         return v;
     }
-    if (const std::string* en = english()) return *en;
+    const std::string* en = english();
+    if (v != raw && spelt_so(en)) return v;
+    if (en) return *en;
     /* A word the English model knows, where Vietnamese can't spell what it shows ("fox", not "fõ").
      * "zô" is a cheer, not a "zoo", and two keys are a mark ("aa" is "â"). Nor is a đ with only
      * letters after it English: "đc" and "đt" are chat's commonest abbreviations, and the model

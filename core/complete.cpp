@@ -94,7 +94,7 @@ void syllables(const Lm& m, const std::string& prefix, std::vector<std::string>&
 void personal(const User& u, const std::string& prefix, std::vector<std::string>& out) {
     for (const auto& [word, count] : u.words) {
         if (count < 2.0) continue;
-        const std::string key = az(word) ? word : syllable_shape(word);
+        const std::string key = az(word) ? word : letters_shape(word);
         if (key.size() > prefix.size() && key.compare(0, prefix.size(), prefix) == 0) out.push_back(word);
     }
 }
@@ -114,12 +114,13 @@ extern "C" int xk_complete(const XKModels* models, const char* const* context, i
     std::vector<std::string> cand;
     if (m.en) xrnkey::english_words(*m.en, prefix, cand);
     if (m.vi) xrnkey::syllables(*m.vi, prefix, cand);
+    xrnkey::slang_completions(prefix, cand);
     if (m.user) xrnkey::personal(*m.user, prefix, cand);
     const xrnkey::Context c = xrnkey::context_from(&m, context, n, n == 0);
     std::unordered_set<std::string> seen;
     std::vector<std::pair<double, std::string>> scored;
     for (const auto& w : cand)
-        if (seen.insert(w).second) scored.emplace_back(xrnkey::mix_logprob(m, c, w), w);
+        if (seen.insert(w).second && xrnkey::may_offer(m, w)) scored.emplace_back(xrnkey::mix_logprob(m, c, w), w);
     std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) {
         return a.first != b.first ? a.first > b.first : a.second < b.second;
     });

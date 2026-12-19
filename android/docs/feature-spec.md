@@ -784,6 +784,16 @@ show as typed and 99.8 % end so.
 model knows ends as typed when what it shows is nothing Vietnamese can spell (`fox`, not `fõ`) and
 the words before don't say otherwise.
 
+**Chat's own words.** `core/data/slang-vi.txt` (490) and `slang-en.txt` (1,400) hold what no
+dictionary has: `ngta`, `trmúa`, `homie`, `finna`. They take their marks while typed, end as typed, are
+never fixed into something else, are offered in the strip and count as Vietnamese or English for
+the words after them (`ngta` is read as `người ta`). Coarse words are kept but never offered, unless
+the owner has typed one twice. `asap`, `sus` or `hix` stay though their keys make a syllable, unless
+the words before want the syllable (`hậu hĩ`). Where the keys are an English word too, a Vietnamese
+word before decides: `đẹp wá`, but `it was`. A marked word on no list is kept, like any other
+word, once the owner has typed it twice. `dd` after consonants alone is an abbreviation's đ (`sđt`, `gđ`,
+`hđ`).
+
 Levels:
 
 | Level | Accent restoration on Space | Typo correction on Space |
@@ -796,7 +806,7 @@ Levels:
   the space, and the word is in progress again as it was typed (`không␠` → `khong`, as Laban
   Key does); the next Space keeps it as typed. After punctuation it puts back what was typed and
   the punctuation (`không,` → `khong,`). The same when Space ended a word typed with marks as
-  something else than it showed (its keys as English: `wá` ends `was`, `ò` ends `of`):
+  something else than it showed (its keys as English: `wá` ends `was` after no Vietnamese word, `ò` ends `of`):
   Backspace brings back what was shown, open to go on with (`was␠` → `wá`), and the next Space
   keeps it. A second Backspace deletes as usual. A typo fix taken back so and then kept is never
   made again: the word counts as one of the owner's from then on (where personal words are

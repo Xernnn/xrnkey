@@ -246,7 +246,7 @@ TEST_CASE("chat typed as itself gives way to its syllable where the words before
     Setup m;
     CHECK(m.type("hix ") == "hix ");
     CHECK(m.type("haaju hix ") == "hậu hix ");  // the test models know neither
-    for (int i = 0; i < 2; ++i) xk_user_learn(m.user, "hậu", "hĩ");
+    for (int i = 0; i < 4; ++i) xk_user_learn(m.user, "hậu", "hĩ");
     CHECK(m.type("haaju hix ") == "hậu hĩ ");
     CHECK(m.type("hix ") == "hix ");
     CHECK(m.type("ddi hix ") == "đi hix ");

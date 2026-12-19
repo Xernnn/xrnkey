@@ -65,6 +65,14 @@ target_compile_definitions(test_learn PRIVATE
     XRNKEY_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}")
 add_dependencies(test_learn test_lm_models)
 
+add_executable(test_slang test_slang.cpp)
+target_link_libraries(test_slang PRIVATE xrnkey Catch2::Catch2WithMain)
+target_include_directories(test_slang PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../core)
+target_compile_definitions(test_slang PRIVATE
+    XRNKEY_TEST_LM_DIR="${CMAKE_BINARY_DIR}/data/lm"
+    XRNKEY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../core/data")
+add_dependencies(test_slang test_lm_models)
+
 add_executable(test_typos test_typos.cpp)
 target_link_libraries(test_typos PRIVATE xrnkey Catch2::Catch2WithMain)
 target_include_directories(test_typos PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../core)
@@ -118,6 +126,7 @@ catch_discover_tests(test_lm)
 catch_discover_tests(test_restore)
 catch_discover_tests(test_bilingual)
 catch_discover_tests(test_learn)
+catch_discover_tests(test_slang)
 catch_discover_tests(test_typos)
 catch_discover_tests(test_shortcuts)
 catch_discover_tests(test_plain)

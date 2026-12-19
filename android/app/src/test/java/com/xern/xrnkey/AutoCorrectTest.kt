@@ -208,10 +208,11 @@ class AutoCorrectTest {
             assertEquals("wá", f.text)
             t.text(" ")
             assertEquals("wá ", f.text)
-            t.text("was,")
-            assertEquals("wá was,", f.text)
+            // After a Vietnamese word the same keys are chat's "wá" (quá) from the start.
+            t.text("it was,")
+            assertEquals("wá it was,", f.text)
             t.backspace()
-            assertEquals("wá wá,", f.text)
+            assertEquals("wá it wá,", f.text)
         }
     }
 
