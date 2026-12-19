@@ -38,6 +38,7 @@ import com.xern.xrnkey.engine.EmojiIndex
 import com.xern.xrnkey.engine.Model
 import com.xern.xrnkey.engine.Models
 import com.xern.xrnkey.engine.TypingState
+import com.xern.xrnkey.engine.warmUpEngine
 import com.xern.xrnkey.ja.Converter
 import com.xern.xrnkey.ja.Dictionary
 import com.xern.xrnkey.ja.JapaneseEmoji
@@ -59,6 +60,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 /**
  * The keyboard. The models are memory-mapped straight from the APK (uncompressed assets), so
@@ -239,6 +241,8 @@ class XrnkeyService :
         state = TypingState().also { it.useModels(models) }
         typist = Typist(state, editor, models)
         strip = StripMaker(models, emoji)
+        // Off the main thread: the first mistyped word waited for them.
+        thread(name = "xrnkey-tables") { warmUpEngine() }
         clipboard().addPrimaryClipChangedListener(clipListener)
     }
 

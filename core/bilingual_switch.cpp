@@ -90,6 +90,8 @@ void context_note_char(XKStateImpl& s, char c) {
 
 extern "C" {
 
+void xk_warm_up(void) { xrnkey::lexicon_warm_up(); }
+
 XKModels* xk_models_new(const XKLm* vi, const XKLm* en) {
     auto* m = new xrnkey::Models;
     m->vi = reinterpret_cast<const xrnkey::Lm*>(vi);

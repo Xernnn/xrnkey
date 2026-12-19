@@ -25,6 +25,9 @@ class Model private constructor(internal val handle: Long) : AutoCloseable {
     }
 }
 
+/** Builds the core's word tables before the first word that needs them does; any thread may call it. */
+fun warmUpEngine() = Native.warmUp()
+
 /** The models that score words in context; either may be missing. Doesn't own them. */
 class Models(vi: Model?, en: Model?) : AutoCloseable {
     internal val handle = Native.modelsNew(vi?.handle ?: 0L, en?.handle ?: 0L)

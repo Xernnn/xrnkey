@@ -188,6 +188,11 @@ const std::set<std::string>& english_sorted() {
 
 }  // namespace
 
+void lexicon_warm_up() {
+    trigram_likeness();
+    english_sorted();
+}
+
 double english_likeness(const std::string& typed) {
     const std::string keys = lower_ascii(typed);
     for (char c : keys)

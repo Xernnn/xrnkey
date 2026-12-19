@@ -144,6 +144,9 @@ int         xk_lm_id(const XKLm* lm, const char* word);
  * own them; free it before them. */
 typedef struct XKModels XKModels;
 XKModels* xk_models_new(const XKLm* vi, const XKLm* en);
+/* Builds the word tables the engine otherwise builds at the first word that needs them (some 20 ms
+ * on a laptop, longer on a phone). Any thread may call it, also while another types. */
+void      xk_warm_up(void);
 void      xk_models_free(XKModels* models);
 
 /* Personal words: what the owner types, learned on the device only. Counts

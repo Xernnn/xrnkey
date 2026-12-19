@@ -14,6 +14,8 @@ internal object Native {
     external fun lmFree(lm: Long)
     external fun lmVocabSize(lm: Long): Int
 
+    external fun warmUp()
+
     external fun modelsNew(vi: Long, en: Long): Long
     external fun modelsFree(models: Long)
     external fun modelsSetCorrection(models: Long, level: Int)

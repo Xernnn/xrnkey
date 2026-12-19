@@ -219,6 +219,8 @@ bool lexicon_is_english(const std::string& word);
  * syllable (log10, by their trigrams): "vercel" is 5, "ddowjy" -10; 0 when they aren't all
  * letters. */
 double english_likeness(const std::string& typed);
+/* Builds the tables the three below use, once (xk_warm_up). */
+void lexicon_warm_up();
 /* A common English word starts with these letters ("passw"), or is them. */
 bool starts_english(const std::string& typed);
 /* Keys that are no Vietnamese syllable are English, or on their way to it: the start of a common
