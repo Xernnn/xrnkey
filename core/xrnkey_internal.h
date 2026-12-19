@@ -66,18 +66,23 @@ struct Word {
     int tone_key = -1;            /* the key that set `tone` */
     uint64_t locked = 0;          /* keys (bit per a..z, 0..9) undone this word:
                                      later presses of them are just letters */
-    /* Set by BackSpace in a word shown as typed: from then on every key is
-     * just its letter, so editing "text" gives "tex", not "tẽ". */
+    /* Every key is just its letter: a word with a digit in it, one too long to be a syllable, or
+     * one shown as typed that BackSpace edited, so "text" gives "tex", not "tẽ". */
     bool literal = false;
+    /* `literal` only until the next key (BackSpace set it). */
+    bool until_key = false;
     /* The mode the keys were last replayed in (XK_MODE_*). */
     int mode = XK_MODE_TELEX;
 
     bool empty() const { return keys.empty(); }
     void clear() {
         keys.clear(); recs.clear(); letters.clear();
-        tone = XK_TONE_NONE; tone_key = -1; locked = 0; literal = false;
+        tone = XK_TONE_NONE; tone_key = -1; locked = 0; literal = until_key = false;
     }
 };
+
+struct Lm;
+struct Models;
 
 struct Options {
     bool auto_restore = true;
@@ -86,9 +91,6 @@ struct Options {
     bool w_shortcut = true;
     bool learn = false;
 };
-
-struct Lm;
-struct Models;
 
 /* Which language a finished word is in, as far as choosing the next one
  * goes. Numbers and pauses have none. */
@@ -149,8 +151,9 @@ std::string word_raw_effective(const Word& w);
 uint64_t key_bit(char lc);
 /* Undo the effect of key `undone` by key `i`, which becomes a letter. */
 void word_undo(Word& w, int i, int undone);
-/* What to show while the word is still being typed. */
-std::string word_display(const Word& w, const Options& o);
+/* What to show while the word is still being typed. `m`, when given, knows more English than the
+ * list of common words (names: "samsung"). */
+std::string word_display(const Word& w, const Options& o, const Models* m = nullptr);
 /* What to commit when the word ends (auto-restore decided here). */
 /* `s`, when given and holding both language models, decides between the
  * readings of keys that are both an attested syllable and an English word
@@ -158,7 +161,10 @@ std::string word_display(const Word& w, const Options& o);
 std::string word_final(const Word& w, const Options& o, const XKStateImpl* s = nullptr);
 /* BackSpace: delete the last character shown and recompose from the keys
  * that remain. */
-void word_backspace(Word& w, int mode, const Options& o);
+void word_backspace(Word& w, int mode, const Options& o, const Models* m = nullptr);
+/* Make `text`, a word already written, the word in progress, so that it renders as it stands:
+ * see xk_state_open_word. */
+bool word_open(Word& w, const std::string& text, int mode, const Options& o);
 /* The composition can still become a Vietnamese syllable. Key handlers make
  * a change, ask this, and put the word back if not. */
 bool word_prefix_ok(const Word& w);
@@ -209,6 +215,16 @@ std::string utf8_of(const std::u32string& s);
 /* lexicon.cpp */
 /* `word` (ASCII, any case) is in the list of common English words. */
 bool lexicon_is_english(const std::string& word);
+/* How much more the letters typed (a-z) look like English than like the keys of a Vietnamese
+ * syllable (log10, by their trigrams): "vercel" is 5, "ddowjy" -10; 0 when they aren't all
+ * letters. */
+double english_likeness(const std::string& typed);
+/* A common English word starts with these letters ("passw"), or is them. */
+bool starts_english(const std::string& typed);
+/* Keys that are no Vietnamese syllable are English, or on their way to it: the start of a common
+ * word ("tex") or of one the English model knows well ("samsu"), or letters that look it. Else
+ * they are a syllable with a slip in it ("ddowjy" for "ddowjt"). `m` may be null. */
+bool looks_english(const std::string& typed, const Models* m);
 /* The syllable is in the list of attested Vietnamese syllables. */
 bool lexicon_is_attested(const std::u32string& letters, int tone);
 /* The ASCII shape of a syllable ("được" -> "duoc"), or "" if `word` is not
@@ -243,6 +259,12 @@ bool keep_as_typed(const std::string& w);
 /* plain.cpp */
 /* The fix of an English typo common enough that models have it ("teh" -> "the"), or nullptr. */
 const char* known_english_typo(const std::string& w);
+
+/* typos.cpp */
+/* How much likelier the word in progress, letters with marks that are no syllable, is to be a
+ * syllable with a slip or two in it ("đợy": "đợt") than to be meant as typed (log10, its taps
+ * taken in the middle of their keys); -99 when no syllable is that near ("hảuto", "Haruto"). */
+double slip_margin(const XKStateImpl& s);
 
 /* Utility */
 bool is_vowel_char(char c);

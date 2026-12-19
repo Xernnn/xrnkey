@@ -51,6 +51,12 @@ void     xk_state_reset(XKState* state);
  * next one, as if the state had committed it (learned too, with
  * XK_OPT_LEARN). xk_state_reset would forget the words before. */
 void     xk_state_take_word(XKState* state, const char* text);
+/* Make `text`, a word the document already has, the word in progress again, shown exactly as it
+ * stands: from the keys that make it ("việt": "vieejt", so a tone key changes its tone), or, for
+ * letters those keys would change ("test", "of"), as letters. The word before it is dropped and
+ * the context kept. Returns 1, or 0 (no word in progress) when no keys make it. Nothing is
+ * written to the document, also in instant mode. */
+int      xk_state_open_word(XKState* state, const char* text);
 char*    xk_state_get_preedit(XKState* state);
 /* The keys of the word in progress as typed ("aa" while it shows "â"), less
  * those BackSpace took away: deleting a character takes the keys that typed,

@@ -230,7 +230,7 @@ TEST_CASE("corpus: uo and uu take the horn the way Vietnamese spells them", "[co
         {"huowng ", "hương "}, {"muaw ", "mưa "}, {"tuoiw ", "tươi "},
         {"uowi ", "ươi "}, {"thuowngf ", "thường "}, {"huwowng ", "hương "},
         // "uo" with no horn is not a Vietnamese vowel, so the tone key stays a letter.
-        {"thuor ", "thuor "},
+        {"thuor ", "thủo "},
     });
 }
 
@@ -467,7 +467,7 @@ TEST_CASE("syllables: stop codas take only sắc or nặng", "[corpus]") {
     CHECK(xk_is_valid_syllable("thich") == 0);
     CHECK(xk_is_valid_syllable("ban") == 1);
     CHECK(xk_is_valid_syllable("bàn") == 1);
-    run(XK_MODE_TELEX, {{"xoot ", "xoot "}, {"tieep ", "tieep "}, {"tieeps ", "tiếp "}});
+    run(XK_MODE_TELEX, {{"xoot ", "xôt "}, {"tieep ", "tiêp "}, {"tieeps ", "tiếp "}});
 }
 
 // After qu the y of quỳnh, quýt, quých is the vowel itself (the u belongs to

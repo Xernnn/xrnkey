@@ -87,10 +87,15 @@ bool word_prefix_ok(const Word& w) {
     return chat_syllable_prefix_ok(word_letters(w), w.tone);
 }
 
-/* Index into w.letters of the vowel that carries the tone, or -1. */
+/* Index into w.letters of the vowel that carries the tone, or -1. In a word with letters no
+ * syllable takes ("đợy", a slip for "đợt"), the syllable before them keeps its tone where it was:
+ * the letters after it never move it. */
 static int tone_letter(const Word& w, bool modern) {
     if (w.tone == XK_TONE_NONE) return -1;
-    std::u32string letters = word_letters(w);
+    const std::u32string all = word_letters(w);
+    std::u32string letters = all;
+    while (letters.size() > 1 && !chat_syllable_prefix_ok(letters, w.tone)) letters.pop_back();
+    if (letters.size() < 2 && all.size() > 1 && find_tone_vowel_index(utf8_of(letters), modern) < 0) letters = all;
     int off = find_tone_vowel_index(utf8_of(letters), modern);
     char buf[8];
     int at = 0;
@@ -222,18 +227,50 @@ bool word_stretched(const Word& w, const Options& o, std::string* out) {
     return false;
 }
 
-std::string word_display(const Word& w, const Options& o) {
+/* A key typed twice is one letter in Telex ("ass" is "as"), but keys only English goes on from
+ * are that word: "passw" is on its way to "password", and used to show "pasw" until Space. */
+static bool doubled_in_english(const Word& w) {
+    const std::string raw = word_raw(w), eff = word_raw_effective(w);
+    return raw != eff && !has_vn_marks(w) && starts_english(raw) && !starts_english(eff);
+}
+
+/* Letters with marks that no more keys can make a syllable. Keys that are English, or on their
+ * way to it, are shown as typed ("text", not "tẽt"); anything else is a syllable with a slip in
+ * it, and keeps its marks with the wrong letter after them, as Laban Key and UniKey have it:
+ * "ddowjy" is "đợy", and BackSpace and a "t" make it "đợt". It used to go back to its keys,
+ * "ddowjy", and had to be typed again from the start. */
+constexpr double kVietnamese = -4.0;  /* english_likeness of keys that can only be Telex */
+static bool broken_keeps_marks(const Word& w, const Models* m) {
+    const std::string raw = word_raw(w);
+    /* An English word with its last key typed again ("costt"). */
+    const size_t end = raw.find_last_not_of(raw.empty() ? '\0' : raw.back());
+    if (end != std::string::npos && end + 2 < raw.size() + 1 && lexicon_is_english(raw.substr(0, end + 2))) return false;
+    return !looks_english(word_raw_effective(w), m) && !looks_english(raw, m);
+}
+
+/* When Space ends such a word, it stays as shown if its keys are like nothing but Vietnamese
+ * ("ddowjy") or a syllable is a slip away; else it is a name or a foreign word the lists lack, and
+ * goes back to its keys ("haruto", shown "hảuto"), as UniKey and Laban Key do with every word that
+ * isn't Vietnamese. Measured on made-up slips in chat and on names: 93 % of the slips stay, 92 %
+ * of the names come back. */
+static bool ends_with_marks(const Word& w, const XKStateImpl* s) {
+    constexpr double kSlip = 0.5;
+    if (!broken_keeps_marks(w, s ? s->models : nullptr)) return false;
+    return english_likeness(word_raw(w)) < kVietnamese || (s && slip_margin(*s) > kSlip);
+}
+
+std::string word_display(const Word& w, const Options& o, const Models* m) {
     if (w.literal) return word_raw(w);
     std::string v = word_render(w, o);
     /* A key took back one far before it, and no more keys can make this Vietnamese: show what
      * the word ends as (word_final), "hixhix" and not "hihix". */
     if (o.auto_restore && !word_prefix_ok(w) && undid_from_afar(w)) return word_final(w, o);
+    if (o.auto_restore && doubled_in_english(w)) return word_raw(w);
     if (!has_vn_marks(w) || word_prefix_ok(w)) return v;
     std::string stretched;
     if (word_stretched(w, o, &stretched)) return stretched;
     if (!o.auto_restore) return v;
-    /* No more keys can make this Vietnamese ("tẽt"): show what was typed. */
-    return word_raw_effective(w);
+    return broken_keeps_marks(w, m) ? v : word_raw_effective(w);
 }
 
 std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
@@ -291,8 +328,76 @@ std::string word_final(const Word& w, const Options& o, const XKStateImpl* s) {
     /* No word either way, and the shorter reading drops a key typed: the keys as typed
      * ("hixhix", "mixmix"; this gave "hihix", "mimix"). */
     if (undid_from_afar(w)) return raw;
-    if (has_vn_marks(w)) return eff;
+    /* A syllable with a slip in it stays as shown ("đợy"). */
+    if (has_vn_marks(w)) return ends_with_marks(w, s) ? v : eff;
+    if (doubled_in_english(w)) return raw;
     return v;
+}
+
+/* The keys that type `text` (a word's letters, any case): each letter with its mark key, and its
+ * tone key right after it, or at the end of the word when `tone_last`. False for a character no
+ * key types. */
+static bool keys_of(const std::string& text, int mode, bool tone_last, std::string* keys) {
+    static const char kTelexTone[] = {0, 's', 'f', 'r', 'x', 'j'};
+    keys->clear();
+    char last_tone = 0;
+    for (size_t i = 0; i < text.size();) {
+        uint32_t cp;
+        int len;
+        if (utf8_decode(text.c_str() + i, &cp, &len) != 0 || len <= 0) return false;
+        const std::string ch = text.substr(i, static_cast<size_t>(len));
+        i += static_cast<size_t>(len);
+        std::u32string letters;
+        int tone = XK_TONE_NONE;
+        if (cp < 0x80) {
+            if (!std::isalpha(static_cast<int>(cp))) return false;
+            *keys += static_cast<char>(cp);
+            continue;
+        }
+        if (mode == XK_MODE_PLAIN || !syllable_split(ch, &letters, &tone) || letters.size() != 1) return false;
+        char base = 0, telex = 0, vni = 0;
+        switch (letters[0]) {
+            case U'â': base = telex = 'a'; vni = '6'; break;
+            case U'ê': base = telex = 'e'; vni = '6'; break;
+            case U'ô': base = telex = 'o'; vni = '6'; break;
+            case U'đ': base = telex = 'd'; vni = '9'; break;
+            case U'ă': base = 'a'; telex = 'w'; vni = '8'; break;
+            case U'ơ': base = 'o'; telex = 'w'; vni = '7'; break;
+            case U'ư': base = 'u'; telex = 'w'; vni = '7'; break;
+            default:
+                if (letters[0] >= 0x80) return false;
+                base = static_cast<char>(letters[0]);
+        }
+        /* A capital is a letter its own lowercase form isn't. */
+        const bool upper = vn_upper(vn_toned(letters[0], tone)) == static_cast<char32_t>(cp);
+        *keys += upper ? static_cast<char>(std::toupper(base)) : base;
+        if (telex) *keys += mode == XK_MODE_VNI ? vni : telex;
+        if (tone != XK_TONE_NONE) {
+            const char key = mode == XK_MODE_VNI ? static_cast<char>('0' + tone) : kTelexTone[tone];
+            if (tone_last) last_tone = key;
+            else *keys += key;
+        }
+    }
+    if (last_tone) *keys += last_tone;
+    return !keys->empty();
+}
+
+bool word_open(Word& w, const std::string& text, int mode, const Options& o) {
+    bool ascii = true;
+    for (char c : text) ascii = ascii && static_cast<unsigned char>(c) < 0x80;
+    for (bool tone_last : {false, true}) {
+        w.clear();
+        if (!keys_of(text, mode, tone_last, &w.keys)) break;
+        word_replay(w, mode, o);
+        if (word_render(w, o) == text) return true;
+        if (ascii) {  /* letters Telex would mark ("test"): they stay letters */
+            w.literal = true;
+            word_replay(w, mode, o);
+            return true;
+        }
+    }
+    w.clear();
+    return false;
 }
 
 /* The old BackSpace undid the last transformation instead of deleting a
@@ -319,15 +424,27 @@ static bool marks_other_shown(const Word& w, int k, const KeyRec& rec, int delet
     return false;
 }
 
-void word_backspace(Word& w, int mode, const Options& o) {
+void word_backspace(Word& w, int mode, const Options& o, const Models* m) {
     if (w.empty()) return;
-    const std::string shown = word_display(w, o);
+    const std::string shown = word_display(w, o, m);
     if (w.literal || shown != word_render(w, o)) {
         /* Shown as typed: BackSpace edits the keys shown, every key typed when the word shows
-         * them all ("hixhix" is "hixhi", not "hihi"). */
+         * them all ("hixhix" is "hixhi", not "hihi"). The next key goes through the keys again,
+         * so a word that isn't English after all takes its marks ("rook", BackSpace, "if" is
+         * "rồi"); it used to stay letters for good. */
+        if (!w.literal) w.until_key = true;
         w.keys = w.literal || shown == word_raw(w) ? word_raw(w) : word_raw_effective(w);
         w.keys.pop_back();
         w.literal = true;
+        /* Letters Telex would leave as they are need no keeping, nor a syllable the last key had
+         * broken ("khoongfo" is "khồng" again). */
+        if (w.keys.find_first_of("0123456789") == std::string::npos) {
+            Word plain;
+            plain.keys = w.keys;
+            word_replay(plain, mode, o);
+            if (word_render(plain, o) == w.keys || (word_prefix_ok(plain) && english_likeness(w.keys) < kVietnamese))
+                w.literal = w.until_key = false;
+        }
     } else if (!w.letters.empty()) {
         const int last = static_cast<int>(w.letters.size()) - 1;
         const int key = w.letters[static_cast<size_t>(last)].key;

@@ -1,4 +1,8 @@
+#include "lm_internal.h"
+#include "score.h"
 #include "xrnkey_internal.h"
+#include <cmath>
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -42,6 +46,12 @@ std::string attested_key(const std::u32string& letters, int tone) {
     return utf8_of(letters) + static_cast<char>('0' + tone);
 }
 
+/* How much more English than Vietnamese letters must look (english_likeness, log10), and how
+ * common a word of the English model's (a name: "samsung") must be (log10 unigram), for a word
+ * that stopped being Vietnamese to be taken for English (looks_english). */
+constexpr double kLooksEnglish = 1.0;
+constexpr float kEnglishName = -5.5f;
+
 /* English as chat writes it, which word lists of edited text leave out: contractions typed
  * without the apostrophe and the commonest abbreviations that have a vowel (those without one
  * are never fixed anyway). They are words as they stand, as Laban Key keeps them: Space used to
@@ -54,7 +64,7 @@ constexpr const char* kChatEnglish[] = {
     "wheres", "whos", "wouldnt", "yall", "youd", "youll", "youre", "youve",
     "abt", "afaik", "asap", "bae", "bday", "coz", "cuz", "cya", "fomo", "fyi", "hbu", "idc",
     "idk", "iirc", "ikr", "ily", "imho", "imo", "irl", "lmao", "lol", "nah", "ofc", "okie", "omg",
-    "omw", "otw", "rofl", "sus", "wbu", "wyd", "xoxo", "yolo", "yup",
+    "noob", "omw", "otw", "rofl", "sus", "tysm", "wbu", "wyd", "xoxo", "yolo", "yup",
 };
 
 const std::unordered_set<std::string>& english() {
@@ -80,7 +90,111 @@ const std::unordered_set<std::string>& attested() {
     return set;
 }
 
+/* ---- English or Vietnamese, by the letters typed ---- */
+
+/* A trigram's letters as an index: a to z, and the word's start before them. */
+constexpr int kStart = 26, kSymbols = 27;
+constexpr size_t kTrigrams = static_cast<size_t>(kSymbols) * kSymbols * kSymbols;
+
+template <typename F>
+void each_trigram(const std::string& keys, F f) {
+    int a = kStart, b = kStart;
+    for (char c : keys) {
+        const int k = c - 'a';
+        f(static_cast<size_t>((a * kSymbols + b) * kSymbols + k));
+        a = b;
+        b = k;
+    }
+}
+
+/* The ways a syllable is typed in Telex: each mark right after its letter and the tone key last
+ * ("dduwowcj") or right after the vowels ("dduwowjc"), one w for "uo" ("dduowcj"), or the marks
+ * after the letters ("dduocwj"). */
+void telex_spellings(const std::u32string& letters, int tone, std::set<std::string>& out) {
+    static const char kTone[] = {0, 's', 'f', 'r', 'x', 'j'};
+    const char tone_key = tone > 0 && tone < 6 ? kTone[tone] : 0;
+    std::string each, once, bare, after;
+    size_t each_vowels = 0, once_vowels = 0;
+    for (size_t i = 0; i < letters.size(); ++i) {
+        const char32_t c = letters[i];
+        char base = 0, mark = 0;
+        switch (c) {
+            case U'â': base = mark = 'a'; break;
+            case U'ê': base = mark = 'e'; break;
+            case U'ô': base = mark = 'o'; break;
+            case U'đ': base = mark = 'd'; break;
+            case U'ă': base = 'a'; mark = 'w'; break;
+            case U'ơ': base = 'o'; mark = 'w'; break;
+            case U'ư': base = 'u'; mark = 'w'; break;
+            default: base = static_cast<char>(c);
+        }
+        each += base;
+        once += base;
+        bare += base;
+        if (mark) each += mark;
+        const bool horns = c == U'ư' && i + 1 < letters.size() && letters[i + 1] == U'ơ';
+        if (mark && !horns) once += mark;
+        if (mark == 'd') bare += mark;
+        else if (mark && !horns) after += mark;
+        if (is_vowel_char(base)) {
+            each_vowels = each.size();
+            once_vowels = once.size();
+        }
+    }
+    if (!tone_key) {
+        out.insert({each, once, bare + after});
+        return;
+    }
+    out.insert({each + tone_key, once + tone_key, bare + after + tone_key});
+    out.insert(each.substr(0, each_vowels) + tone_key + each.substr(each_vowels));
+    out.insert(once.substr(0, once_vowels) + tone_key + once.substr(once_vowels));
+}
+
+/* For each trigram, how much commoner it is in the common English words than in the keys that
+ * type the attested syllables (log10). */
+const std::vector<float>& trigram_likeness() {
+    static const std::vector<float> table = [] {
+        std::vector<float> en(kTrigrams), vi(kTrigrams);
+        double en_total = 0, vi_total = 0;
+        for (const std::string& w : english()) {
+            bool letters = true;
+            for (char c : w) letters = letters && c >= 'a' && c <= 'z';
+            if (letters) each_trigram(w, [&](size_t t) { ++en[t]; ++en_total; });
+        }
+        for (const std::string& w : lexicon_attested_words()) {
+            std::u32string letters;
+            int tone;
+            if (!syllable_split(w, &letters, &tone)) continue;
+            std::set<std::string> typed;
+            telex_spellings(letters, tone, typed);
+            for (const std::string& keys : typed) each_trigram(keys, [&](size_t t) { ++vi[t]; ++vi_total; });
+        }
+        constexpr double kUnseen = 0.3;
+        std::vector<float> out(kTrigrams);
+        for (size_t t = 0; t < kTrigrams; ++t)
+            out[t] = static_cast<float>(std::log10((en[t] + kUnseen) / en_total) - std::log10((vi[t] + kUnseen) / vi_total));
+        return out;
+    }();
+    return table;
+}
+
+/* The common English words in order, for the words that start with some letters. */
+const std::set<std::string>& english_sorted() {
+    static const std::set<std::string> set(english().begin(), english().end());
+    return set;
+}
+
 }  // namespace
+
+double english_likeness(const std::string& typed) {
+    const std::string keys = lower_ascii(typed);
+    for (char c : keys)
+        if (c < 'a' || c > 'z') return 0;
+    const std::vector<float>& table = trigram_likeness();
+    double sum = 0;
+    each_trigram(keys, [&](size_t t) { sum += table[t]; });
+    return sum;
+}
 
 const std::vector<std::string>& lexicon_attested_words() {
     static const std::vector<std::string> words = [] {
@@ -93,6 +207,28 @@ const std::vector<std::string>& lexicon_attested_words() {
 
 bool lexicon_is_english(const std::string& word) {
     return english().count(lower_ascii(word)) > 0;
+}
+
+bool starts_english(const std::string& typed) {
+    const std::string keys = lower_ascii(typed);
+    const auto& words = english_sorted();
+    const auto it = words.lower_bound(keys);
+    return !keys.empty() && it != words.end() && it->compare(0, keys.size(), keys) == 0;
+}
+
+bool looks_english(const std::string& typed, const Models* m) {
+    const std::string keys = lower_ascii(typed);
+    if (keys.empty()) return false;
+    for (char c : keys)
+        if (c < 'a' || c > 'z') return false;
+    if (starts_english(keys)) return true;
+    if (english_likeness(keys) > kLooksEnglish) return true;
+    if (!m || !m->en) return false;
+    uint32_t lo, hi;
+    lm_prefix_range(*m->en, keys, &lo, &hi);
+    for (uint32_t pos = lo; pos < hi; ++pos)
+        if (lm_prob_at(*m->en, 1, lm_sorted_id(*m->en, pos)) > kEnglishName) return true;
+    return false;
 }
 
 bool lexicon_is_attested(const std::u32string& letters, int tone) {

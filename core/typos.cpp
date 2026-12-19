@@ -144,7 +144,7 @@ bool plain_keys(std::string_view keys) {
 /* The words a key sequence (lowercase) spells, with what its slips cost. */
 class Resolver {
    public:
-    Resolver(const XKStateImpl& s, const Models& m) : s_(s), m_(m) {}
+    Resolver(const XKStateImpl& s, const Models& m) : s_(s), m_(m), tones_(tone_keys(s.word)) {}
 
     void words(const std::string& keys, double channel, int slips, std::vector<Cand>& out) {
         if (s_.mode == XK_MODE_PLAIN) {
@@ -158,6 +158,9 @@ class Resolver {
             word_replay(w_, s_.mode, s_.opt);
             effect = w_.tone != XK_TONE_NONE || w_.letters.size() != keys.size();
             for (const Letter& l : w_.letters) effect = effect || l.mark != MARK_NONE;
+            /* One tone key taking the place of another is nobody's way to type a word: "banfk" is
+             * "bàn" and a key too many, not "banfj", "bạn". */
+            if (tone_keys(w_) > std::max(tones_, 1)) return;
         }
         if (!effect) {
             /* Letters without marks: their accented readings, and themselves as English. */
@@ -183,6 +186,12 @@ class Resolver {
     }
 
    private:
+    static int tone_keys(const Word& w) {
+        int n = 0;
+        for (const KeyRec& r : w.recs) n += r.kind == K_TONE;
+        return n;
+    }
+
     void add(const std::string& text, double channel, int slips, std::vector<Cand>& out, uint32_t vi = kUnk - 1) {
         const uint32_t vid = vi != kUnk - 1 ? vi : m_.vi ? lm_id(*m_.vi, text) : kUnk;
         const uint32_t eid = m_.en && az(text) ? lm_id(*m_.en, text) : kUnk;
@@ -191,6 +200,7 @@ class Resolver {
 
     const XKStateImpl& s_;
     const Models& m_;
+    const int tones_;  /* tone keys in the word as typed */
     Word w_;
     std::vector<std::pair<std::string_view, uint32_t>> readings_;
 };
@@ -308,6 +318,17 @@ bool find_fix(const XKStateImpl& s, const Models& m, const Context& ctx, const s
     return fix->margin >= kMargin[level] && fix->share >= kShare[level];
 }
 
+/* The keys of `w` in lowercase; false when they aren't all letters. */
+bool lower_keys(const Word& w, std::string* keys) {
+    keys->clear();
+    for (char c : w.keys) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c | 0x20);
+        if (c < 'a' || c > 'z') return false;
+        *keys += c;
+    }
+    return !keys->empty();
+}
+
 /* A syllable as a model token ("hòa") with its tone where the owner's style puts it ("hoà"). */
 std::string styled(const std::string& token, bool modern) {
     std::u32string letters;
@@ -344,18 +365,22 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
     if (!m.vi && !m.en) return kNone;
     const std::string& raw = s->word.keys;
     std::string keys;
+    if (!lower_keys(s->word, &keys)) return kNone;
     size_t upper = 0;
-    for (char c : raw) {
-        if (c >= 'A' && c <= 'Z') {
-            ++upper;
-            c = static_cast<char>(c | 0x20);
-        }
-        if (c < 'a' || c > 'z') return kNone;
-        keys += c;
-    }
+    for (char c : raw) upper += c >= 'A' && c <= 'Z';
     /* What Space commits as things stand, and whether that is a word. */
     const std::string ends = word_final(s->word, s->opt, s);
-    const std::string as_typed = context_token(ends);
+    std::string as_typed = context_token(ends);
+    std::u32string letters;
+    int tone;
+    const bool syllable = !az(as_typed) && syllable_split(ends, &letters, &tone) && chat_syllable_valid(letters, tone);
+    /* A syllable with a slip in it ends with its marks ("đợy", "tiêp"), which no model has a token
+     * for: it is weighed as its keys. */
+    if (as_typed == "<unk>" && !syllable) {
+        as_typed = word_raw_effective(s->word);
+        for (char& c : as_typed)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c | 0x20);
+    }
     level = std::clamp(level, XK_CORRECT_OFF, XK_CORRECT_STRONG);
     const Case cs = upper == 0 ? Case::Lower : (raw[0] >= 'A' && raw[0] <= 'Z') ? Case::Capital : Case::Lower;
     /* The English typos common enough that web text, and so the models, have them. */
@@ -371,9 +396,7 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
      * ("dzậy", "ừa", "ùi"), or a slip onto a key chat spells with ("fặng" for "gặng"): only a
      * neighbour's key fixes it, where the tap landed toward that key, never a key added or taken
      * away, and only by a wider margin. */
-    std::u32string letters;
-    int tone;
-    const bool chat = !az(as_typed) && syllable_split(ends, &letters, &tone) && chat_syllable_valid(letters, tone);
+    const bool chat = syllable;
     /* Two keys are too few to tell a slip from what was meant ("aa" is â, not "as"): they stay,
      * as in Laban Key, and as xk_fix_wrong_word leaves them. */
     if (level == XK_CORRECT_OFF || keys.size() < 3 || keys.size() > 24) return kNone;
@@ -381,6 +404,10 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
      * vowel are one unless there are four of them ("khpng" is a slip, "thx" is not). */
     if (upper == raw.size() && raw.size() > 1) return kNone;
     if (keep_as_typed(keys) || keep_as_typed(as_typed)) return kNone;
+    /* A last letter held for feeling ("uiii", "helooo"), though the word has no marks to make it
+     * one stretched. */
+    const size_t run = keys.find_last_not_of(keys.back());
+    if (run == std::string::npos || keys.size() - run > 3) return kNone;
 
     std::vector<std::array<double, 26>> w(keys.size());
     for (size_t i = 0; i < keys.size(); ++i) {
@@ -400,10 +427,30 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
     const bool ok = find_fix(*s, m, ctx, keys, w, level, as_typed, chat, fix);
     fix->text = with_case(styled(fix->text, s->opt.modern_style), cs);
     if (fix->text.empty()) return kNone;
+    /* A syllable typed with its marks is what was meant, however rare ("nượn", "kái"): Space
+     * leaves it at Flexible, as Laban Key does, and the strip offers the fix. Not one that starts
+     * with a letter Vietnamese has no use for ("fì", the f hit toward the g). */
+    const bool foreign = chat && (letters[0] == U'f' || letters[0] == U'j' || letters[0] == U'w');
+    if (chat && !foreign && level < XK_CORRECT_STRONG) return kBelow;
     return ok ? kFixed : kBelow;
 }
 
 }  // namespace
+
+double slip_margin(const XKStateImpl& s) {
+    std::string keys;
+    if (!s.models || (!s.models->vi && !s.models->en) || !lower_keys(s.word, &keys)) return -99.0;
+    if (keys.size() < 3 || keys.size() > 24) return -99.0;
+    const Models& m = *s.models;
+    std::vector<std::array<double, 26>> w(keys.size());
+    for (size_t i = 0; i < keys.size(); ++i) tap_weights(m.keyboard, keys[i], 0.0, 0.0, false, w[i].data());
+    Fix fix;
+    find_fix(s, m, s.ctx, keys, w, XK_CORRECT_FLEXIBLE, keys, false, &fix);
+    bool marked = false;
+    for (char c : fix.text) marked = marked || static_cast<unsigned char>(c) >= 0x80;
+    return marked ? fix.margin : -99.0;
+}
+
 }  // namespace xrnkey
 
 using namespace xrnkey;

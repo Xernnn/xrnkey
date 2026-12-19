@@ -158,7 +158,7 @@ bool keep_as_typed(const std::string& w) {
     static const char* const kChat[] = {"ko", "k", "dc", "vs", "ns", "mn", "nx", "ck", "vk", "bt",
                                         "ny", "cx", "ak", "ok", "oke", "oki", "okie", "okela",
                                         "okla", "hic", "hix", "hicc", "kkk", "thx", "pls", "plz",
-                                        "lol", "omg", "ntn", "bth", "uk", "ukm", "uhm", "haiz",
+                                        "lol", "omg", "thks", "tks", "ntn", "bth", "uk", "ukm", "uhm", "haiz",
                                         "haizz", "haizzz",
                                         /* Teen code ending in k for a syllable's final sound:
                                          * thích, anh, biết, mình, nha, nhé. English would read
@@ -413,7 +413,7 @@ int xk_state_restore_suggestions(XKState* state, char** out, int max) {
     /* Letters the keys typed as they are: no Telex or VNI mark took effect
      * ("khoong" shows "không"), and no key took one back ("ass" shows "as"). */
     const std::string keys = word_raw(s->word);
-    if (!is_ascii_word(keys) || keys != word_display(s->word, s->opt)) return 0;
+    if (!is_ascii_word(keys) || keys != word_display(s->word, s->opt, s->models)) return 0;
     const auto* models = reinterpret_cast<const XKModels*>(s->models);
     /* The words before, as the state kept them; those at the end that are
      * letters without marks (typed so, or English) are read again together

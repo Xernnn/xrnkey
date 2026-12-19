@@ -502,3 +502,85 @@ TEST_CASE("Chat whose keys make a syllable ends as typed: hix", "[telex]") {
     CHECK(process_string(s, "hi4") == "hĩ ");
     xk_state_free(s);
 }
+
+/* A wrong letter in a Vietnamese word. The word used to go back to its keys at once ("đợ" and a y
+ * was "ddowjy"), and after BackSpace it was letters for good ("ddowj", "ddowjt"), so the whole word
+ * had to be deleted and typed again. Laban Key and UniKey keep the marks, with the wrong letter
+ * after them: BackSpace and the right letter are enough. */
+TEST_CASE("A wrong letter leaves the word its marks", "[telex]") {
+    struct Case { const char* keys; const char* want; };
+    const Case cases[] = {
+        {"ddowjy", "đợy"},     {"ddowjy<", "đợ"},      {"ddowjy<t", "đợt"},
+        {"Ddowjy<t", "Đợt"},   {"DDOWJY", "ĐỢY"},      {"vieejy<t", "việt"},
+        {"vieejtf", "việtf"},  {"vieejtf<", "việt"},   {"dduowcjh<", "được"},
+        {"hojmk<<c", "học"},   {"nguwowfk<i", "người"}, {"toansk", "toánk"},
+        // Letters after the syllable never move its tone.
+        {"ddowjya", "đợya"},   {"hoafkoa", "hòakoa"},
+        // A slip that spelled an English word: the next key goes through all the keys again.
+        {"took", "took"},      {"took<", "too"},       {"took<if", "tồi"},
+        // A key that took back one far before it, taken out.
+        {"khoongfo", "khoongfo"}, {"khoongfo<", "khồng"},
+        // Stretched, then one letter fewer.
+        {"naofoooo<", "nàoooo"},
+        // English still shows as typed, also while it is edited.
+        {"text", "text"},      {"text<", "tex"},       {"text<t", "text"},
+        {"vercel", "vercel"},  {"password", "password"}, {"costt", "costt"},
+    };
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        xk_state_set_option(s, XK_OPT_W_SHORTCUT, 0);
+        INFO("typing " << c.keys);
+        CHECK(shown_after(s, c.keys) == c.want);
+        xk_state_free(s);
+    }
+    // What is shown stays when the word ends; a word like English is its keys.
+    const Case ended[] = {{"ddowjy", "đợy "}, {"vieejtf", "việtf "}, {"text", "text "}, {"text<", "tex "},
+                          {"haruto", "haruto "}, {"user", "user "}};
+    for (const auto& c : ended) {
+        XKState* s = make_telex();
+        xk_state_set_option(s, XK_OPT_W_SHORTCUT, 0);
+        INFO("typing " << c.keys);
+        shown_after(s, c.keys);
+        CHECK(std::string(xk_process_key(s, 0x20, 0).commit) == c.want);
+        xk_state_free(s);
+    }
+    // VNI's keys are digits, and a wrong letter the same slip.
+    XKState* s = xk_state_new(XK_MODE_VNI);
+    CHECK(shown_after(s, "d9o75y") == "đợy");
+    xk_state_free(s);
+    s = xk_state_new(XK_MODE_VNI);
+    CHECK(shown_after(s, "d9o75y<t") == "đợt");
+    xk_state_free(s);
+}
+
+/* Any word already written opens again as it stands, so it can be changed in place: "of" and
+ * "test" used to stay closed, since their keys make "ò" and "tét". */
+TEST_CASE("A written word opens again as it stands", "[telex]") {
+    struct Case { const char* word; const char* keys; const char* want; };
+    const Case cases[] = {
+        {"việt", "", "việt"},    {"việt", "s", "viết"},  {"Việt", "<n", "Viện"}, {"đợy", "<t", "đợt"},
+        {"được", "<", "đượ"},    {"THUỞ", "", "THUỞ"},   {"nàoooo", "<", "nàooo"}, {"khong", "", "khong"},
+        {"khoong", "", "khoong"},
+        {"test", "", "test"},    {"test", "s", "tests"}, {"test", "<", "tes"},   {"of", "f", "off"},
+        {"was", "h", "wash"},    {"test", "<<<ois", "tói"}, {"coffee", "<", "coffe"},
+    };
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        xk_state_set_option(s, XK_OPT_W_SHORTCUT, 0);
+        INFO(c.word << " and " << c.keys);
+        REQUIRE(xk_state_open_word(s, c.word) == 1);
+        char* shown = xk_state_get_preedit(s);
+        CHECK(std::string(shown) == c.word);
+        std::free(shown);
+        if (*c.keys) CHECK(shown_after(s, c.keys) == c.want);
+        xk_state_free(s);
+    }
+    XKState* s = make_telex();
+    for (const char* no : {"", "don't", "2nd", "a b", "かな", "straße"}) {
+        INFO(no);
+        CHECK(xk_state_open_word(s, no) == 0);
+        CHECK(shown_after(s, "a") == "a");
+        xk_state_reset(s);
+    }
+    xk_state_free(s);
+}

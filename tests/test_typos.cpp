@@ -294,3 +294,38 @@ TEST_CASE("Space's fix puts the tone where the owner's style does", "[typos][tou
     xk_state_set_option(t.s, XK_OPT_MODERN_STYLE, 1);
     CHECK(t.best({"<s>", "bạn"}, "khpre", {{2, {-0.48f, 0.0f}}}) == "khoẻ");
 }
+
+/* "nượn" became "mượn" at Space when the n was hit toward the m. A syllable typed with its marks,
+ * spelled as Vietnamese spells, is what was meant: it stays at Flexible, and the strip offers the
+ * likelier word (xk_state_typo_best). Strong still fixes it, and so does Flexible a syllable that
+ * starts with a letter Vietnamese has no use for. */
+TEST_CASE("Space never changes a well-formed syllable typed with its marks", "[typos][touch]") {
+    Typing t;
+    REQUIRE(t.t.vi != nullptr);
+    xk_state_set_option(t.s, XK_OPT_W_SHORTCUT, 0);
+    /* An owner who writes "mượn" and "gì" a lot: the small test models alone are sure of little. */
+    XKUser* user = xk_user_new();
+    for (int i = 0; i < 40; ++i) {
+        xk_user_learn(user, "tôi", "mượn");
+        xk_user_learn(user, "làm", "gì");
+    }
+    xk_models_set_user(t.t.m, user);
+    const std::map<int, std::pair<float, float>> right = {{0, {0.45f, 0.0f}}};
+    CHECK(t.fix({"<s>", "tôi"}, "nuwownj", right).empty());
+    CHECK(t.best({"<s>", "tôi"}, "nuwownj", right) == "mượn");
+    CHECK(t.fix({"<s>", "tôi"}, "nuwownj", right, XK_CORRECT_STRONG) == "mượn");
+    CHECK(t.fix({"<s>", "làm"}, "fif", right) == "gì");
+    xk_models_set_user(t.t.m, nullptr);
+    xk_user_free(user);
+}
+
+TEST_CASE("A slip with its marks is fixed at Space, and the strip has the fix", "[typos][touch]") {
+    Typing t;
+    REQUIRE(t.t.vi != nullptr);
+    // "khoonh" (shown "khônh") is "không", the g hit toward the h.
+    CHECK(t.fix({"<s>", "tôi"}, "khoonh") == "không");
+    CHECK(t.best({"<s>"}, "khoonh") == "không");
+    // A last letter held for feeling stays.
+    CHECK(t.best({"<s>"}, "uiii").empty());
+    CHECK(t.best({"<s>"}, "helooo").empty());
+}
