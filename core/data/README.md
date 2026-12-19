@@ -33,7 +33,7 @@ SCOWL's licence asks for this notice:
 
 ## loanwords.txt
 
-Modern words, apps, shops and trends as Vietnamese chat writes them ("wifi", "momo", "matcha",
+Modern words, apps, shops, trends, programming tools and some names as Vietnamese chat writes them ("wifi", "momo", "matcha",
 "buffet", "visa"), which the 2020 lists above lack: they ended "wìi", "môm", "bufet" and "vía".
 Written by hand for this project, in the same format. Not listed: words whose Telex keys are an
 everyday syllable ("gif" is "gì", "teen" is "tên").

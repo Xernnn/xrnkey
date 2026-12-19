@@ -527,6 +527,8 @@ class Typist(
         if (english) CONTRACTIONS[typed.lowercase()]?.let { fix ->
             return if (typed.first().isUpperCase() && fix.first().isLowerCase()) fix.replaceFirstChar { it.uppercase() } else fix
         }
+        // A capital in mid-sentence is the owner's own: a name ("Minsu" was "Mini").
+        if (correctWrong < 2 && typed.firstOrNull()?.isUpperCase() == true && context().any { it != "<s>" }) return null
         val fix = models?.fixWrongWord(typed, strong = correctWrong >= 2) ?: return null
         return if (typed.firstOrNull()?.isUpperCase() == true) fix.replaceFirstChar { it.uppercase() } else fix
     }

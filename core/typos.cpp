@@ -443,6 +443,9 @@ int typo_fix(XKState* state, const char* const* context, int ctx_len, const floa
      * with a letter Vietnamese has no use for ("fì", the f hit toward the g). */
     const bool foreign = chat && (letters[0] == U'f' || letters[0] == U'j' || letters[0] == U'w');
     if (chat && !foreign && level < XK_CORRECT_STRONG) return kBelow;
+    /* A capital in mid-sentence is the owner's own, and letters with no marks after it are a name
+     * ("Minsu" was "Mini"), unless no name is spelt so ("Khpng"). */
+    if (cs == Case::Capital && as_typed == keys && has_vowel(keys) && !ctx.tokens.empty() && level < XK_CORRECT_STRONG) return kBelow;
     return ok ? kFixed : kBelow;
 }
 

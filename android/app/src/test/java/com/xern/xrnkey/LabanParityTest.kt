@@ -298,6 +298,23 @@ class LabanParityTest {
         }
     }
 
+    /**
+     * A name is left alone: a capital in mid-sentence is the owner's own ("Minsu" was "Mini"). At a
+     * sentence's start the keyboard wrote it, and a slip there is fixed as anywhere.
+     */
+    @Test
+    fun spaceLeavesNames() {
+        assumeTrue(TestModels.realAvailable)
+        TestModels.real().use { m ->
+            for (w in listOf("Minsu", "Jinah", "Melbourme", "Sakurai")) {
+                assertEquals(w, "gặp $w ", shows("$w ", m, before = "gặp ").last())
+            }
+            assertEquals("Meeting ", shows("Meetimg ", m).last())
+            assertEquals("the meeting ", shows("meetimg ", m, before = "the ").last())
+            assertEquals("tôi Không ", shows("Khpng ", m, before = "tôi ").last())  // no name
+        }
+    }
+
     /** The strip puts a slip right with one tap, also where Space leaves the word. */
     @Test
     fun theStripOffersWhatASlipMayBe() {

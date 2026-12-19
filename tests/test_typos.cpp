@@ -209,6 +209,15 @@ TEST_CASE("Space fixes a word that is no word toward Vietnamese", "[typos][touch
     CHECK(t.best({"<s>"}, "chapf") == "chào");             // chaof: chào, the f a tone
 }
 
+/* (At a sentence's start the keyboard writes the capital; the phone's LabanParityTest has that half.) */
+TEST_CASE("A capital in mid-sentence is a name, not a slip", "[typos][touch]") {
+    Typing t;
+    REQUIRE(t.t.vi != nullptr);
+    CHECK(t.fix({"<s>", "tôi"}, "kjong") == "không");
+    CHECK(t.fix({"<s>", "tôi"}, "Kjong").empty());
+    CHECK(t.fix({"<s>", "tôi"}, "Kjong", {}, XK_CORRECT_STRONG) == "Không");
+}
+
 TEST_CASE("where the tap landed decides the fix", "[typos][touch]") {
     Typing t;
     REQUIRE(t.t.vi != nullptr);
