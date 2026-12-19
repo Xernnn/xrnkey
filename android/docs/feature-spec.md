@@ -237,15 +237,22 @@ keyboard's hide button.
   word, a number (`1␠␠` → `1. `) or closing punctuation, and never in password, URL or email
   fields.
 - **Comma**: types `,`, which ends the word like Space does, without a space. **Holding the
-  comma** opens a T-shaped menu over it: the language in use under the finger (underlined), the
-  other of VI and EN a key to its right (from Japanese, the last of them in use), ⌨ a key to
-  its left, and the other languages stacked above the middle (JA, then あ). JA (Japanese on
-  QWERTY) and あ (Japanese on the 12-key pad) are there only when the APK has the Japanese
-  dictionary; without them the menu is the T's bar alone. Slide to a choice and lift: ⌨ opens
-  Android's keyboard menu, a language switches the keyboard to it (see "The English keyboard"
-  and "The Japanese keyboard"); the space bar names the one in use, and it stays chosen.
-  Lifting where it opened changes nothing, so a hold, a slide right and a lift switches between
-  Vietnamese and English. The T moves to stay inside the keyboard.
+  comma** opens a T-shaped menu over it. The language in use isn't in it. Under the finger is the
+  one to change to: English from Vietnamese, else Vietnamese, so a hold and a lift changes it.
+  JA (Japanese on QWERTY) is above it, あ (Japanese on the 12-key pad) to its right and ⌨ to its
+  left; with one of the two Japanese ones in use, English has its place. Both are there only when
+  the APK has the Japanese dictionary; without them the menu is ⌨ and the middle. Slide to a
+  choice and lift: ⌨ opens Android's keyboard menu, a language switches the keyboard to it (see
+  "The English keyboard" and "The Japanese keyboard"); the space bar names the one in use, and it
+  stays chosen. The T moves to stay inside the keyboard.
+
+  | In use | Under the finger | Above | Right |
+  |---|---|---|---|
+  | VI | EN | JA | あ |
+  | EN | VI | JA | あ |
+  | JA | VI | EN | あ |
+  | あ | VI | JA | EN |
+
 - **Full stop**: types `.` and ends the word. **Holding it** gives the common punctuation,
   `, ? ! ' " : - ; ( ) / @ & % + #`, the comma under the finger, as on the reference.
 - **Enter**: ends the word, then sends the field's action or a new line. The new line goes in as
@@ -710,8 +717,8 @@ is JA). Password, email and URL fields get plain QWERTY letters, and number fiel
   shown, as the space bar's slide does; ▶ at the end of a reading stays put (it ends a toggle).
   After Space (変換) they move the focus between the phrases instead, both ways.
 - **?123** opens the number pad below. **🌐** opens the comma's menu at once (its T a cell to
-  the right, so ⌨ is over 🌐): slide to a choice and lift, or tap 🌐 and the menu stays open
-  for a tap to choose; a tap elsewhere closes it.
+  the right, so ⌨ is over 🌐): slide to a choice and lift, hold 🌐 and lift for Vietnamese, or
+  tap it and the menu stays open for a tap to choose; a tap elsewhere closes it.
 - **The number pad**, as Gboard's (Google Japanese Input's 12-key numbers): the same grid and
   side keys, with the digits where the kana are:
 

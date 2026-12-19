@@ -3,6 +3,7 @@ package com.xern.xrnkey
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
@@ -22,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -161,6 +163,28 @@ class SidewaysTest {
         assertEquals(null, s.typist.touchSpots)
         assertTrue(s.typist.personal != null)  // loaded, and words are still learned
         s.onDestroy()
+    }
+
+    private fun hold(v: KeyboardView, x: Int, y: Int) {
+        v.onTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x - 104f, y - 364f, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(450, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    /** The comma's menu: its cells a key wide, as upright, so the same small slides choose. */
+    @Test
+    fun theCommasMenuOpensOverTheCommaSideways() {
+        val v = keyboard { languages = listOf("vi", "en", "ja", Options.FLICK) }
+        activity.setContentView(v)
+        laidOut(v)
+        hold(v, 448, 891)
+        assertEquals(listOf("EN", "あ", "JA", KeyboardView.KEYBOARD_MENU), v.popupForms)
+        assertEquals("EN", v.popupChosen)
+        shot("menu", v)
+        v.onTouchEvent(MotionEvent.obtain(0, 500, MotionEvent.ACTION_UP, 344f, 527f, 0))
+        assertEquals(listOf("en"), typed)
+        hold(v, 534, 542)
+        shot("hold", v)
+        v.onTouchEvent(MotionEvent.obtain(0, 500, MotionEvent.ACTION_CANCEL, 430f, 178f, 0))
     }
 
     private fun shot(name: String, v: View) {

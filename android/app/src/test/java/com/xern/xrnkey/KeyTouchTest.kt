@@ -128,64 +128,54 @@ class KeyTouchTest {
     }
 
     /**
-     * Holding the comma opens a T over it: the language in use under the finger, the other of
-     * VI and EN to its right, ⌨ to its left, Japanese above (JA, then あ). A lift where it opened
-     * changes nothing; a slide of a key right and a lift switches between VI and EN; left, Android's
-     * keyboard menu; up a cell (44 dp, 132 px), JA, two, あ. Nothing is typed. It used to be one
-     * row from ⌨ under the finger, so a hold and a lift opened Android's menu.
+     * Holding the comma opens a T over it. The language in use isn't in it: the middle, under the
+     * finger, is the one to change to (English from Vietnamese, else Vietnamese), so a hold and a
+     * lift changes it. JA is a cell above (44 dp, 132 px), あ a key to the right, ⌨ a key to the
+     * left. The one in use was under the finger, and a lift there did nothing.
      */
     @Test
     fun holdingTheCommaOpensATOfTheLanguages() {
         val v = keyboard { languages = listOf("vi", "en", "ja", "ja-flick") }
         touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
         hold(450)
-        assertEquals(listOf("VI", "EN", KeyboardView.KEYBOARD_MENU, "JA", "あ"), v.popupForms)
-        assertEquals("VI", v.popupChosen)
+        assertEquals(listOf("EN", "あ", "JA", KeyboardView.KEYBOARD_MENU), v.popupForms)
+        assertEquals("EN", v.popupChosen)
         shot("comma-menu-dark", v)
         touch(v, MotionEvent.ACTION_UP, 216f, spaceY)
-        assertEquals(emptyList<String>(), events)
-        for ((d, want) in listOf(
-            (108f to 0f) to "language en",
-            (-108f to 0f) to "keyboards",
-            (0f to -132f) to "language ja",
-            (0f to -264f) to "language ja-flick",
-            (40f to -20f) to null,  // still nearest the middle: nothing
+        assertEquals(listOf("language en"), events)
+        events.clear()
+        // What each language's menu gives in the middle, above it and to its right.
+        for ((inUse, want) in listOf(
+            "vi" to listOf("en", "ja", "ja-flick"),
+            "en" to listOf("vi", "ja", "ja-flick"),
+            "ja" to listOf("vi", "en", "ja-flick"),
+            "ja-flick" to listOf("vi", "ja", "en"),
         )) {
-            holdAndLift(v, 216f, spaceY, d.first, d.second)
-            assertEquals("$d", listOfNotNull(want), events)
+            v.language = inUse
+            for ((d, language) in listOf(0f to 0f, 0f to -132f, 108f to 0f).zip(want)) {
+                holdAndLift(v, 216f, spaceY, d.first, d.second)
+                assertEquals("$inUse $d", listOf("language $language"), events)
+                events.clear()
+            }
+            holdAndLift(v, 216f, spaceY, -108f, 0f)
+            assertEquals(inUse, listOf("keyboards"), events)
             events.clear()
         }
-        // With EN in use, EN is under the finger and VI to the right.
-        v.language = "en"
-        touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
-        hold(450)
-        assertEquals(listOf("EN", "VI", KeyboardView.KEYBOARD_MENU, "JA", "あ"), v.popupForms)
-        touch(v, MotionEvent.ACTION_MOVE, 324f, spaceY)
-        assertEquals("VI", v.popupChosen)
-        shot("comma-menu-en-dark", v)
-        touch(v, MotionEvent.ACTION_UP, 324f, spaceY)
-        assertEquals(listOf("language vi"), events)
-        events.clear()
-        // From Japanese, the right offers back the last of VI and EN in use.
-        v.language = "ja"
-        touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
-        hold(450)
-        assertEquals(listOf("JA", "EN", KeyboardView.KEYBOARD_MENU, "VI", "あ"), v.popupForms)
-        touch(v, MotionEvent.ACTION_CANCEL, 216f, spaceY)
     }
 
-    /** Without Japanese the T is its bar: the language in use, the other, ⌨. */
+    /** Without Japanese the T is its bar: the language to change to, and ⌨ to its left. */
     @Test
     fun theCommasMenuWithoutJapaneseIsItsBar() {
         val v = keyboard()
-        holdAndLift(v, 216f, spaceY)
-        assertEquals(emptyList<String>(), events)
         touch(v, MotionEvent.ACTION_DOWN, 216f, spaceY)
         hold(450)
-        assertEquals(listOf("VI", "EN", KeyboardView.KEYBOARD_MENU), v.popupForms)
+        assertEquals(listOf("EN", KeyboardView.KEYBOARD_MENU), v.popupForms)
         touch(v, MotionEvent.ACTION_MOVE, 216f, spaceY - 264f)  // up, where nothing is: the nearest
-        assertEquals("VI", v.popupChosen)
+        assertEquals("EN", v.popupChosen)
         touch(v, MotionEvent.ACTION_CANCEL, 216f, spaceY)
+        assertEquals(emptyList<String>(), events)
+        holdAndLift(v, 216f, spaceY, -108f, 0f)
+        assertEquals(listOf("keyboards"), events)
     }
 
     private fun holdAndLift(v: KeyboardView, x: Float, y: Float, dx: Float = 0f, dy: Float = 0f) {
