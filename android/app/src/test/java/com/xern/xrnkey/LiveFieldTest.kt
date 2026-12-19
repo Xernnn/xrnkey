@@ -470,4 +470,24 @@ class LiveFieldTest {
         plain.close()
         assertTrue("$runs runs", runs > 50)
     }
+
+    /**
+     * The cursor put at the start of a line, or dragged across it, leaves the lines as they are. The
+     * last word of the line above was opened there: its line break went and its first letter stayed
+     * twice, "xin chao\n" became "xin cchao".
+     */
+    @Test
+    fun aLinesStartOpensNothingOfTheLineAbove() = everyField { f, where ->
+        val text = "xin chao\nban oi\n\nhen gap\n"
+        f.edit.setText(text)
+        f.rest()
+        for (at in text.length downTo 0) f.tap(at)
+        assertEquals(where, text, f.text)
+        for (at in listOf(text.length, 17, 16, 15, 9)) {
+            f.tap(at)
+            assertEquals("$where at $at", if (at == 15) "oi" else "", f.s.typist.shown.takeLast(2))
+        }
+        f.type("a")
+        assertEquals(where, "xin chao\naban oi\n\nhen gap\n", f.text)
+    }
 }

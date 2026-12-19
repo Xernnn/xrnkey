@@ -1211,9 +1211,10 @@ class Typist(
         /**
          * The word the cursor is at the end of: letters (and their marks) after a space, an
          * opening bracket or quote, or the field's start; never part of "don't", "e-mail",
-         * "2nd" or an address.
+         * "2nd" or an address. Its end is the text's own (\z): a `$` is met before a last line break
+         * too, and the word of the line above was taken for one at the cursor.
          */
-        private val WORD_END = Regex("(?<![^\\s(\\[{\"“«])\\p{L}[\\p{L}\\p{M}]*$")
+        private val WORD_END = Regex("(?<![^\\s(\\[{\"“«])\\p{L}[\\p{L}\\p{M}]*\\z")
 
         /**
          * English words typed without their apostrophe, and "i": only those that are no word
