@@ -350,4 +350,11 @@ class LabanParityTest {
             }
         }
     }
+
+    @Test
+    fun abbreviationsTakeTheirBarWithAnyModel() = TestModels.test().use { m ->
+        for (keys in listOf("ddc", "ddt", "sddt", "gdd", "hdd")) {
+            assertEquals(keys, keys.replace("dd", "đ") + " ", typed(keys, m))
+        }
+    }
 }

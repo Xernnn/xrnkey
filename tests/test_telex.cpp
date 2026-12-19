@@ -606,6 +606,25 @@ TEST_CASE("Modern loanwords end as typed", "[telex]") {
     }
 }
 
+/* UniKey and Laban Key take a dd after another consonant as đ, though no syllable starts so: "sđt"
+ * is in every chat, and came out "sddt". */
+TEST_CASE("dd after a consonant is an abbreviation's đ", "[telex]") {
+    struct Case { const char* keys; const char* want; };
+    const Case cases[] = {
+        {"sddt", "sđt "}, {"gdd", "gđ "}, {"hdd", "hđ "}, {"vdd", "vđ "}, {"qdd", "qđ "}, {"SDDT", "SĐT "},
+        {"ddc", "đc "}, {"ddt", "đt "}, {"dddt", "ddt "},
+        {"sddd", "sdd "},  // typed again, the bar comes off, as everywhere
+        {"add", "add "}, {"odd", "odd "}, {"buddy", "buddy "}, {"middle", "middle "}, {"ddd", "dd "},
+        {"findd", "findd "},  // after a vowel it is English, or a slip in it
+    };
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        INFO("typing " << c.keys);
+        CHECK(process_string(s, c.keys) == c.want);
+        xk_state_free(s);
+    }
+}
+
 /* The tone's keys stayed after z took it off, and came out as letters once their vowel was
  * deleted: "tòi" z, Backspace twice, was "tfz". */
 TEST_CASE("Backspace after z leaves no keys behind", "[telex]") {

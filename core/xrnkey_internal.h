@@ -177,6 +177,8 @@ void word_add_letter(Word& w, int key_index);
 /* telex.cpp / vni.cpp: apply key `i` of w.keys to the composition so far. */
 void telex_apply_key(Word& w, int i, const Options& o);
 void vni_apply_key(Word& w, int i, const Options& o);
+/* The word is consonants and a d at the end, which takes its bar as an abbreviation's: "sđt". */
+bool abbreviated_d(const Word& w);
 
 /* tone_placement.cpp */
 std::string apply_tone_to_syllable(const std::string& base, int tone);

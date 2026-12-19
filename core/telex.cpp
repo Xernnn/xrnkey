@@ -81,6 +81,17 @@ static bool marked_by(const Word& w, const Letter& l, char key) {
            std::tolower(static_cast<unsigned char>(w.keys[static_cast<size_t>(l.mark_key)])) == key;
 }
 
+/* A d at the end of consonants alone: "sdd", "gdd" and "hdd" are "sđ", "gđ" and "hđ", for the
+ * abbreviations Vietnamese chat is full of ("sđt", "gđ", "hđ"), though no syllable starts so. UniKey
+ * takes a dd there too, and so does Laban Key. No English word has one, nor a slip in one ("findd"). */
+bool abbreviated_d(const Word& w) {
+    const size_t n = w.letters.size();
+    if (n < 2 || w.letters[n - 1].base != 'd' || w.letters[n - 2].base == 'd') return false;
+    for (const Letter& l : w.letters)
+        if (is_vowel(l.base)) return false;
+    return true;
+}
+
 void telex_apply_key(Word& w, int i, const Options& o) {
     const char c = w.keys[static_cast<size_t>(i)];
     const char lc = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -192,6 +203,7 @@ void telex_apply_key(Word& w, int i, const Options& o) {
         mark = MARK_BAR;
         if (o.free_marking) target = w.letters[0].base == 'd' ? 0 : -1;
         else target = w.letters[static_cast<size_t>(last)].base == 'd' ? last : -1;
+        if (target < 0 && abbreviated_d(w)) target = last;
     } else if ((lc == 'a' || lc == 'e' || lc == 'o') && last >= 0) {
         mark = MARK_HAT;
         if (o.free_marking) {
@@ -218,6 +230,10 @@ void telex_apply_key(Word& w, int i, const Options& o) {
             t.mark_key = i;
             t.soft = false;
             rec.target = t.key;
+            if (mark == MARK_BAR && abbreviated_d(w)) {
+                rec.kind = K_MARK;
+                return;
+            }
             if (keep_if_ok(K_MARK)) return;
         }
     }

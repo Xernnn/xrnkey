@@ -202,6 +202,11 @@ TEST_CASE("corpus: BackSpace deletes one character", "[corpus]") {
     run(XK_MODE_VNI, {{"nguoi72<<", "ngư"}, {"thuo73<", "thu"}});
 }
 
+// An abbreviation's đ after a consonant, in VNI too.
+TEST_CASE("corpus: d9 after a consonant is đ", "[corpus]") {
+    run(XK_MODE_VNI, {{"sd9t ", "sđt "}, {"gd9 ", "gđ "}, {"d9c ", "đc "}, {"sd99 ", "sd9 "}});
+}
+
 TEST_CASE("corpus: capitals follow the keys that typed them", "[corpus]") {
     run(XK_MODE_TELEX, {
         {"As ", "Á "}, {"AAn ", "Ân "}, {"OOng ", "Ông "}, {"HOAF ", "HÒA "},
