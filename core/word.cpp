@@ -1,6 +1,7 @@
 #include "xrnkey_internal.h"
 #include <algorithm>
 #include <cctype>
+#include <vector>
 
 namespace xrnkey {
 
@@ -453,10 +454,16 @@ void word_backspace(Word& w, int mode, const Options& o, const Models* m) {
         const int key = w.letters[static_cast<size_t>(last)].key;
         const int partner = w.recs[static_cast<size_t>(key)].undoes;  /* "aaa": the 2nd a */
         const bool carries_tone = tone_letter(w, o.modern_style) == last;
+        std::vector<bool> undone(w.keys.size());
+        for (const KeyRec& rec : w.recs)
+            if (rec.undoes >= 0) undone[static_cast<size_t>(rec.undoes)] = true;
         std::string keep;
         for (size_t k = 0; k < w.keys.size(); ++k) {
             const KeyRec& rec = w.recs[k];
-            bool drop = static_cast<int>(k) == key || static_cast<int>(k) == partner ||
+            /* Once z has taken the tone off, the tone's keys and the z type nothing: left behind,
+             * they came out as letters when their vowel went ("asz", shown "a", was then "sz"). */
+            const bool idle = rec.kind == K_TONE && w.tone == XK_TONE_NONE && !undone[k];
+            bool drop = idle || static_cast<int>(k) == key || static_cast<int>(k) == partner ||
                         (rec.kind == K_MARK && (rec.target == key || rec.target2 == key) &&
                          !marks_other_shown(w, static_cast<int>(k), rec, key)) ||
                         (rec.kind == K_TONE && carries_tone);

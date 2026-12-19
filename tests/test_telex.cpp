@@ -605,3 +605,21 @@ TEST_CASE("Modern loanwords end as typed", "[telex]") {
         xk_state_free(s);
     }
 }
+
+/* The tone's keys stayed after z took it off, and came out as letters once their vowel was
+ * deleted: "tòi" z, Backspace twice, was "tfz". */
+TEST_CASE("Backspace after z leaves no keys behind", "[telex]") {
+    struct Case { const char* keys; const char* want; };
+    const Case cases[] = {{"asz<", ""}, {"tofiz<<", "t"}, {"vieejtz<<<", "v"}, {"ddowjz<", "đ"}, {"vieejtz<t", "viêt"},
+                          /* a tone key typed again is a letter, and stays one */
+                          {"asst<", "as"}, {"ass<", "a"}};
+    for (const auto& c : cases) {
+        XKState* s = make_telex();
+        std::string shown;
+        for (const char* p = c.keys; *p; ++p)
+            shown = xk_process_key(s, *p == '<' ? 0xFF08u : static_cast<uint32_t>(*p), 0).preedit;
+        INFO("typing " << c.keys);
+        CHECK(shown == c.want);
+        xk_state_free(s);
+    }
+}
