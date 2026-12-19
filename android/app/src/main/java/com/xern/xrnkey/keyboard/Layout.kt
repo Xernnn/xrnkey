@@ -1,5 +1,6 @@
 package com.xern.xrnkey.keyboard
 
+import android.content.res.Configuration
 import java.text.Normalizer
 
 /*
@@ -610,6 +611,9 @@ sealed interface Strip {
      */
     data class Copied(val text: String) : Strip
 }
+
+/** A phone on its side: too low for the upright keys. A tablet has room for them either way. */
+val Configuration.isSideways get() = orientation == Configuration.ORIENTATION_LANDSCAPE && smallestScreenWidthDp < 600
 
 /** What Enter does in this field, drawn as its icon. */
 enum class EnterAction { NEWLINE, SEND, SEARCH, GO, NEXT, DONE }

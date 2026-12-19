@@ -62,6 +62,7 @@ import com.xern.xrnkey.keyboard.Palette
 import com.xern.xrnkey.keyboard.Shift
 import com.xern.xrnkey.keyboard.Strip
 import com.xern.xrnkey.keyboard.Tool
+import com.xern.xrnkey.keyboard.isSideways
 import java.io.File
 import java.io.IOException
 import java.text.BreakIterator
@@ -465,9 +466,10 @@ class XrnkeyService :
             page = letters
             shift = Shift.OFF
             enterAction = enterActionOf(info)
-            // The number row on Auto: shown in portrait, left out in landscape.
+            // The number row on Auto: shown in portrait, left out in landscape. On a phone on its
+            // side there is no room for it: the digits are on the top letters, held.
             numberRow = when (options.numberRow) {
-                "on" -> true
+                "on" -> !resources.configuration.isSideways
                 "off" -> false
                 else -> resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
             }
@@ -1170,7 +1172,9 @@ class XrnkeyService :
         strip.hidden = od.hidden?.let { h -> { text: String -> text in h } } ?: { false }
         val learning = options.learn
         typist.personal = if (learning) od.words else null
-        typist.touchSpots = if (learning) od.spots else null
+        // On its side the phone is held and reached for differently: taps there don't teach, or
+        // follow, where they land upright.
+        typist.touchSpots = if (learning && !resources.configuration.isSideways) od.spots else null
         models?.user = if (learning) od.words else null
         typist.shortcuts = if (options.shortcuts) od.shortcuts else null
         // Incognito fields ask for nothing to be learned, and nothing typed in this app's own

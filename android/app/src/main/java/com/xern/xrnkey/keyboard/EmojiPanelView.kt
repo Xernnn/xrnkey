@@ -100,8 +100,9 @@ class EmojiPanelView(context: Context) : View(context) {
 
     private val dp = resources.displayMetrics.density
     private val sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, resources.displayMetrics)
-    private val headerHeight = 48 * dp
-    private val barHeight = 48 * dp
+    private val sideways = resources.configuration.isSideways
+    private val headerHeight = (if (sideways) 44 else 48) * dp
+    private val barHeight = (if (sideways) 44 else 48) * dp
     /** The tab row's five cells: 64 dp each, or a fifth of a narrower panel (one-handed). */
     private val tabWidth get() = minOf(64 * dp, width / 5f)
     private val font: Typeface = try { resources.getFont(R.font.misans_vf) } catch (e: Exception) { Typeface.DEFAULT }
@@ -207,17 +208,20 @@ class EmojiPanelView(context: Context) : View(context) {
     /** Where the grid starts: right under the tab row. */
     fun gridTop() = headerHeight
     fun gridBottom() = height - barHeight
-    fun cellWidth() = width.toFloat() / EmojiGrid.columns(tab)
-    /** Four rows fill the grid exactly, whatever the keyboard's height. */
-    fun rowHeight() = (gridBottom() - gridTop()) / EmojiGrid.VISIBLE_ROWS
+    fun cellWidth() = width.toFloat() / columns()
+    /**
+     * Four rows fill the grid exactly, whatever the keyboard's height. On a phone on its side, two
+     * and the top of the next, as tall as upright (as Laban Key's).
+     */
+    fun rowHeight() = (gridBottom() - gridTop()) / if (sideways) EmojiGrid.SIDEWAYS_ROWS else EmojiGrid.VISIBLE_ROWS.toFloat()
 
-    private fun columns() = EmojiGrid.columns(tab)
+    private fun columns() = EmojiGrid.columns(tab, sideways)
     private fun cells(p: Int = page) = pages.getOrNull(p)?.cells.orEmpty()
 
     private fun maxScroll(): Float {
         val p = pages.getOrNull(page) ?: return 0f
-        val rows = EmojiGrid.rows(tab, p)
-        if (rows <= EmojiGrid.VISIBLE_ROWS) return 0f
+        val rows = EmojiGrid.rows(tab, p, sideways)
+        if (rows * rowHeight() <= gridBottom() - gridTop() + 1) return 0f
         // A long page scrolls far enough for its last row to clear the search button.
         val clear = if (tab == EmojiTab.EMOJI) gridBottom() - searchButton().top else 0f
         return maxOf(0f, rows * rowHeight() + clear - (gridBottom() - gridTop()))

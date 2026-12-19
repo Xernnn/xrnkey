@@ -50,8 +50,11 @@ object EmojiGrid {
     /** How many rows of the grid show at once, on every tab. */
     const val VISIBLE_ROWS = 4
 
-    /** How many cells a row holds on each tab: kaomoji are wide. */
-    fun columns(tab: EmojiTab) = if (tab == EmojiTab.EMOTICONS) 4 else 8
+    /** On a phone on its side: two rows, and the top of the next. */
+    const val SIDEWAYS_ROWS = 2.35f
+
+    /** How many cells a row holds on each tab: kaomoji are wide, so four fit across an upright phone. */
+    fun columns(tab: EmojiTab, sideways: Boolean = false) = if (tab == EmojiTab.EMOTICONS && !sideways) 4 else 8
 
     /** The pages a text tab holds after its recents. */
     fun textPages(tab: EmojiTab): List<TextPage> = when (tab) {
@@ -90,5 +93,8 @@ object EmojiGrid {
     fun firstPage(recents: List<String>) = if (recents.isEmpty()) SMILEYS else RECENTS
 
     /** How many rows a page's cells take on a tab. */
-    fun rows(tab: EmojiTab, page: GridPage) = (page.cells.size + columns(tab) - 1) / columns(tab)
+    fun rows(tab: EmojiTab, page: GridPage, sideways: Boolean = false): Int {
+        val columns = columns(tab, sideways)
+        return (page.cells.size + columns - 1) / columns
+    }
 }

@@ -131,8 +131,8 @@ With a number row as tall as the others, each letter row sat 9 to 19 px lower th
 and taps on the top of a key typed the row above it.
 
 1. **Strip or tool row**, one row high (see "The strip" and "The tool row").
-2. **Number row**: `1 2 3 4 5 6 7 8 9 0`, always shown in portrait. In landscape it follows the
-   "Number row" setting (on, off or auto, where auto hides it in landscape). Swiped left it shows
+2. **Number row**: `1 2 3 4 5 6 7 8 9 0`, in portrait. A phone on its side never has it,
+   whatever its setting, as on Laban Key (see "On its side"). Swiped left it shows
    ten emoticons (the emoticon tab's first ten, `:) :)) =)) :D :v ;) :( :(( :'( :P`), each typed
    whole; swiped right, the digits again.
 3. **Letters**: QWERTY.
@@ -254,6 +254,23 @@ keyboard's hide button.
   "hhello"). A field with no text of its own (a terminal) still gets the key.
 - **`?123`**: opens the symbols layout.
 - **Rotate or resize**: the layout is never full-screen in landscape (no extract mode).
+
+### On its side
+
+A phone held sideways has Laban Key's landscape layout, measured on the owner's phone
+(2400 × 1080 px, 2.5 px a dp), so the field stays in view over the keys:
+
+- **Four rows of 117 px** (46.7 dp) with 10 px over and under them, and the 44 dp strip: 596 px,
+  a little over half the screen's height. The Height setting scales the rows, which never take
+  more than half the screen. (They had the upright 61.2 dp and the number row: 836 px, and the
+  field being typed in was behind them.)
+- **The letters' and symbols' rows part in two for the thumbs**, with a gap a quarter of the width
+  before the first key past the middle; the space bar spans it. A tap in the gap types the key
+  beside it. The number pad and the 12-key pad stay whole.
+- **No number row**: the digits are small on the top letters and typed by holding them.
+- The panels are as tall as the keys. The emoji panel's tab row and bar are 44 dp and its grid
+  shows two rows and the top of the third, 8 to a row, the kaomoji too.
+- A tablet (600 dp or more on its short side) keeps the upright layout both ways.
 
 Fields change the keyboard:
 
@@ -1324,7 +1341,7 @@ opens on the settings list.
 | | Keep non-Vietnamese words as typed | on |
 | | Double space for full stop | on |
 | | Look-back | on |
-| Keys | Number row: on / off / auto | auto |
+| Keys | Number row (upright; a tablet's also has on / off / auto for its side) | on |
 | | Long-press top row for digits | on |
 | | Key-press popup | on |
 | | Long-press delay | 400 ms |
