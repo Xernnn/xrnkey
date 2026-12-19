@@ -1,6 +1,7 @@
 /* What Space may change, as Laban Key does it: a word typed without marks is kept unless it
  * isn't a word on its own (xk_plain_word), and a word that is neither Vietnamese nor English
  * gets a confident one-edit fix (xk_fix_wrong_word: "teh" -> "the", but "helo" stays). */
+#include "learn.h"
 #include "lm_internal.h"
 #include "score.h"
 #include "xrnkey.h"
@@ -112,6 +113,11 @@ extern "C" char* xk_fix_wrong_word(const XKModels* models, const char* typed, fl
     if (w.find_first_of("aeiouy") == std::string::npos) return nullptr;
     /* Chat meant as typed: "hehe" used to become "here" and "oke" "one". */
     if (xrnkey::keep_as_typed(w)) return nullptr;
+    /* One of the owner's words (typed twice, or its fix taken back). */
+    if (m.user) {
+        const auto own = m.user->words.find(w);
+        if (own != m.user->words.end() && own->second >= 2.0) return nullptr;
+    }
     /* A shape with Vietnamese readings is Vietnamese typed without marks, not a typo. */
     float plain, best;
     if (m.vi && readings(*m.vi, w, &plain, &best)) return nullptr;

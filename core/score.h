@@ -31,6 +31,8 @@ double frame_prob(uint8_t prev, uint8_t next);
 /* The language of the latest word in the context, skipping numbers and
  * pauses; LANG_NONE at the start of a sentence. */
 uint8_t previous_lang(const Context& c);
+/* `word` may be offered: not a coarse one of chat's, unless the owner has typed it twice. */
+bool may_offer(const Models& m, const std::string& word);
 /* log10 P(token | context) under one model; an unknown token gets its
  * share of the unknown mass. */
 float token_logprob(const Lm& m, const Context& c, const std::string& token);

@@ -1,6 +1,6 @@
 # Word lists for auto-restore
 
-Both lists are compiled into libxrnkey (see `core/CMakeLists.txt`): one entry
+The lists are compiled into libxrnkey (see `core/CMakeLists.txt`): one entry
 per line, UTF-8, lines starting with `#` are comments. Auto-restore uses them
 only when a word ends: if the keys typed spell a common English word and the
 Vietnamese result is not an attested syllable, the keys are committed as
@@ -30,6 +30,26 @@ SCOWL's licence asks for this notice:
 > documentation. Kevin Atkinson makes no representations about the
 > suitability of this array for any purpose. It is provided "as is" without
 > express or implied warranty.
+
+## loanwords.txt
+
+Modern words, apps, shops, trends, programming tools and some names as Vietnamese chat writes them ("wifi", "momo", "matcha",
+"buffet", "visa"), which the 2020 lists above lack: they ended "wìi", "môm", "bufet" and "vía".
+Written by hand for this project, in the same format. Not listed: words whose Telex keys are an
+everyday syllable ("gif" is "gì", "teen" is "tên").
+
+## slang-vi.txt, slang-en.txt
+
+Chat's own words, which no dictionary has: abbreviations ("ngta", "sđt"), words spelt as they sound
+("zậy", "trmúa"), contractions without the apostrophe, words cut short, slang ("homie", "finna").
+Written by hand for this project; public pages on slang were read only to see what is in use. The
+head of each file says what the marks before a word mean: `!` is a coarse word, kept as typed and
+never offered; `=` is kept over the syllable its keys make. In `slang-vi.txt` a word may be followed
+by what it stands for, which is how the language models read it, as their texts have no chat.
+
+Not listed: slurs, words whose keys are an everyday syllable ("oof" is "ồ", "kys" is "ký"), and
+words with one letter dropped ("cũg"), which are far more often a slip. `tests/test_slang.cpp`
+types every word and checks that it ends as written.
 
 ## vi-syllables.txt
 

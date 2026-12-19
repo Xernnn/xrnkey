@@ -1,0 +1,512 @@
+# Vietnamese as chat writes it and no dictionary has it: abbreviations, words spelt as they sound,
+# slang. Written by hand for this project. Lowercase, NFC, one to a line.
+#
+#   word            kept as typed, and offered to finish what is being typed
+#   !word           coarse: kept as typed, never offered
+#   =word           kept even where its keys make a syllable ("hix" is "hĩ"), unless the words
+#                   before make that syllable far likelier ("hậu hĩ")
+#   word meaning    what the language models read it as ("ngta" as "người ta")
+#
+# Not here: slang that is an ordinary syllable (lốp, báo, khịa: vi-syllables.txt has them), letters
+# whose keys are an everyday syllable ("uwu" is "ưu"), and words with one letter dropped, which are
+# far more often a slip ("cũg", "đúg").
+#
+# short forms
+k không
+ko không
+kh không
+hk không
+hok không
+hong không
+kg không
+kbh không bao giờ
+kbg không bao giờ
+kbt không biết
+kbiet không biết
+khbt không biết
+kq kết quả
+kqt không quan tâm
+ktam không quan tâm
+klq không liên quan
+kco không có
+kcj không có gì
+kcs không có sao
+kcg không có gì
+kthich không thích
+kthe không thể
+dc được
+đc được
+đx
+dx
+đk điều kiện
+đkí đăng ký
+đký đăng ký
+đky đăng ký
+dky đăng ký
+đki đăng ký
+đt điện thoại
+đth điện thoại
+đthoai điện thoại
+đthoại điện thoại
+sđt số điện thoại
+sdt số điện thoại
+đg đang
+đag đang
+đr đúng rồi
+đv đơn vị
+đvi đơn vị
+đvị đơn vị
+đbiet đặc biệt
+đbiệt đặc biệt
+đh đại học
+đchi địa chỉ
+đchỉ địa chỉ
+đtiên đầu tiên
+đtien đầu tiên
+đlam đi làm
+đgl gọi là
+đhs không hiểu sao
+đhn không hiểu nổi
+chs chả hiểu sao
+svđ sân vận động
+gđ gia đình
+gđình gia đình
+gd giáo dục
+hđ hoạt động
+hđồng hợp đồng
+hđộng hoạt động
+qđ quyết định
+qđịnh quyết định
+nđ nội dung
+ndung nội dung
+vđ vấn đề
+vđề vấn đề
+vde vấn đề
+cx cũng
+cug cũng
+vs với
+vx vẫn
+vd ví dụ
+vdu ví dụ
+ck chồng
+vk vợ
+ny người yêu
+nyc người yêu cũ
+ngyeu người yêu
+ngyêu người yêu
+mn mọi người
+mng mọi người
+mk mình
+mik mình
+mìk mình
+mh mình
+bt biết
+bik biết
+bth bình thường
+bthg bình thường
+bthuong bình thường
+bthường bình thường
+btay bó tay
+bn bao nhiêu
+bnh bao nhiêu
+bnhieu bao nhiêu
+bnhiêu bao nhiêu
+bnhiu bao nhiêu
+nt nhắn tin
+ntin nhắn tin
+nch nói chuyện
+nc nói chuyện
+ns nói
+nx nữa
+nma nhưng mà
+nmà nhưng mà
+nhma nhưng mà
+nhmà nhưng mà
+nhg nhưng
+ntn như thế nào
+ntnao như thế nào
+ntnào như thế nào
+nthe như thế
+nthế như thế
+nvay như vậy
+nvậy như vậy
+lsao làm sao
+lm làm
+lmj làm gì
+lmg làm gì
+lgi làm gì
+lj làm gì
+j gì
+ib nhắn tin
+inb nhắn tin
+rep trả lời
+tl trả lời
+trl trả lời
+rl trả lời
+trloi trả lời
+tlnt trả lời tin nhắn
+stk số tài khoản
+tk tài khoản
+tkhoan tài khoản
+tkhoản tài khoản
+ttin thông tin
+tbao thông báo
+tbáo thông báo
+hnay hôm nay
+hqua hôm qua
+hqa hôm qua
+nmai ngày mai
+ngmai ngày mai
+tmai sáng mai
+tnay tối nay
+snay sáng nay
+cnay chiều nay
+bh bây giờ
+bjo bây giờ
+bjờ bây giờ
+bgio bây giờ
+bgiờ bây giờ
+trc trước
+trgian thời gian
+tgian thời gian
+thgian thời gian
+trg trong
+tr trời
+th thôi
+thg thằng
+ng người
+ngta người ta
+ngt người ta
+ngkhac người khác
+ngkhác người khác
+cta chúng ta
+ctrai con trai
+cgai con gái
+cgái con gái
+btrai bạn trai
+bgai bạn gái
+bgái bạn gái
+bme bố mẹ
+bmẹ bố mẹ
+ae anh em
+ace anh chị em
+cj chị
+chj chị
+cgiao cô giáo
+cgiáo cô giáo
+gv giáo viên
+hs học sinh
+sv sinh viên
+svien sinh viên
+sviên sinh viên
+nv nhân viên
+nvien nhân viên
+nviên nhân viên
+ngvien nhân viên
+cty công ty
+ctv cộng tác viên
+cviec công việc
+cviệc công việc
+cbi chuẩn bị
+cbị chuẩn bị
+cthe cụ thể
+cthể có thể
+ctrinh chương trình
+ctrình chương trình
+cnhan cá nhân
+cquan cơ quan
+hthong hệ thống
+hchinh hành chính
+htai hiện tại
+htại hiện tại
+kthuoc kích thước
+klg khối lượng
+ktr kiểm tra
+ktra kiểm tra
+ktx ký túc xá
+bky bất kỳ
+bsung bổ sung
+xdep xinh đẹp
+xđẹp xinh đẹp
+qtrong quan trọng
+qtrọng quan trọng
+qtam quan tâm
+qtâm quan tâm
+wtam quan tâm
+qly quản lý
+qlý quản lý
+qtri quản trị
+qtqđ quá trời quá đất
+lquan liên quan
+lhe liên hệ
+lhệ liên hệ
+lsu lịch sử
+mqh mối quan hệ
+mtieu mục tiêu
+pthuc phương thức
+pbiet phân biệt
+pbiệt phân biệt
+spham sản phẩm
+spẩm sản phẩm
+sp sản phẩm
+sll số lượng lớn
+slg số lượng
+ttam trung tâm
+ttâm trung tâm
+tphcm thành phố hồ chí minh
+hcm hồ chí minh
+hcmc hồ chí minh
+sgon sài gòn
+vnam việt nam
+vn việt nam
+clb câu lạc bộ
+đrl điểm rèn luyện
+snvv sinh nhật vui vẻ
+hpbd sinh nhật vui vẻ
+cmsn chúc mừng sinh nhật
+cmnm chúc mừng năm mới
+=atsm ảo tưởng sức mạnh
+gato ghen
+cmt bình luận
+cmts bình luận
+tus trạng thái
+acc tài khoản
+adm
+qtv quản trị viên
+tks cảm ơn
+thks cảm ơn
+thk cảm ơn
+camon cảm ơn
+cmon cảm ơn
+srr xin lỗi
+xl xin lỗi
+xloi xin lỗi
+xlỗi xin lỗi
+bsvv buổi sáng vui vẻ
+#
+# as it sounds
+zậy vậy
+dzậy vậy
+dzay vậy
+zị vậy
+zợ vợ
+dzợ vợ
+zô vô
+dzô vô
+zào vào
+dzào vào
+zìa về
+dzìa về
+zề về
+dzề về
+zui vui
+dzui vui
+zẻ vẻ
+dzẻ vẻ
+zữ dữ
+dzữ dữ
+zòng vòng
+zòi rồi
+zồi rồi
+dzòi rồi
+dzồi rồi
+gòi rồi
+gòy rồi
+òi rồi
+ròy rồi
+roài rồi
+zụ vụ
+zú vú
+zạ dạ
+zễ dễ
+zàng vàng
+zạy dậy
+zăng răng
+zời trời
+chời trời
+wá quá
+wa qua
+qá quá
+wên quên
+wen quen
+wánh quánh
+wý quý
+wà quà
+wê quê
+wần quần
+nhìw nhiều
+nhìu nhiều
+nìu nhiều
+kìu kiều
+iêu yêu
+iu yêu
+ngìu người
+mừi mười
+cừi cười
+kừi cười
+mún muốn
+hỉu hiểu
+híu hiểu
+kím kiếm
+kíu cứu
+cíu cứu
+đỉm điểm
+tìu tiều
+thik thích
+thjk thích
+thík thích
+xink xinh
+xynh xinh
+đỉnk đỉnh
+chỉnk chỉnh
+ank anh
+ảnk ảnh
+emk em
+eim em
+anhh anh
+nhak nha
+nhaz nha
+nhek nhé
+nek nè
+nèk nè
+nóa nó
+nhóa nhé
+thoy thôi
+thôy thôi
+hoy thôi
+thươn thương
+cuti dễ thương
+kuti dễ thương
+kute dễ thương
+pé bé
+khôg không
+hôg không
+#
+# sounds and laughs
+uầy
+uây
+ưm ừ
+ừh ừ
+=hix
+hic
+uk ừ
+ukm ừ
+ukmm ừ
+uhm ừ
+uhuh ừ
+ik đi
+haiz
+haizz
+haizzz
+hazz
+hmu
+hmm
+moah
+moaz
+moa
+baibai tạm biệt
+bibi tạm biệt
+okê ok
+ôkê ok
+okela ok
+okla ok
+okila ok
+okeee ok
+oki ok
+oke ok
+okie ok
+okii ok
+okk ok
+ukie ok
+uki ok
+ukê ok
+oce ok
+ak à
+ok
+kk
+kkk
+#
+# slang
+bủh
+lủh
+củh
+lỏ
+trmúa múa
+trúa chúa
+hmề hề
+gét
+giề gì
+gề gì
+vuýp
+fishu
+mlem
+mlemm
+mlemmlem
+tẻn
+suộc nguồn
+kìn
+nẹo
+đởn
+sén
+wibu
+wjbu
+#
+# coarse
+!vl
+!vcl
+!vkl
+!vch
+!vlin
+!vler
+!vlz
+!vloz
+!vleu
+!vcđ
+!vcc
+!vailon
+!vaiz
+!cmn
+!cmnr
+!ccmn
+!ccmnr
+!cmm
+!cml
+!cmnl
+!clgt
+!cl
+!cc
+!clm
+!clmm
+!cđg
+!sml
+!tml
+!đm
+!đmm
+!đcm
+!đkm
+!đcmm
+!dm
+!dmm
+!dcm
+!dkm
+!duma
+!đuma
+!đjt
+!đék
+!đek
+!đell
+!đíu
+!đếk
+!đệt
+!đệch
+!tđn
+!móe
+!mọe
+!mịa
+!loz
+!lz
+!lìn
+!cẹc
+!kẹc
+!trym
+!chym

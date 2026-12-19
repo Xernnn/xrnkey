@@ -2,6 +2,7 @@
 
 #include "learn.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -22,6 +23,14 @@ double frame_prob(uint8_t prev, uint8_t next) {
         {0.0, 0.30,  0.70},   /* from English */
     };
     return p[prev][next];
+}
+
+bool may_offer(const Models& m, const std::string& word) {
+    const Slang* slang = slang_token(word);
+    if (!slang || !slang->coarse) return true;
+    if (!m.user) return false;
+    const auto own = m.user->words.find(word);
+    return own != m.user->words.end() && own->second >= 2.0;
 }
 
 uint8_t previous_lang(const Context& c) {
@@ -76,15 +85,26 @@ bool is_ascii_word(const std::string& t) {
     return true;
 }
 
+/* A word of chat's is no rarer than this in its language (log10): the models learned from news and
+ * edited text, where "rizz" and "ngta" are as unknown as "xqzv". One kept over a syllable ("hix")
+ * has its lead there instead (context_prefers_syllable). */
+constexpr float kSlang = -5.5f;
+
 void mix_parts(const Models& m, const Context& c, std::string_view token, uint32_t vi_id, uint32_t en_id,
                double* pv, double* pe) {
     const uint8_t prev = previous_lang(c);
     const bool both = m.vi && m.en;
     *pv = 0.0;
     *pe = 0.0;
-    if (m.vi) *pv = (both ? frame_prob(prev, LANG_VI) : 1.0) * std::pow(10.0, id_logprob(*m.vi, c, vi_id));
+    auto logprob = [&](const Lm& lm, uint32_t id, bool vi) {
+        const float p = id_logprob(lm, c, id);
+        if (p >= kSlang) return p;
+        const Slang* slang = slang_token(token);
+        return slang && slang->vi == vi && !slang->over_syllable ? kSlang : p;
+    };
+    if (m.vi) *pv = (both ? frame_prob(prev, LANG_VI) : 1.0) * std::pow(10.0, logprob(*m.vi, vi_id, true));
     if (m.en && ascii_letters(token))
-        *pe = (both ? frame_prob(prev, LANG_EN) : 1.0) * std::pow(10.0, id_logprob(*m.en, c, en_id));
+        *pe = (both ? frame_prob(prev, LANG_EN) : 1.0) * std::pow(10.0, logprob(*m.en, en_id, false));
 }
 
 double mix_logprob_ids(const Models& m, const Context& c, std::string_view token, uint32_t vi_id,
@@ -108,11 +128,25 @@ double mix_logprob(const Models& m, const Context& c, const std::string& token, 
 void context_push_text(const Models* m, Context& c, const std::string& text) {
     const std::string token = context_token(text);
     uint8_t lang = LANG_VI;
+    const Slang* slang = slang_token(token);
     if (token == "<num>") {
         if (!c.tokens.empty() && c.tokens.back() == "<num>") return;
         lang = LANG_NONE;
     } else if (token == "<unk>") {
         lang = LANG_NONE;
+    } else if (slang && slang->vi) {
+        /* Vietnamese, though not a syllable: "ko" and "ngta" used to count as English. Where the
+         * model doesn't know it, the words it stands for ("đc" is "được") are what it knows. */
+        if (!slang->means.empty() && m && m->vi && lm_id(*m->vi, token) == lmfmt::kUnk) {
+            for (size_t i = 0; i < slang->means.size();) {
+                const size_t sp = std::min(slang->means.find(' ', i), slang->means.size());
+                c.push(context_token(slang->means.substr(i, sp - i)), LANG_VI);
+                i = sp + 1;
+            }
+            return;
+        }
+    } else if (!is_ascii_word(token)) {
+        lang = LANG_VI;
     } else {
         std::u32string letters;
         int tone;

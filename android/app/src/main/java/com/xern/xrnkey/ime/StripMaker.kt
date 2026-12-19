@@ -133,6 +133,12 @@ class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = n
             }
         }
 
+        // No word as it stands, nor the start of one: what it is a slip or two away from.
+        if (m != null && guesses.none { it.kind == Kind.COMPLETION }) {
+            val slips = t.typoList().filterNot(hidden)
+            if (slips.isNotEmpty()) return slipped(t, word, commits, slips, guesses, picks)
+        }
+
         // The middle: what Space commits, when that is not what the field shows; for a word
         // typed without marks, as the letters read (bareMiddle); a marked word as it is.
         val middle = commits ?: if (m != null && t.restorable()) bareMiddle(m, ctx, word, readings, guesses) else word
@@ -179,6 +185,30 @@ class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = n
         return Strip.Candidates(
             offered[0]?.text, middle, offered[2]?.text, more = rest.isNotEmpty(), bold = middle == (commits ?: word),
             extra = rest.map { it.text }, grey = greys(word, offered.map { it?.text }),
+        )
+    }
+
+    /**
+     * The strip for a word with a slip in it ("đợy"), or a rare one a slip away from a common one
+     * ("nượn"): the words it may be, the likeliest in the middle ("đợi" | "đợt"), in bold when
+     * Space commits it. A tap puts the word right, so nothing has to be deleted and typed again.
+     * The keys as typed are last of all.
+     */
+    private fun slipped(
+        t: Typist,
+        word: String,
+        commits: String?,
+        slips: List<String>,
+        guesses: List<Guess>,
+        picks: List<Pick>,
+    ): Strip {
+        val all = (listOfNotNull(commits) + slips + guesses.map { it.text } + t.keys()).filter { it != word }.distinct()
+        centre = commits ?: word
+        val right = picks.firstOrNull() ?: all.getOrNull(2)?.let { Pick(it) }
+        offered = listOf(all.getOrNull(1)?.let { Pick(it) }, Pick(all[0]), right)
+        val rest = all.drop(if (right?.emoji == true) 2 else 3)
+        return Strip.Candidates(
+            offered[0]?.text, all[0], right?.text, more = rest.isNotEmpty(), bold = commits != null, extra = rest,
         )
     }
 

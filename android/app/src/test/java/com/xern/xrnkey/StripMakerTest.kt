@@ -535,13 +535,12 @@ class StripMakerTest {
     @Test
     fun aWordTypedWithMarksButNoToneOffersItsTones() {
         TestModels.test().use { m ->
-            // "bieet" shows "biêt", no word without its tone: Space ends it as typed, and the
-            // strip offers its tones ("biết", "biệt": the test model has them alike).
+            // "bieet" shows "biêt", no word without its tone: Space leaves it as shown (it used to
+            // go back to "bieet"), and the strip offers its tones ("biết", "biệt": the test model
+            // has them alike).
             val shown = strip(m, "bieet", before = "Tôi không ").shown
-            assertEquals("bieet", shown.centre)
-            assertTrue(shown.bold)
-            val toned = shown.slots().filter { it != null && (it.startsWith("biết") || it.startsWith("biệt")) }
-            assertTrue(shown.slots().toString(), toned.isNotEmpty() && shown.left in toned)
+            assertFalse(shown.bold)
+            assertTrue(shown.slots().toString(), shown.centre!!.startsWith("biết") || shown.centre!!.startsWith("biệt"))
         }
     }
 

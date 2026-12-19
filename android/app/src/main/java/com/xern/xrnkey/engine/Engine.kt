@@ -25,6 +25,9 @@ class Model private constructor(internal val handle: Long) : AutoCloseable {
     }
 }
 
+/** Builds the core's word tables before the first word that needs them does; any thread may call it. */
+fun warmUpEngine() = Native.warmUp()
+
 /** The models that score words in context; either may be missing. Doesn't own them. */
 class Models(vi: Model?, en: Model?) : AutoCloseable {
     internal val handle = Native.modelsNew(vi?.handle ?: 0L, en?.handle ?: 0L)
@@ -167,6 +170,19 @@ class TypingState(val mode: Int = TELEX) : AutoCloseable {
         val fix = Native.stateFixTypo(handle, context.utf8(), touchX, touchY, level, known)?.text()
         return TypoFix(fix, known[0] != 0)
     }
+
+    /**
+     * The words the one in progress may be with a slip or two in it, the likeliest first, whether
+     * or not Space would take one ("đợy": đợt, đợi). None for a word.
+     */
+    fun typoList(context: List<String>, touchX: FloatArray, touchY: FloatArray, max: Int = 4): List<String> =
+        Native.stateTypoList(handle, context.utf8(), touchX, touchY, max).map { it.text() }
+
+    /**
+     * `word`, which the field already shows, is the word in progress again, as it stands ("việt"
+     * takes a tone key, "test" stays letters). False when no keys make it.
+     */
+    fun openWord(word: String): Boolean = Native.stateOpenWord(handle, word.utf8())
 
     fun reset() = Native.stateReset(handle)
 

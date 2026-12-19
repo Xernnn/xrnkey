@@ -202,6 +202,11 @@ TEST_CASE("corpus: BackSpace deletes one character", "[corpus]") {
     run(XK_MODE_VNI, {{"nguoi72<<", "ngư"}, {"thuo73<", "thu"}});
 }
 
+// An abbreviation's đ after a consonant, in VNI too.
+TEST_CASE("corpus: d9 after a consonant is đ", "[corpus]") {
+    run(XK_MODE_VNI, {{"sd9t ", "sđt "}, {"gd9 ", "gđ "}, {"d9c ", "đc "}, {"sd99 ", "sd9 "}});
+}
+
 TEST_CASE("corpus: capitals follow the keys that typed them", "[corpus]") {
     run(XK_MODE_TELEX, {
         {"As ", "Á "}, {"AAn ", "Ân "}, {"OOng ", "Ông "}, {"HOAF ", "HÒA "},
@@ -230,7 +235,7 @@ TEST_CASE("corpus: uo and uu take the horn the way Vietnamese spells them", "[co
         {"huowng ", "hương "}, {"muaw ", "mưa "}, {"tuoiw ", "tươi "},
         {"uowi ", "ươi "}, {"thuowngf ", "thường "}, {"huwowng ", "hương "},
         // "uo" with no horn is not a Vietnamese vowel, so the tone key stays a letter.
-        {"thuor ", "thuor "},
+        {"thuor ", "thủo "},
     });
 }
 
@@ -467,7 +472,7 @@ TEST_CASE("syllables: stop codas take only sắc or nặng", "[corpus]") {
     CHECK(xk_is_valid_syllable("thich") == 0);
     CHECK(xk_is_valid_syllable("ban") == 1);
     CHECK(xk_is_valid_syllable("bàn") == 1);
-    run(XK_MODE_TELEX, {{"xoot ", "xoot "}, {"tieep ", "tieep "}, {"tieeps ", "tiếp "}});
+    run(XK_MODE_TELEX, {{"xoot ", "xôt "}, {"tieep ", "tiêp "}, {"tieeps ", "tiếp "}});
 }
 
 // After qu the y of quỳnh, quýt, quých is the vowel itself (the u belongs to

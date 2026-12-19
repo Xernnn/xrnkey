@@ -51,6 +51,12 @@ void     xk_state_reset(XKState* state);
  * next one, as if the state had committed it (learned too, with
  * XK_OPT_LEARN). xk_state_reset would forget the words before. */
 void     xk_state_take_word(XKState* state, const char* text);
+/* Make `text`, a word the document already has, the word in progress again, shown exactly as it
+ * stands: from the keys that make it ("việt": "vieejt", so a tone key changes its tone), or, for
+ * letters those keys would change ("test", "of"), as letters. The word before it is dropped and
+ * the context kept. Returns 1, or 0 (no word in progress) when no keys make it. Nothing is
+ * written to the document, also in instant mode. */
+int      xk_state_open_word(XKState* state, const char* text);
 char*    xk_state_get_preedit(XKState* state);
 /* The keys of the word in progress as typed ("aa" while it shows "â"), less
  * those BackSpace took away: deleting a character takes the keys that typed,
@@ -138,6 +144,9 @@ int         xk_lm_id(const XKLm* lm, const char* word);
  * own them; free it before them. */
 typedef struct XKModels XKModels;
 XKModels* xk_models_new(const XKLm* vi, const XKLm* en);
+/* Builds the word tables the engine otherwise builds at the first word that needs them (some 20 ms
+ * on a laptop, longer on a phone). Any thread may call it, also while another types. */
+void      xk_warm_up(void);
 void      xk_models_free(XKModels* models);
 
 /* Personal words: what the owner types, learned on the device only. Counts
@@ -349,6 +358,11 @@ char* xk_state_fix_typo(XKState* state, const char* const* context, int ctx_len,
  * by the models alone (log10), `among` its share among the fixes. */
 char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
                          const float* touch_y, int n_touches, int level, float* lead, float* among);
+/* The words the one in progress may be with a slip or two in it, the likeliest first, whether or
+ * not Space would take one ("đợy": đợt, đợi): for the strip. At most `max` into `out`, each newly
+ * allocated (the caller frees them); returns how many, 0 for a word. */
+int   xk_state_typo_list(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
+                         const float* touch_y, int n_touches, char** out, int max);
 /* The touch keyboard's letter keys, for those fixes: a key's height in key widths (the rows are
  * that far apart; the phone's keys are taller than wide), and where the owner's taps on each
  * letter a..z land on average, as offsets like the touches' (NULL: the centres). */

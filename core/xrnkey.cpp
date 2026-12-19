@@ -18,7 +18,7 @@ static void copy_out(char (&dst)[64], const std::string& src) {
 /* Show the word in progress: preedit, and in instant mode the correction to
  * the text already in the document. */
 static void show_word(XKStateImpl* s, XKResult* r) {
-    std::string display = word_display(s->word, s->opt);
+    std::string display = word_display(s->word, s->opt, s->models);
     copy_out(r->preedit, display);
     if (s->instant_commit) {
         diff_commit(s->committed, display, r);
@@ -96,6 +96,7 @@ static void word_key(XKStateImpl* s, XKResult* r, char c) {
         r->delete_before = deleted;
         return;
     }
+    if (s->word.until_key) s->word.literal = s->word.until_key = false;
     s->word.keys.push_back(c);
     word_replay(s->word, s->mode, s->opt);
     show_word(s, r);
@@ -110,7 +111,7 @@ static void backspace(XKStateImpl* s, XKResult* r) {
      * ("tooi2" BackSpace is "tôi"). */
     const auto has_digit = [](const std::string& k) { return k.find_first_of("0123456789") != std::string::npos; };
     const bool by_digit = s->mode == XK_MODE_TELEX && s->word.literal && has_digit(s->word.keys);
-    word_backspace(s->word, s->mode, s->opt);
+    word_backspace(s->word, s->mode, s->opt, s->models);
     if (by_digit && !s->word.empty() && !has_digit(s->word.keys)) {
         s->word.literal = false;
         word_replay(s->word, s->mode, s->opt);
@@ -148,6 +149,21 @@ void xk_state_take_word(XKState* state, const char* text) {
         xrnkey::context_learn_word(*s, text);
         xrnkey::context_note_word(*s, text);
     }
+}
+
+int xk_state_open_word(XKState* state, const char* text) {
+    if (!state || !text) return 0;
+    auto* s = reinterpret_cast<xrnkey::XKStateImpl*>(state);
+    s->word.clear();
+    s->committed.clear();
+    const std::string word = text;
+    if (word.empty() || !xrnkey::word_open(s->word, word, s->mode, s->opt)) return 0;
+    if (s->word.keys.size() > xrnkey::kMaxWordKeys) {
+        s->word.clear();
+        return 0;
+    }
+    s->committed = word;
+    return 1;
 }
 
 void xk_state_set_instant_commit(XKState* state, int enabled) {
@@ -189,7 +205,7 @@ int xk_state_get_option(XKState* state, int option) {
 char* xk_state_get_preedit(XKState* state) {
     if (!state) return nullptr;
     auto* s = reinterpret_cast<xrnkey::XKStateImpl*>(state);
-    std::string display = xrnkey::word_display(s->word, s->opt);
+    std::string display = xrnkey::word_display(s->word, s->opt, s->models);
     char* out = static_cast<char*>(std::malloc(display.size() + 1));
     if (out) std::strcpy(out, display.c_str());
     return out;
@@ -274,6 +290,7 @@ XKResult xk_process_key(XKState* state, uint32_t keysym, uint32_t modifiers) {
          * "tôi2". */
         if (s->mode == XK_MODE_TELEX && c >= '0' && c <= '9' && !s->word.empty()) {
             s->word.literal = true;
+            s->word.until_key = false;
             xrnkey::word_key(s, &r, c);
             return r;
         }

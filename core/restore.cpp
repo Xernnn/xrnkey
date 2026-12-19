@@ -61,9 +61,13 @@ char ascii_of(char32_t c) {
 }  // namespace
 
 std::string syllable_shape(const std::string& word) {
+    return is_valid_vn_syllable(word) ? letters_shape(word) : "";
+}
+
+std::string letters_shape(const std::string& word) {
     std::u32string letters;
     int tone;
-    if (!syllable_split(word, &letters, &tone) || !syllable_valid(letters, tone)) return "";
+    if (!syllable_split(word, &letters, &tone)) return "";
     std::string out;
     for (char32_t c : letters) {
         const char a = ascii_of(c);
@@ -151,35 +155,23 @@ std::string with_case(const std::string& text, Case cs) {
     return out;
 }
 
-/* Words never "corrected": chat that is no dictionary's but is meant, and laughs of any length
- * ("hahaha", "hjhj", "kaka": two or more of the same "ha", "he", "hi", "ho", "hu", "hj", "ka",
- * "ke"). Space used to make "hehe" "here" and "oke" "one". */
-bool keep_as_typed(const std::string& w) {
-    static const char* const kChat[] = {"ko", "k", "dc", "vs", "ns", "mn", "nx", "ck", "vk", "bt",
-                                        "ny", "cx", "ak", "ok", "oke", "oki", "okie", "okela",
-                                        "okla", "hic", "hix", "hicc", "kkk", "thx", "pls", "plz",
-                                        "lol", "omg", "ntn", "bth", "uk", "ukm", "uhm", "haiz",
-                                        "haizz", "haizzz",
-                                        /* Teen code ending in k for a syllable's final sound:
-                                         * thích, anh, biết, mình, nha, nhé. English would read
-                                         * "thik" as "this" and "ank" as "and". */
-                                        "thik", "ank", "bik", "mik", "nhak", "nhek", "nka",
-                                        "ik", "thjk", "bjk",
-                                        /* Initials and a syllable: bao nhiêu, quan tâm (w for
-                                         * qu). The models read the first letter as a slip and
-                                         * made them "nhiều" and "tâm". */
-                                        "bnhieu", "qtam", "wtam"};
-    for (const char* c : kChat)
-        if (w == c) return true;
-    if (w.size() >= 4 && w.size() % 2 == 0) {
-        static const char* const kLaughs[] = {"ha", "he", "hi", "ho", "hu", "hj", "ka", "ke"};
-        for (const char* l : kLaughs) {
-            bool all = true;
-            for (size_t i = 0; i < w.size() && all; i += 2) all = w[i] == l[0] && w[i + 1] == l[1];
-            if (all) return true;
-        }
+/* A laugh, however long ("hahaha", "ahihi", "hjhj", "kaka", "hahah"): "ha", "he", "hi", "ho", "hu",
+ * "hj", "ka" or "ke" again and again, with a vowel before or its first letter after. */
+bool is_laugh(const std::string& w) {
+    const size_t from = w.size() > 4 && (w[0] == 'a' || w[0] == 'i' || w[0] == 'u') ? 1 : 0;
+    if (w.size() < from + 4) return false;
+    static const char* const kLaughs[] = {"ha", "he", "hi", "ho", "hu", "hj", "ka", "ke"};
+    for (const char* l : kLaughs) {
+        bool all = true;
+        for (size_t i = from; i < w.size() && all; ++i) all = w[i] == l[(i - from) % 2];
+        if (all) return true;
     }
     return false;
+}
+
+/* Words never "corrected": chat's own, and laughs. Space used to make "hehe" "here" and "oke" "one". */
+bool keep_as_typed(const std::string& w) {
+    return is_laugh(w) || (is_ascii_word(w) && slang_find(w));
 }
 
 namespace {
@@ -413,7 +405,7 @@ int xk_state_restore_suggestions(XKState* state, char** out, int max) {
     /* Letters the keys typed as they are: no Telex or VNI mark took effect
      * ("khoong" shows "không"), and no key took one back ("ass" shows "as"). */
     const std::string keys = word_raw(s->word);
-    if (!is_ascii_word(keys) || keys != word_display(s->word, s->opt)) return 0;
+    if (!is_ascii_word(keys) || keys != word_display(s->word, s->opt, s->models)) return 0;
     const auto* models = reinterpret_cast<const XKModels*>(s->models);
     /* The words before, as the state kept them; those at the end that are
      * letters without marks (typed so, or English) are read again together

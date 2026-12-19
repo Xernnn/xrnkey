@@ -47,6 +47,7 @@ static std::vector<std::vector<int>> mark_choices(const Word& w, int digit, bool
     if (digit == 9) {
         int k = free ? 0 : n - 1;
         if (n > 0 && w.letters[static_cast<size_t>(k)].base == 'd') out.push_back({k});
+        else if (abbreviated_d(w)) out.push_back({n - 1});
         return out;
     }
     int first, last;
@@ -131,6 +132,10 @@ void vni_apply_key(Word& w, int i, const Options& o) {
         }
         rec.target = w.letters[static_cast<size_t>(t.back())].key;
         if (t.size() == 2) rec.target2 = w.letters[static_cast<size_t>(t[0])].key;
+        if (digit == 9 && abbreviated_d(w)) {
+            rec.kind = K_MARK;
+            return;
+        }
         if (keep_if_ok(K_MARK)) return;
     }
     for (const std::vector<int>& t : choices) {  /* a66 -> a6, d99 -> d9 */
