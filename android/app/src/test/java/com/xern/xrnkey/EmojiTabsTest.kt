@@ -31,14 +31,17 @@ class EmojiTabsTest {
             for (p in pages.drop(1)) assertTrue("${tab.name} ${p.name}", p.cells.isNotEmpty() && p.sample.isNotEmpty())
         }
         assertEquals(
-            listOf("Classic", "Happy", "Love", "Sad", "Angry", "Surprised", "Hi", "Animals", "Other"),
+            listOf(
+                "Classic", "Happy", "Love", "Hug", "Sad", "Angry", "Unamused", "Nervous", "Surprised",
+                "Shrug", "Dance", "Win", "Hi", "Friends", "Animals", "Sleep", "Other",
+            ),
             Emoticons.pages.map { it.name },
         )
         assertEquals(
-            listOf(36, 34, 34, 32, 32, 32, 34, 36, 34),
+            listOf(142, 113, 85, 48, 106, 113, 85, 86, 117, 53, 73, 77, 87, 50, 143, 47, 161),
             Emoticons.pages.map { it.items.size },
         )
-        assertEquals(304, Emoticons.list.size)
+        assertEquals(1586, Emoticons.list.size)
         // Each kaomoji page is named on the bar by one of its own faces.
         for (p in Emoticons.pages) assertTrue(p.name, p.sample in p.items)
         assertTrue(listOf(":v", "=))", ":))", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻").all { it in Emoticons.list })

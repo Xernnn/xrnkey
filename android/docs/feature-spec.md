@@ -1194,21 +1194,30 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   best first. Back closes the search.
 - **Backspace** on the category bar deletes before the cursor in the app, one grapheme at a
   time, so a whole emoji goes at once.
-- **Kaomoji tab**: 304 text emoticons and kaomoji, 4 to a row, each shrunk to fit its cell, in
-  nine pages by feeling, each named on the bar by a face from it. A hand-written list, part of
-  the project (`keyboard/Emoticons.kt`).
+- **Kaomoji tab**: 1,586 text emoticons and kaomoji, 4 to a row (8 on a phone on its side), each
+  shrunk to fit its cell and never under 8 sp, in seventeen pages by feeling, each named on the bar
+  by a face from it. A hand-written list, part of the project (`keyboard/Emoticons.kt`), covering
+  the kinds Laban Key's tab has (about 1,000 faces) without copying its data.
 
   | Page | Bar | Faces |
   |---|---|---|
-  | Classic (`:v`, `=))`, `^^`…) | `:-)` | 36 |
-  | Happy | `(^▽^)` | 34 |
-  | Love and shy | `(♡‿♡)` | 34 |
-  | Sad | `(T_T)` | 32 |
-  | Angry | ``(`Д´)`` | 32 |
-  | Surprised and confused | `(⊙_⊙)` | 32 |
-  | Greetings and cheering | `(^o^)/` | 34 |
-  | Animals | `ʕ•ᴥ•ʔ` | 36 |
-  | Actions and other | `(っ˘ω˘ς)` | 34 |
+  | Classic (`:v`, `=))`, `^^`…) | `:-)` | 142 |
+  | Happy | `(^▽^)` | 113 |
+  | Love and shy | `(♡‿♡)` | 85 |
+  | Hugs | `(っ^_^)っ` | 48 |
+  | Sad | `(T_T)` | 106 |
+  | Angry | ``(`Д´)`` | 113 |
+  | Unamused and tired of it | `(￣ー￣)` | 85 |
+  | Nervous and embarrassed | `(•﹏•)` | 86 |
+  | Surprised and confused | `(⊙_⊙)` | 117 |
+  | Shrugs | `¯\_(ツ)_/¯` | 53 |
+  | Dancing and music | `ƪ(˘⌣˘)ʃ` | 73 |
+  | Cheering and thumbs up | `(•̀ᴗ•́)و` | 77 |
+  | Greetings and goodbyes | `(^o^)/` | 87 |
+  | Two or more together | `(^_^)人(^_^)` | 50 |
+  | Animals | `ʕ•ᴥ•ʔ` | 143 |
+  | Asleep | `(-_-) zzz` | 47 |
+  | Actions and other | `(っ˘ω˘ς)` | 161 |
 
 - **Symbols tab**: 528 Unicode symbols, 8 to a row, in eight pages named on the bar by a symbol
   from each, as Laban Key's (`keyboard/Symbols.kt`).
@@ -1881,6 +1890,7 @@ The owner answered the spec's open questions:
    Backspace right after undoes the fix.
 5. **The emoji, `:-)` and `Ω` tabs stay.** Fancy text comes later. The sticker tab is left out.
    (2026-11-24: the kaomoji were "not enough". The `:-)` and `Ω` tabs now hold what Laban Key's
-   do, and the `Aa` tab came, all with their own recents.)
+   do, and the `Aa` tab came, all with their own recents. 2026-12-20: still not enough, at 304;
+   now 1,586.)
 
 No questions are open.

@@ -14,6 +14,7 @@ import com.xern.xrnkey.ime.EmojiMemory
 import com.xern.xrnkey.keyboard.EmojiGrid
 import com.xern.xrnkey.keyboard.EmojiPanelView
 import com.xern.xrnkey.keyboard.EmojiTab
+import com.xern.xrnkey.keyboard.Emoticons
 import com.xern.xrnkey.keyboard.Palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -319,7 +320,10 @@ class EmojiPanelTest {
         assertEquals(EmojiTab.EMOTICONS, p.tab)
         assertEquals(270f, p.cellWidth(), 0f)  // kaomoji are wide: four to a row
         assertEquals(
-            listOf("", ":-)", "(^▽^)", "(♡‿♡)", "(T_T)", "(`Д´)", "(⊙_⊙)", "(^o^)/", "ʕ•ᴥ•ʔ", "(っ˘ω˘ς)"),
+            listOf(
+                "", ":-)", "(^▽^)", "(♡‿♡)", "(っ^_^)っ", "(T_T)", "(`Д´)", "(￣ー￣)", "(•﹏•)", "(⊙_⊙)", "¯\\_(ツ)_/¯",
+                "ƪ(˘⌣˘)ʃ", "(•̀ᴗ•́)و", "(^o^)/", "(^_^)人(^_^)", "ʕ•ᴥ•ʔ", "(-_-) zzz", "(っ˘ω˘ς)",
+            ),
             p.pages.map { it.sample },
         )
         assertEquals(EmojiGrid.SMILEYS, p.page)  // no kaomoji recents yet: the first faces
@@ -473,6 +477,25 @@ class EmojiPanelTest {
             }
         }
         assertEquals(emptyList<String>(), coloured)
+    }
+
+    /** Every face is still big enough to read once it is made to fit its cell. */
+    @Test
+    fun everyFaceIsReadableInItsCell() {
+        val res = RuntimeEnvironment.getApplication().resources
+        val paint = android.graphics.Paint().apply { typeface = res.getFont(R.font.misans_vf); textSize = 17f }
+        val room = 432f / EmojiGrid.columns(EmojiTab.EMOTICONS) - 12
+        val small = Emoticons.list.map { it to minOf(17f, 17 * room / paint.measureText(it)) }.filter { it.second < 8 }
+        assertEquals(emptyList<String>(), small.sortedBy { it.second }.map { (s, size) -> "$s %.1f".format(java.util.Locale.ROOT, size) })
+    }
+
+    /** Every face and symbol listed can be drawn, so each page shows all it lists (none is an empty box). */
+    @Test
+    fun theTextTabsShowAllTheyList() {
+        val paint = android.graphics.Paint().apply { typeface = RuntimeEnvironment.getApplication().resources.getFont(R.font.misans_vf) }
+        val missing = listOf(EmojiTab.EMOTICONS, EmojiTab.SYMBOLS, EmojiTab.LETTERS).flatMap { EmojiGrid.textPages(it) }.flatMap { it.items }
+            .filter { s -> s.codePoints().toArray().any { !Character.isWhitespace(it) && !paint.hasGlyph(String(Character.toChars(it))) } }
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test
