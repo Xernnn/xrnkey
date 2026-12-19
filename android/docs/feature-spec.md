@@ -131,8 +131,8 @@ With a number row as tall as the others, each letter row sat 9 to 19 px lower th
 and taps on the top of a key typed the row above it.
 
 1. **Strip or tool row**, one row high (see "The strip" and "The tool row").
-2. **Number row**: `1 2 3 4 5 6 7 8 9 0`, always shown in portrait. In landscape it follows the
-   "Number row" setting (on, off or auto, where auto hides it in landscape). Swiped left it shows
+2. **Number row**: `1 2 3 4 5 6 7 8 9 0`, in portrait. A phone on its side never has it,
+   whatever its setting, as on Laban Key (see "On its side"). Swiped left it shows
    ten emoticons (the emoticon tab's first ten, `:) :)) =)) :D :v ;) :( :(( :'( :P`), each typed
    whole; swiped right, the digits again.
 3. **Letters**: QWERTY.
@@ -237,15 +237,22 @@ keyboard's hide button.
   word, a number (`1␠␠` → `1. `) or closing punctuation, and never in password, URL or email
   fields.
 - **Comma**: types `,`, which ends the word like Space does, without a space. **Holding the
-  comma** opens a T-shaped menu over it: the language in use under the finger (underlined), the
-  other of VI and EN a key to its right (from Japanese, the last of them in use), ⌨ a key to
-  its left, and the other languages stacked above the middle (JA, then あ). JA (Japanese on
-  QWERTY) and あ (Japanese on the 12-key pad) are there only when the APK has the Japanese
-  dictionary; without them the menu is the T's bar alone. Slide to a choice and lift: ⌨ opens
-  Android's keyboard menu, a language switches the keyboard to it (see "The English keyboard"
-  and "The Japanese keyboard"); the space bar names the one in use, and it stays chosen.
-  Lifting where it opened changes nothing, so a hold, a slide right and a lift switches between
-  Vietnamese and English. The T moves to stay inside the keyboard.
+  comma** opens a T-shaped menu over it. The language in use isn't in it. Under the finger is the
+  one to change to: English from Vietnamese, else Vietnamese, so a hold and a lift changes it.
+  JA (Japanese on QWERTY) is above it, あ (Japanese on the 12-key pad) to its right and ⌨ to its
+  left; with one of the two Japanese ones in use, English has its place. Both are there only when
+  the APK has the Japanese dictionary; without them the menu is ⌨ and the middle. Slide to a
+  choice and lift: ⌨ opens Android's keyboard menu, a language switches the keyboard to it (see
+  "The English keyboard" and "The Japanese keyboard"); the space bar names the one in use, and it
+  stays chosen. The T moves to stay inside the keyboard.
+
+  | In use | Under the finger | Above | Right |
+  |---|---|---|---|
+  | VI | EN | JA | あ |
+  | EN | VI | JA | あ |
+  | JA | VI | EN | あ |
+  | あ | VI | JA | EN |
+
 - **Full stop**: types `.` and ends the word. **Holding it** gives the common punctuation,
   `, ? ! ' " : - ; ( ) / @ & % + #`, the comma under the finger, as on the reference.
 - **Enter**: ends the word, then sends the field's action or a new line. The new line goes in as
@@ -254,6 +261,23 @@ keyboard's hide button.
   "hhello"). A field with no text of its own (a terminal) still gets the key.
 - **`?123`**: opens the symbols layout.
 - **Rotate or resize**: the layout is never full-screen in landscape (no extract mode).
+
+### On its side
+
+A phone held sideways has Laban Key's landscape layout, measured on the owner's phone
+(2400 × 1080 px, 2.5 px a dp), so the field stays in view over the keys:
+
+- **Four rows of 117 px** (46.7 dp) with 10 px over and under them, and the 44 dp strip: 596 px,
+  a little over half the screen's height. The Height setting scales the rows, which never take
+  more than half the screen. (They had the upright 61.2 dp and the number row: 836 px, and the
+  field being typed in was behind them.)
+- **The letters' and symbols' rows part in two for the thumbs**, with a gap a quarter of the width
+  before the first key past the middle; the space bar spans it. A tap in the gap types the key
+  beside it. The number pad and the 12-key pad stay whole.
+- **No number row**: the digits are small on the top letters and typed by holding them.
+- The panels are as tall as the keys. The emoji panel's tab row and bar are 44 dp and its grid
+  shows two rows and the top of the third, 8 to a row, the kaomoji too.
+- A tablet (600 dp or more on its short side) keeps the upright layout both ways.
 
 Fields change the keyboard:
 
@@ -693,8 +717,8 @@ is JA). Password, email and URL fields get plain QWERTY letters, and number fiel
   shown, as the space bar's slide does; ▶ at the end of a reading stays put (it ends a toggle).
   After Space (変換) they move the focus between the phrases instead, both ways.
 - **?123** opens the number pad below. **🌐** opens the comma's menu at once (its T a cell to
-  the right, so ⌨ is over 🌐): slide to a choice and lift, or tap 🌐 and the menu stays open
-  for a tap to choose; a tap elsewhere closes it.
+  the right, so ⌨ is over 🌐): slide to a choice and lift, hold 🌐 and lift for Vietnamese, or
+  tap it and the menu stays open for a tap to choose; a tap elsewhere closes it.
 - **The number pad**, as Gboard's (Google Japanese Input's 12-key numbers): the same grid and
   side keys, with the digits where the kana are:
 
@@ -1170,21 +1194,30 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   best first. Back closes the search.
 - **Backspace** on the category bar deletes before the cursor in the app, one grapheme at a
   time, so a whole emoji goes at once.
-- **Kaomoji tab**: 304 text emoticons and kaomoji, 4 to a row, each shrunk to fit its cell, in
-  nine pages by feeling, each named on the bar by a face from it. A hand-written list, part of
-  the project (`keyboard/Emoticons.kt`).
+- **Kaomoji tab**: 1,586 text emoticons and kaomoji, 4 to a row (8 on a phone on its side), each
+  shrunk to fit its cell and never under 8 sp, in seventeen pages by feeling, each named on the bar
+  by a face from it. A hand-written list, part of the project (`keyboard/Emoticons.kt`), covering
+  the kinds Laban Key's tab has (about 1,000 faces) without copying its data.
 
   | Page | Bar | Faces |
   |---|---|---|
-  | Classic (`:v`, `=))`, `^^`…) | `:-)` | 36 |
-  | Happy | `(^▽^)` | 34 |
-  | Love and shy | `(♡‿♡)` | 34 |
-  | Sad | `(T_T)` | 32 |
-  | Angry | ``(`Д´)`` | 32 |
-  | Surprised and confused | `(⊙_⊙)` | 32 |
-  | Greetings and cheering | `(^o^)/` | 34 |
-  | Animals | `ʕ•ᴥ•ʔ` | 36 |
-  | Actions and other | `(っ˘ω˘ς)` | 34 |
+  | Classic (`:v`, `=))`, `^^`…) | `:-)` | 142 |
+  | Happy | `(^▽^)` | 113 |
+  | Love and shy | `(♡‿♡)` | 85 |
+  | Hugs | `(っ^_^)っ` | 48 |
+  | Sad | `(T_T)` | 106 |
+  | Angry | ``(`Д´)`` | 113 |
+  | Unamused and tired of it | `(￣ー￣)` | 85 |
+  | Nervous and embarrassed | `(•﹏•)` | 86 |
+  | Surprised and confused | `(⊙_⊙)` | 117 |
+  | Shrugs | `¯\_(ツ)_/¯` | 53 |
+  | Dancing and music | `ƪ(˘⌣˘)ʃ` | 73 |
+  | Cheering and thumbs up | `(•̀ᴗ•́)و` | 77 |
+  | Greetings and goodbyes | `(^o^)/` | 87 |
+  | Two or more together | `(^_^)人(^_^)` | 50 |
+  | Animals | `ʕ•ᴥ•ʔ` | 143 |
+  | Asleep | `(-_-) zzz` | 47 |
+  | Actions and other | `(っ˘ω˘ς)` | 161 |
 
 - **Symbols tab**: 528 Unicode symbols, 8 to a row, in eight pages named on the bar by a symbol
   from each, as Laban Key's (`keyboard/Symbols.kt`).
@@ -1324,7 +1357,7 @@ opens on the settings list.
 | | Keep non-Vietnamese words as typed | on |
 | | Double space for full stop | on |
 | | Look-back | on |
-| Keys | Number row: on / off / auto | auto |
+| Keys | Number row (upright; a tablet's also has on / off / auto for its side) | on |
 | | Long-press top row for digits | on |
 | | Key-press popup | on |
 | | Long-press delay | 400 ms |
@@ -1857,6 +1890,7 @@ The owner answered the spec's open questions:
    Backspace right after undoes the fix.
 5. **The emoji, `:-)` and `Ω` tabs stay.** Fancy text comes later. The sticker tab is left out.
    (2026-11-24: the kaomoji were "not enough". The `:-)` and `Ω` tabs now hold what Laban Key's
-   do, and the `Aa` tab came, all with their own recents.)
+   do, and the `Aa` tab came, all with their own recents. 2026-12-20: still not enough, at 304;
+   now 1,586.)
 
 No questions are open.

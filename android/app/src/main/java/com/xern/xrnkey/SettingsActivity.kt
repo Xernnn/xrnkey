@@ -581,8 +581,13 @@ class SettingsActivity : ComponentActivity() {
                 Choice("Height", Options.HEIGHT_CHOICES.map { "$it%" }, Options.HEIGHT_CHOICES.indexOf(o.height)) {
                     set(o.copy(height = Options.HEIGHT_CHOICES[it]))
                 }
-                val rows = listOf("auto", "on", "off")
-                Choice("Number row", listOf("Auto", "On", "Off"), rows.indexOf(o.numberRow)) { set(o.copy(numberRow = rows[it])) }
+                // On a phone Auto and On are one: on its side there is never room for the row.
+                if (resources.configuration.smallestScreenWidthDp < 600) {
+                    Toggle("Number row", o.numberRow != "off") { set(o.copy(numberRow = if (it) "auto" else "off")) }
+                } else {
+                    val rows = listOf("auto", "on", "off")
+                    Choice("Number row", listOf("Auto", "On", "Off"), rows.indexOf(o.numberRow)) { set(o.copy(numberRow = rows[it])) }
+                }
                 // Portrait only; the side is kept while it is off.
                 val hand = if (!o.oneHanded) 0 else if (o.oneHandSide == "left") 1 else 2
                 Choice("One-handed", listOf("Off", "Left", "Right"), hand) {

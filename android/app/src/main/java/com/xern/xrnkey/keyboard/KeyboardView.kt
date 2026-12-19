@@ -118,9 +118,9 @@ class KeyboardView(context: Context) : View(context) {
     /** Sliding along the space bar moves the cursor. */
     var spaceSwipe = true
     /**
-     * Holding the comma opens a T-shaped menu to slide to ([menuForms]): the language in use
-     * under the finger, the other of Vietnamese and English to its right, ⌨ (Android's keyboard
-     * menu) to its left, and the rest of [languages] above it.
+     * Holding the comma opens a T-shaped menu to slide to ([menuForms]): the language to change
+     * to under the finger, ⌨ (Android's keyboard menu) to its left, and the rest of [languages]
+     * to its right and above it.
      */
     var commaHold = true
 
@@ -129,13 +129,9 @@ class KeyboardView(context: Context) : View(context) {
         set(value) {
             if (field != value) {
                 field = value
-                if (value == "vi" || value == "en") latin = value
                 relayout()
             }
         }
-
-    /** The last of Vietnamese and English in use: the one the menu offers back from Japanese. */
-    private var latin = "vi"
 
     /** The languages the comma's menu offers, in its order. */
     var languages = listOf("vi", "en")
@@ -170,9 +166,30 @@ class KeyboardView(context: Context) : View(context) {
      * and 7 px under the last. A number row as tall as the others put each letter row 9 to 19 px
      * lower than thumbs used to Laban Key reach for: the top of "e" typed "3", of "s" "w".
      */
-    private val rowHeight get() = 61.2f * rowScale
+    private val rowHeight get() = if (sideways) 46.7f * sidewaysScale else 61.2f * rowScale
     private val numberRowHeight get() = 52.4f * rowScale
-    private val bottomGap get() = 2.8f * rowScale
+    private val bottomGap get() = if (sideways) 4 * sidewaysScale else 2.8f * rowScale
+
+    /**
+     * A phone on its side, laid out as Laban Key's: four rows of 117 px with 10 over and under
+     * them, 596 px with the strip of the screen's 1,080, and the rows split in two for the thumbs
+     * ([splitGap]). At the upright rows' height the keyboard covered the field being typed in.
+     */
+    private val sideways = resources.configuration.isSideways
+    private val topGap get() = if (sideways) 4 * sidewaysScale else 0f
+
+    /** The Height setting on a phone on its side: the keys never take more than half the screen. */
+    private val sidewaysScale: Float
+        get() {
+            val usual = SIDEWAYS_KEYS * heightPercent / 100f
+            return dp * minOf(usual, resources.configuration.screenHeightDp * 0.5f).coerceAtLeast(SIDEWAYS_KEYS * 0.7f) / SIDEWAYS_KEYS
+        }
+
+    /** The gap between the two halves of the letters' and symbols' rows: a quarter of the width. */
+    private val splitGap get() = if (sideways && !page.isPad && !page.isFlick && page != Page.NUMPAD) width / 4f else 0f
+
+    /** A key one wide: a tenth of the width the keys share. */
+    private val unit get() = (width - splitGap) / 10f
     private val font: Typeface = try {
         resources.getFont(R.font.misans_vf)
     } catch (e: Exception) {
@@ -201,7 +218,7 @@ class KeyboardView(context: Context) : View(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = (stripHeight + gridRows(keyRows()).sum() + bottomGap).toInt()
+        val h = (stripHeight + topGap + gridRows(keyRows()).sum() + bottomGap).toInt()
         setMeasuredDimension(w, h)
     }
 
@@ -213,23 +230,36 @@ class KeyboardView(context: Context) : View(context) {
         // Every page has the strip, a field's pad too: the keys share the letters' room, so a
         // pad's keys are no bigger than the symbols' number pad's (as on Laban Key). A pad
         // spread over the strip's height too had keys 86 dp tall to the letters' 61.
-        val first = stripHeight
+        // The gap over the first row is its keys'.
+        val first = stripHeight + topGap
         val room = height - first
         // The letters and the symbols have Laban Key's grid; the pads share the height equally.
         val grid = !page.isPad && !page.isFlick && rows.size == keyRows()
         val nominal = if (grid) gridRows(rows.size) else FloatArray(rows.size) { 1f }
         val fit = room / (nominal.sum() + if (grid) bottomGap else 0f)
         val out = ArrayList<Hit>()
-        val unit = w / 10f
+        val unit = unit
+        val gap = splitGap
         var top = first
         rows.forEachIndexed { r, row ->
             var x = row.inset * unit
             val rowH = nominal[r] * fit
             // The gap under the last row is still its key's.
             val bottom = if (r == rows.size - 1) first + room else top + rowH
+            // The halves part before the first key that starts past the middle; the space bar, over
+            // the middle, takes the gap.
+            var parted = gap == 0f
             for (k in row.keys) {
-                out += Hit(k, RectF(x, top, x + k.width * unit, bottom), RectF(x, top, x + k.width * unit, top + rowH))
-                x += k.width * unit
+                var keyW = k.width * unit
+                if (!parted && k.kind == KeyKind.SPACE) {
+                    keyW += gap
+                    parted = true
+                } else if (!parted && x >= 4.99f * unit) {
+                    x += gap
+                    parted = true
+                }
+                out += Hit(k, RectF(x, if (r == 0) stripHeight else top, x + keyW, bottom), RectF(x, top, x + keyW, top + rowH))
+                x += keyW
             }
             top += rowH
         }
@@ -318,12 +348,12 @@ class KeyboardView(context: Context) : View(context) {
         val n = forms.size
         val columns = PopupGrid.columns(n)
         val rows = PopupGrid.rows(n)
-        val cw = width / 10f
+        val cw = unit
         val ch = minOf(h.rect.height(), 44 * dp)
         val home = PopupGrid.home(n, h.rect.left, h.rect.right, cw, width.toFloat())
         val left = (h.rect.left - home * cw).coerceIn(0f, maxOf(0f, width - columns * cw))
         val top = (h.rect.centerY() - ch / 2 - (rows - 1) * ch).coerceIn(0f, maxOf(0f, height - rows * ch))
-        val cells = if (menu) menuCells(h, n, cw, ch) else PopupGrid.cells(n, home).map { (c, r) ->
+        val cells = if (menu) menuCells(h, cw, ch) else PopupGrid.cells(n, home).map { (c, r) ->
             val x = left + c * cw
             val y = top + (rows - 1 - r) * ch
             RectF(x, y, x + cw, y + ch)
@@ -333,43 +363,47 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     /**
-     * The comma's menu as a T over the key: the first cell over it, the second to its right, the
-     * third to its left, the rest stacked above the first. The whole T moves to stay inside the
-     * keyboard (🌐 is at its left edge); the finger still starts on the first cell.
+     * The comma's menu as a T over the key: the middle over it, ⌨ to its left, the others to its
+     * right and above it, each where [menu] has it. The whole T moves to stay inside the keyboard
+     * (🌐 is at its left edge); the finger still starts on the middle.
      */
-    private fun menuCells(h: Hit, n: Int, cw: Float, ch: Float): List<RectF> {
-        val up = maxOf(0, n - 3)
-        val x = (h.rect.centerX() - cw / 2).coerceIn(if (n > 2) cw else 0f, maxOf(0f, width - (if (n > 1) 2 else 1) * cw))
-        val y = (h.rect.centerY() - ch / 2).coerceIn(up * ch, maxOf(up * ch, height - ch))
-        return List(n) { i ->
-            when (i) {
-                0 -> RectF(x, y, x + cw, y + ch)
-                1 -> RectF(x + cw, y, x + 2 * cw, y + ch)
-                2 -> RectF(x - cw, y, x, y + ch)
-                else -> RectF(x, y - (i - 2) * ch, x + cw, y - (i - 3) * ch)
-            }
+    private fun menuCells(h: Hit, cw: Float, ch: Float): List<RectF> {
+        val x = (h.rect.centerX() - cw / 2).coerceIn(cw, maxOf(cw, width - 2 * cw))
+        val y = (h.rect.centerY() - ch / 2).coerceIn(ch, maxOf(ch, height - ch))
+        return menu().map { (_, at) ->
+            val left = x + at.first * cw
+            val top = y + at.second * ch
+            RectF(left, top, left + cw, top + ch)
         }
     }
 
     /**
-     * What the comma's menu offers, in [menuCells]' order: the language in use, the other of
-     * Vietnamese and English (the last of them in use, from Japanese), ⌨, then the rest of
-     * [languages] in their order. The language in use is under the finger, so a lift there
-     * changes nothing, and a slide right switches between Vietnamese and English.
+     * What the comma's menu offers and where, in cells from the middle (right and down). The
+     * language in use isn't offered: the space bar names it. The middle is the one to change to,
+     * so a hold and a lift goes back to Vietnamese, or from Vietnamese to English. JA is above it
+     * and あ to its right; where one of those is in use, the other of Vietnamese and English has
+     * its place.
      */
-    fun menuForms(): List<String> {
-        val other = if (language == "vi") "en" else if (language == "en") "vi" else latin
-        val rest = languages.filter { it != language && it != other }
-        fun label(code: String) = LANGUAGE_LABELS[code] ?: code
-        return listOf(label(language), label(other), KEYBOARD_MENU) + rest.map(::label)
+    private fun menu(): List<Pair<String, Pair<Int, Int>>> {
+        val middle = if (language == "vi") "en" else "vi"
+        val places = linkedMapOf(Options.FLICK to (1 to 0), "ja" to (0 to -1))
+        val out = arrayListOf(middle to (0 to 0))
+        for ((code, at) in places) {
+            val offered = if (code == language) "en" else code
+            if (offered in languages) out += offered to at
+        }
+        return out.map { (code, at) -> (LANGUAGE_LABELS[code] ?: code) to at } + (KEYBOARD_MENU to (-1 to 0))
     }
+
+    /** The menu's choices, the middle one first. */
+    fun menuForms(): List<String> = menu().map { it.first }
 
     private fun drawPopup(canvas: Canvas, p: Popup) {
         fill.color = palette.preview
         if (p.menu) {
-            // The T: its bar (the first three cells) and its stem (the first and those above).
-            val bar = p.cells.take(3)
-            val stem = listOf(p.cells[0]) + p.cells.drop(3)
+            // The T: its bar (the cells beside the middle) and its stem (the one above it).
+            val bar = p.cells.filter { it.top == p.cells[0].top }
+            val stem = p.cells.filter { it.left == p.cells[0].left }
             for (part in listOf(bar, stem)) {
                 canvas.drawRoundRect(RectF(part.minOf { it.left }, part.minOf { it.top }, part.maxOf { it.right }, part.maxOf { it.bottom }), 10 * dp, 10 * dp, fill)
             }
@@ -386,14 +420,7 @@ class KeyboardView(context: Context) : View(context) {
             val color = if (i == popupChoice) palette.onAccent else palette.glyph
             when {
                 p.menu && v == KEYBOARD_MENU -> drawKeyboardIcon(canvas, r.centerX(), r.centerY(), 9 * dp, color)
-                p.menu -> {
-                    drawLabel(canvas, v, r.centerX(), r.centerY(), 17 * sp, color)
-                    // The language in use: a short bar under it.
-                    if (v == LANGUAGE_LABELS[language]) {
-                        stroke(color, 2 * dp)
-                        canvas.drawLine(r.centerX() - 7 * dp, r.bottom - 7 * dp, r.centerX() + 7 * dp, r.bottom - 7 * dp, line)
-                    }
-                }
+                p.menu -> drawLabel(canvas, v, r.centerX(), r.centerY(), 17 * sp, color)
                 else -> drawLabel(canvas, v, r.centerX(), r.centerY(), 24 * sp, color)
             }
         }
@@ -419,15 +446,15 @@ class KeyboardView(context: Context) : View(context) {
 
     /** Letters as large as Laban Key's (their "o" is 41 px tall at 2.5 px a dp, ours 30 sp). */
     private fun textSize(k: Key): Float = when {
-        page.isPad && k.kind == KeyKind.CHAR -> if (k.label.length > 1) 24 * sp else 36 * sp
+        page.isPad && k.kind == KeyKind.CHAR -> if (k.label.length > 1 || sideways) 24 * sp else 36 * sp
         page.isPad -> 20 * sp
         else -> keyTextSize(k)
     }
 
     private fun keyTextSize(k: Key): Float = when (k.kind) {
-        KeyKind.CHAR -> if (k.label.length > 1) 19 * sp else 30 * sp
-        KeyKind.COMMA, KeyKind.PERIOD -> 32 * sp
-        else -> 18 * sp
+        KeyKind.CHAR -> if (k.label.length > 1) 19 * sp else if (sideways) 24 * sp else 30 * sp
+        KeyKind.COMMA, KeyKind.PERIOD -> if (sideways) 25 * sp else 32 * sp
+        else -> if (sideways) 16 * sp else 18 * sp
     }
 
     /**
@@ -507,7 +534,14 @@ class KeyboardView(context: Context) : View(context) {
         }
         when (k.kind) {
             KeyKind.BLANK -> Unit
-            KeyKind.CHAR -> drawLabel(canvas, k.label, cx, cy, textSize(k), palette.glyph)
+            KeyKind.CHAR -> {
+                drawLabel(canvas, k.label, cx, cy, textSize(k), palette.glyph)
+                // On its side the keyboard has no number row: the digit each top letter types held.
+                val held = k.hold
+                if (sideways && page == Page.LETTERS && held?.singleOrNull()?.isDigit() == true && !k.label.first().isDigit()) {
+                    drawLabel(canvas, held, cx + 22 * dp, cy - 11.5f * dp, 10 * sp, palette.dim)
+                }
+            }
             KeyKind.SYMBOLS, KeyKind.MORE_SYMBOLS, KeyKind.LETTERS ->
                 drawLabel(canvas, k.label, cx, cy, textSize(k), palette.glyph)
             KeyKind.COMMA -> {
@@ -1017,10 +1051,13 @@ class KeyboardView(context: Context) : View(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     /** How far a finger must slide before a key gives way to the one under it: 0.4 of a key. */
-    private val slideAway get() = 0.4f * width / 10f
+    private val slideAway get() = 0.4f * unit
 
     /** How far a finger must slide along the space bar before it moves the cursor: half a key. */
-    private val spaceSlide get() = maxOf(slop.toFloat(), 0.5f * width / 10f)
+    private val spaceSlide get() = maxOf(slop.toFloat(), 0.5f * unit)
+
+    /** When the pressed key went down. */
+    private var pressedAt = 0L
 
     /** Where the pressed key's finger is now (where a popup opens around). */
     private var fingerX = 0f
@@ -1044,8 +1081,8 @@ class KeyboardView(context: Context) : View(context) {
     private var menuFinger = false
 
     /** How far a finger must slide to swipe: from Backspace, and along the number row. */
-    private val deleteSwipe get() = 1.5f * width / 10f
-    private val rowSwipe get() = 2f * width / 10f
+    private val deleteSwipe get() = 1.5f * unit
+    private val rowSwipe get() = 2f * unit
 
     private val hold = Runnable {
         val h = pressed ?: return@Runnable
@@ -1296,6 +1333,7 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun press(h: Hit?, pointer: Int, x: Float = 0f, y: Float = 0f) {
         pressed = h
+        pressedAt = SystemClock.uptimeMillis()
         pressedPointer = pointer
         holdFired = false
         anchorX = x
@@ -1342,8 +1380,8 @@ class KeyboardView(context: Context) : View(context) {
                 sliding = false
                 listener?.onCursorEnd()
             }
-            // 🌐 lifted where its menu opened: the menu stays, for a tap to choose.
-            shown != null && act && h?.key?.kind == KeyKind.GLOBE && popupChoice == 0 -> {
+            // 🌐 tapped: the menu stays, for a tap to choose. Held, it is as the comma's.
+            shown != null && act && h?.key?.kind == KeyKind.GLOBE && popupChoice == 0 && SystemClock.uptimeMillis() - pressedAt < holdMillis -> {
                 popup = shown
                 menuOpen = true
             }
@@ -1370,7 +1408,11 @@ class KeyboardView(context: Context) : View(context) {
         val x = if (down) anchorX else fingerX
         val y = if (down) anchorY else fingerY
         toggleKey = null
-        listener?.onLetter(k.label, (x - r.centerX()) / r.width(), (y - r.centerY()) / r.height(), r.height() / r.width())
+        var dx = (x - r.centerX()) / r.width()
+        // In the gap between the halves: at the key's edge. A whole key off is where its neighbour
+        // would be on an unbroken row, and the models would take the tap for that one.
+        if (splitGap > 0f) dx = dx.coerceIn(-0.5f, 0.5f)
+        listener?.onLetter(k.label, dx, (y - r.centerY()) / r.height(), r.height() / r.width())
         if (shift == Shift.ONCE) shift = Shift.OFF
         return true
     }
@@ -1673,6 +1715,9 @@ class KeyboardView(context: Context) : View(context) {
     companion object {
         /** The comma menu's first choice: Android's keyboard menu (drawn as a keyboard). */
         const val KEYBOARD_MENU = "⌨"
+
+        /** The keys' height on a phone on its side, in dp: four rows of 46.7, 4 over and under them. */
+        const val SIDEWAYS_KEYS = 194.8f
 
         /** The comma menu's label of each language. */
         val LANGUAGE_LABELS = mapOf("vi" to "VI", "en" to "EN", "ja" to "JA", Options.FLICK to "あ")

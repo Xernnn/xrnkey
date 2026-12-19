@@ -328,10 +328,20 @@ class SettingsPagesTest {
         assertEquals("left", Options.load(prefs()).oneHandSide)
         rule.onNodeWithText("Right").performClick()
         assertEquals("right", Options.load(prefs()).oneHandSide)
-        // The second "Off": the number row's comes first.
-        rule.onAllNodesWithText("Off")[1].performClick()
+        rule.onNodeWithText("Off").performClick()
         assertFalse(Options.load(prefs()).oneHanded)
         assertEquals("right", Options.load(prefs()).oneHandSide)
+    }
+
+    /** On a phone the number row is on or off: on its side there is never room for it. */
+    @Test
+    fun theNumberRowIsASwitchOnAPhone() {
+        rule.onNodeWithText("Keyboard").performClick()
+        rule.onNodeWithText("Auto").assertDoesNotExist()
+        rule.onNodeWithTag("Number row").performScrollTo().assertIsOn().performClick()
+        assertEquals("off", Options.load(prefs()).numberRow)
+        rule.onNodeWithTag("Number row").assertIsOff().performClick()
+        assertEquals("auto", Options.load(prefs()).numberRow)
     }
 
     @Test
