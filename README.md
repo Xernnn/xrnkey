@@ -19,8 +19,10 @@ drives an Android keyboard (Vietnamese, English and Japanese) in `android/`: see
   and the word is corrected in place, so there is no underlined preedit, and the app sees the text
   as it is typed. Used only where the app's surrounding text makes it safe;
   terminals and apps without surrounding text keep the classic preedit (TROUBLESHOOTING.md §8)
-- **English passes through** — a word that cannot be Vietnamese, or a common English word that is
-  not a Vietnamese syllable (`terms`, not `tém`), is left as typed
+- **English passes through** — a word that cannot be Vietnamese, or a common English word or
+  loanword that is not a Vietnamese syllable (`terms`, not `tém`; `wifi`, not `wìi`), is left as typed
+- **A wrong letter keeps the marks** — `ddowjy` (a `y` for the `t`) shows `đợy`, so Backspace and the
+  right letter make `đợt`; letters that look English (`vercel`, `samsung`) show as typed
 - **Abbreviations** — `ko` + Space → `không`, from your own list (`xk-macro`)
 - **Accents for a word typed without them** — with the language models installed, `khong` shows
   `không` as suggestion 1 (Ctrl+1), read with the words before (`cai ban` → `bàn`); Space keeps

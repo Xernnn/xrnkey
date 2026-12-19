@@ -184,8 +184,10 @@ keyboard's hide button.
     the end of a word, the word is the word in progress again, as on Laban Key: Telex goes on
     marking it (`việt␣⌫` + `s` is `viết`), the strip offers its suggestions, and Space ends it
     as before. Only a whole word after a space, a bracket, a quote or the field's start opens
-    (never the end of `don't`, `e-mail` or `2nd`), and only one its keys make again exactly: an
-    English word Telex would change (`of` would come back as `ò`) stays as it is. A word whose
+    (never the end of `don't`, `e-mail` or `2nd`). It opens as it stands, also an English word
+    whose keys would make something else (`test`, `of`): its letters stay letters, and the keys
+    after them go on from there. Space doesn't fix a word that was opened and left as it was (as in
+    AOSP's keyboard), and one Telex wouldn't write so ends as shown until it changes. A word whose
     change Backspace refused stays as typed when it opens again;
   - right after an auto-correct, it reverts (see "Auto-correct");
   - holding it repeats after 400 ms, every 50 ms (a word at a time after 2 s is not built);
@@ -305,6 +307,8 @@ Key for key as the reference has them.
     typed as it stands to the words that go with it (`em`: `email` | `em bé` | `em gái`), an
     English word to its longer words and other readings (`the`: `theo` | `thế` | `they`; `ok`:
     `okay`). Only when there is nothing else is the word itself in the centre, in bold.
+  - A word with a slip in it, or one a key from a commoner word, has the words it may be: `đợy`
+    offers `đợt`, `nượn` offers `mượn`. The best is in the centre, in bold only when Space makes it.
   - The left and right slots hold the next-best candidates. A slot can hold an accented word, a
     two-word phrase (`không thể`, `dược phẩm`), the keys as typed, a shortcut's expansion, or an
     emoji.
@@ -312,7 +316,7 @@ Key for key as the reference has them.
     (`data/emoji/keywords.tsv`): typed bare or with Telex marks, exactly (`cam` → 🍊, `khóc` → 😢,
     never bare `khoc`), or as the last word of a phrase, with or without marks (`chuc mung sinh
     nhat` → 🎂). It takes the right slot. With one word to offer, a second emoji takes the left
-    (`sorry`: 🙏 | `sorry` | 😔). When there are no words to offer, the emoji fill the strip from
+    (`cheers`: 🥂 | `cheers` | 🍻). When there are no words to offer, the emoji fill the strip from
     the right: three slots for three emoji or fewer (`kk`: — | 🤣 | 😂), else a **row of five**
     even places between ≡ and the emoji button, the best on the right (`haha`: 😁 😄 😆 🤣 😂).
     After Space, the next words keep the left and the centre and the emoji takes the right; a
@@ -717,8 +721,8 @@ unless Settings says otherwise.
      takes the best valid syllable that keeps every mark that was typed (`được`).
    - The keys are also an English word, and the context says English (see "Mixed English and
      Vietnamese"): the keys are committed as typed (`list`, not `lít`, after `the`).
-   - The word can't be Vietnamese at all (`tẽt` from `text`): the keys as typed, as on the
-     laptop today. The spellings chat uses count as Vietnamese, as on Laban Key: any
+   - The word can't be Vietnamese at all (`tẽt` from `text`): see "A word with a wrong letter in
+     it" below. The spellings chat uses count as Vietnamese, as on Laban Key: any
      Vietnamese onset before any rime, whatever quốc ngữ's spelling rules say (`kais` is `kái`,
      `ngeof` is `ngèo`), the onsets `z`, `dz`, `w`, `f`, `j` (`zaayj` is `zậy`, `dzaayj` is
      `dzậy`, `was` shows `wá`), and the rimes `ơu`, `ôu`, `eu` and a bare `ă` or `â` (`ddowu` is
@@ -756,6 +760,30 @@ unless Settings says otherwise.
    the ones with a vowel (`idk`, `rofl`) and the contractions typed without the apostrophe
    (`youre`, `isnt`, `dont`), which stay as typed rather than gaining one.
 
+**A word with a wrong letter in it.** Keys that no longer make a syllable are either English or a
+syllable with a slip in it, and the two show differently:
+
+- They look English: the start of a common English word or loanword (`tex`), or of one the English
+  model knows well (`samsu`), or letters whose trigrams are commoner in English than in Telex keys
+  (`vercel`). The word shows as its keys.
+- Else the marks stay where they were, with the wrong letter after them, as on Laban Key (UniKey's
+  engine appends it the same way): `ddowjy` is `đợy`, and ⌫ `t` makes `đợt`. The tone stays on the
+  longest start that is a syllable. Before, the word fell apart into `ddowjy` and stayed letters
+  after Backspace, so it had to be deleted whole and typed again.
+- Backspace on a word shown as its keys brings the marks back once what is left is a syllable.
+- Space, where the typo fix has nothing sure: `đợy` keeps its marks when its keys can only be Telex,
+  or when a real syllable is near; other words end as their keys (`Haruto`, not `Hảuto`).
+
+Measured with the real models, no words before: of everyday marked words broken by one made-up slip,
+94 % keep their marks while typed and 90 % after Space (or are fixed); of all attested syllables, most
+of them rare, 94 % and 71 %. Of the English model's words outside the lists that Telex would mark, 93 %
+show as typed and 99.8 % end so.
+
+**Loanwords.** `core/data/loanwords.txt` adds what the 2020 English lists lack (`wifi` ended `wìi`,
+`messenger` `mesenger`, `matcha` was fixed to `match`). A word outside the lists that the English
+model knows ends as typed when what it shows is nothing Vietnamese can spell (`fox`, not `fõ`) and
+the words before don't say otherwise.
+
 Levels:
 
 | Level | Accent restoration on Space | Typo correction on Space |
@@ -770,9 +798,9 @@ Levels:
   the punctuation (`không,` → `khong,`). The same when Space ended a word typed with marks as
   something else than it showed (its keys as English: `wá` ends `was`, `ò` ends `of`):
   Backspace brings back what was shown, open to go on with (`was␠` → `wá`), and the next Space
-  keeps it. A second Backspace deletes as usual. When the owner
-  reverts the same typed form twice in a similar context, it is learned: that form is committed
-  as typed from then on, and its auto-correct moves to the left slot.
+  keeps it. A second Backspace deletes as usual. A typo fix taken back so and then kept is never
+  made again: the word counts as one of the owner's from then on (where personal words are
+  learned). It used to take two.
 - **Look-back** (decided: on, as the reference does it): after Space, the engine re-ranks the
   last three syllables typed without marks as one sequence. If the best sequence changes an
   earlier syllable, the keyboard rewrites it (`có gắng` → `cố gắng`). It does this only if all
@@ -896,7 +924,9 @@ fixes slips there. It works the way AOSP LatinIME's typing scorer does.
 - **Only a word that is no word is fixed.** What Space would commit as things stand must be none
   of these: a Vietnamese syllable (attested, or one the model knows), letters typed without marks
   that stand for one (`khong`), English, a personal word, chat meant as typed (`oke`, `hihi`).
-  A real word is never changed, whatever slip made it. Also left alone: capitals throughout (a
+  A real word is never changed, whatever slip made it. Also left alone: at Flexible, a capital the
+  owner made in mid-sentence with plain letters after it (a name: `Minsu` was `Mini`), unless they
+  have no vowel (`Khpng`); capitals throughout (a
   code), letters with no vowel unless a tap landed by a vowel's key (`thx` stays, `pwn` is `ơn`
   when the p was hit at its left edge), a word of two keys (`aa` is â, never `as`; Laban Key and
   the English one-edit fix leave them too), a form picked from a held key, a word Backspace
@@ -913,12 +943,14 @@ fixes slips there. It works the way AOSP LatinIME's typing scorer does.
   slips' cost. Leaving the word scores the models' share for a word they don't know.
 - **When to replace.** The best fix must lead leaving the word by the level's margin and hold the
   level's share of all the readings (leaving the word included): Flexible 0.75 (log10) and 80 %,
-  Strong 0.5 and 60 %. A syllable typed with its marks that chat may spell so (`dzậy`, `ừa`, `ùi`,
-  `kái`, `nhóe`) is tried only with neighbours' keys, only those the tap landed toward (log10
-  −1.2 or better, never a tap in its own key's middle), and leaving it scores 2 higher: the
-  deliberate spellings were "fixed" by keys added or taken away, which no tap position speaks
-  for, and with the real models `tôi kái` became `lái` and `nhóe` `nhớ` from taps in the keys'
-  middles.
+  Strong 0.5 and 60 %.
+- **A syllable typed with its marks stays at Flexible**, however rare (`nượn`, `nhười`, `kái`,
+  `dzậy`), as on Laban Key: Space made `nượn` `mượn` when the n was hit toward the m, and no margin
+  tells that from a slip. The strip offers the other word, one tap away. Only onsets Vietnamese has
+  no use for (f, j, w) are still fixed (`fặng` → `gặng`). Strong fixes the others too, with
+  neighbours' keys only, those the tap landed toward (log10 −1.2 or better), leaving it scoring 2
+  higher.
+- **A broken word** (`đợy`, `tiêp`) is weighed as its keys.
 - **Shown and taken back.** The strip's middle shows the fix in bold before Space, as it shows
   whatever Space commits. Backspace right after takes it back with the space, the word open as
   typed with its taps; the next Space keeps it ("Auto-correct", Revert).
@@ -942,16 +974,19 @@ training text), and C measured only after.
 
 | Set C, Flexible | typo words | of them real words | fixed before | fixed after | no touch data | to a wrong word | clean words changed |
 |---|---|---|---|---|---|---|---|
-| Vietnamese | 3,891 | 806 | 0.1 % | **62.5 %** | 44.1 % | 1.6 % | 0.00 % of 2,829 |
-| English | 199 | 32 | 19.6 % | **52.3 %** | 29.6 % | 2.5 % | 0.00 % of 137 |
+| Vietnamese | 3,891 | 808 | 0.1 % | **59.7 %** | 44.5 % | 1.2 % | 0.00 % of 2,829 |
+| English | 199 | 32 | 20.6 % | **54.3 %** | 32.2 % | 1.0 % | 0.00 % of 137 |
 
+- These are 0.16.0's. Until then Flexible fixed 62.5 % of the Vietnamese ones and turned 1.6 % into
+  a wrong word: leaving well-formed syllables alone costs three in a hundred fixes, which the
+  strip offers instead.
 - About a fifth of the typo words are another real word (`banj` slipped to `vanj`, `vạn`), which
-  the fix leaves by design; of the rest, four in five Vietnamese ones come out as meant.
-- Strong: 65.8 % and 55.3 %, with 3.1 % and 6.5 % to a wrong word.
-- The spread matters most: 0.25/0.30 key widths gives 68.7 % and 63.7 % (0.5 % wrong); 0.40/0.48,
-  48.0 % and 33.2 %.
-- Fingers with a habit (0.1 key widths toward the middle, 0.15 key heights low): 55.9 % and 47.7 %,
-  then 57.5 % and 51.8 % once the keyboard learned where they land from the dev text.
+  the fix leaves by design; of the rest, three in four Vietnamese ones come out as meant.
+- Strong: 66.0 % and 58.3 %, with 2.5 % and 5.5 % to a wrong word.
+- The spread matters most: 0.25/0.30 key widths gives 64.8 % and 64.7 % (0.5 % wrong at most);
+  0.40/0.48, 46.5 % and 34.0 %.
+- Fingers with a habit (0.1 key widths toward the middle, 0.15 key heights low): 54.7 % and 48.2 %,
+  then 56.1 % and 51.4 % once the keyboard learned where they land from the dev text.
 - None of 117 made-up chat spellings (`dzậy`, `zậy`, `ừa`, `ùi`, `nàm`, `hok`, `khum`, `iu` …)
   typed with taps on their keys' centres, in four contexts, is changed that wasn't before.
 - Real models, by hand: `tôi khpng` → không, `xin cjao` → chào, `em chapf` → chào, `cô ấy ddeeoj`
@@ -1002,7 +1037,7 @@ of the spellings a key away, each scored down by how unlikely the slip is on the
 - **Counts of single words** are kept for listing and completing the owner's words.
 - **Where the taps land**: the taps of words that end as typed and are words teach where the
   owner's taps on each letter land, one mean offset per letter, for Space's typo fixes ("Typos").
-- **Reverts**: a typed form reverted twice in a similar context is kept as typed from then on.
+- **Reverts**: a word whose typo fix was taken back once is kept as typed from then on.
 - **Strip picks**: picking a side slot over the centre pick raises that candidate in that
   context.
 - **Decay**: counts are halved every 90 days of typing (`xk_user_decay`), so old habits fade.
