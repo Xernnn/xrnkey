@@ -298,6 +298,113 @@ class TypistTest {
         assertEquals("xin chào o ban", k.text)
     }
 
+    /** What the field shows after "chào" is picked from the strip and `keys` are typed ('<' is Backspace). */
+    private fun afterPick(keys: String, before: String = ""): String {
+        val f = FakeEditor()
+        val t = typist(f)
+        t.text(before + "chao")
+        t.pick("chào")
+        for (c in keys) if (c == '<') t.backspace() else t.text(c.toString())
+        return f.text
+    }
+
+    /** The space a pick put in gives way to a symbol that belongs to the word: "chào ," was typed. */
+    @Test
+    fun aSymbolAfterAPickedWordJoinsIt() {
+        for (c in ",.;:!?…)]}'’”»%/") assertEquals("chào$c", afterPick("$c"))
+        assertEquals("chào, ban", afterPick(", ban"))
+        assertEquals("chào...", afterPick("..."))
+        assertEquals("chào?!", afterPick("?!"))
+        assertEquals("chào's", afterPick("'s"))
+        assertEquals("(chào)", afterPick(")", before = "("))
+    }
+
+    /** Letters, digits, dashes and opening brackets come after the space, as ever. */
+    @Test
+    fun whatStartsAWordComesAfterThePicksSpace() {
+        assertEquals("chào ban", afterPick("ban"))
+        for (c in "2(-&=@“") assertEquals("chào $c", afterPick("$c"))
+    }
+
+    /** A straight quote joins the word when it closes one opened on the line; else it opens one. */
+    @Test
+    fun aStraightQuoteJoinsThePickedWordOnlyToCloseOne() {
+        assertEquals("chào \"", afterPick("\""))
+        assertEquals("\"chào\"", afterPick("\"", before = "\""))
+        assertEquals("\"a\" chào \"", afterPick("\"", before = "\"a\" "))
+    }
+
+    /**
+     * A Space after a pick makes the space the owner's own: nothing more goes in, and a symbol
+     * stays apart from the word. The next Space makes the full stop, as after any word.
+     */
+    @Test
+    fun aSpaceTypedAfterAPickStays() {
+        assertEquals("chào ", afterPick(" "))
+        assertEquals("chào ,", afterPick(" ,"))
+        assertEquals("chào. ", afterPick("  "))
+        assertEquals("chào ,", afterPick(",< ,"))  // the symbol taken back, a Space, the symbol
+        assertEquals("chào ban ,", afterPick("ban ,"))  // a word typed, with its Space typed too
+    }
+
+    /** "vui :)" is an emoticon after a word, not a colon of the word's. */
+    @Test
+    fun anEmoticonStaysApartFromThePickedWord() {
+        for (face in listOf(":)", ":))", ":(", ":'(", ":-)", ":D", ":P", ";)", ":/", ":*", "=))")) {
+            assertEquals("chào $face", afterPick(face))
+        }
+        assertEquals("chào: ban", afterPick(": ban"))
+        assertEquals("chào:ban", afterPick(":ban"))
+        assertEquals("chào:2", afterPick(":2"))
+    }
+
+    /** Before the rest of a line the space stays, after the symbol: "xin chào |ban". */
+    @Test
+    fun aSymbolAfterAPickInsideALineKeepsTheSpaceAfterIt() {
+        fun picked(keys: String): String {
+            val f = FakeEditor()
+            val t = typist(f)
+            t.text("xin chao ban")
+            assertTrue(tap(f, t, 6))
+            t.pick("chào")
+            t.text(keys)
+            return f.committed.toString() + f.composing + "|" + f.after
+        }
+        assertEquals("xin chào, |ban", picked(","))
+        assertEquals("xin chào... |ban", picked("..."))
+        assertEquals("xin chào, |ban", picked(", "))
+        assertEquals("xin chào (|ban", picked("("))
+    }
+
+    /** The words before the next one see the symbol, not the space it took. */
+    @Test
+    fun theNextWordsContextHasTheJoinedSymbol() {
+        val f = FakeEditor()
+        val t = typist(f)
+        t.reset(0)
+        t.text("chao")
+        t.pick("chào")
+        t.text(".")
+        assertEquals("chào.", t.before())
+        assertEquals(f.text.length, t.cursor())
+        assertEquals(listOf("<s>"), t.context())
+        t.text(" ")
+        assertTrue(t.atSentenceStart())
+    }
+
+    /** A symbol of the emoji panel's page joins the word as the key does; an emoji doesn't. */
+    @Test
+    fun aSymbolFromThePanelJoinsThePickedWord() {
+        for ((put, shown) in listOf("…" to "chào…", "👍" to "chào 👍", ":)" to "chào :)")) {
+            val f = FakeEditor()
+            val t = typist(f)
+            t.text("chao")
+            t.pick("chào")
+            t.insert(put)
+            assertEquals(shown, f.text)
+        }
+    }
+
     /**
      * A swipe left from Backspace takes the word before the cursor with the spaces after it, one
      * word a swipe, as on the reference: "xin chao ban" leaves "xin chao ", again "xin ".

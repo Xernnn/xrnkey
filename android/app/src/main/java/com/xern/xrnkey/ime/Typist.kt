@@ -282,8 +282,28 @@ class Typist(
      */
     private fun keptAsTyped(): Boolean = inside || refused != null && refused == keys()
 
-    /** The last key was a Space that ended a word (for the double-Space full stop). */
-    private var spaceAfterWord = false
+    /**
+     * The space right before the cursor, when the last thing done put it there: the owner's own
+     * after a word (a second one makes the full stop), or the keyboard's, which goes in with a word
+     * picked from the strip and gives way to a symbol that belongs to the word ([joinSymbol]).
+     */
+    private enum class Gap {
+        NONE,
+
+        /** A Space typed after a word. */
+        TYPED,
+
+        /** The keyboard's, after a picked word. */
+        PICKED,
+
+        /** The same before the rest of the line ("xin chào |ban"), where a space must stay. */
+        BETWEEN,
+
+        /** None any more: a colon or semicolon took its place, and may yet start an emoticon. */
+        COLON,
+    }
+
+    private var gap = Gap.NONE
 
     /**
      * Where the cursor is after this typist's own edits, as a UTF-16 index (-1: not known). A
@@ -417,7 +437,7 @@ class Typist(
         }
         plain.clear()
         run.clear()
-        spaceAfterWord = true
+        gap = Gap.PICKED
         state?.setContext(context())
     }
 
@@ -572,8 +592,8 @@ class Typist(
     }
 
     private fun key(c: Char) {
-        val wasSpaceAfterWord = spaceAfterWord
-        spaceAfterWord = false
+        val before = gap
+        gap = Gap.NONE
         undo = null
         if (!isSeparator(c)) {  // the word changes: Space may change it again
             refused = null
@@ -589,7 +609,19 @@ class Typist(
             commit(c.toString())
             return
         }
-        if (c == ' ' && composing.isEmpty() && wasSpaceAfterWord && doubleSpace && autoCorrect) {
+        if (composing.isEmpty() && joinSymbol(c, before)) return
+        // A Space after a picked word is the owner's own: the one there is theirs from now on, so a
+        // symbol stays apart from the word, and the next Space makes the full stop.
+        if (c == ' ' && (before == Gap.PICKED || before == Gap.BETWEEN)) {
+            if (before == Gap.PICKED) gap = Gap.TYPED
+            return
+        }
+        // "vui:" and then ")" is "vui :)": an emoticon is no part of the word.
+        if (before == Gap.COLON && c in FACES) {
+            val colon = tail.last().toString()
+            replaceBefore(colon, " $colon")
+        }
+        if (c == ' ' && composing.isEmpty() && before == Gap.TYPED && doubleSpace && autoCorrect) {
             replaceBefore(" ", ". ")
             run.clear()
             s.setContext(context())
@@ -604,7 +636,7 @@ class Typist(
             s.reset()
             run.clear()
             undo = if (c == ' ') Undo("", e + c, reopen = typed) else Undo(shown + c, e + c)
-            spaceAfterWord = c == ' '
+            if (c == ' ') gap = Gap.TYPED
             s.setContext(context())
             return
         }
@@ -629,7 +661,7 @@ class Typist(
                     endAsTyped(c, fix)
                 }
             }
-            spaceAfterWord = c == ' '
+            if (c == ' ') gap = Gap.TYPED
             return
         }
         // A word typed with marks that is no word, fixed ("chapf" is "chào"); or one that is, whose
@@ -639,7 +671,7 @@ class Typist(
             val fixed = typoResult()
             if (fixed?.fix != null) {
                 endAsTyped(c, fixed.fix)
-                spaceAfterWord = c == ' '
+                if (c == ' ') gap = Gap.TYPED
                 return
             }
             learnTouches(fixed)
@@ -663,8 +695,26 @@ class Typist(
             run.clear()
             plain.clear()
         }
-        spaceAfterWord = c == ' ' && (hadWord || afterNumber)
+        if (c == ' ' && (hadWord || afterNumber)) gap = Gap.TYPED
     }
+
+    /**
+     * A symbol that belongs to the word before it (a comma, a closing bracket, an apostrophe), right
+     * after a word picked from the strip: it takes the place of the space the pick put in
+     * ("chào |" and "," is "chào,|"). Before the rest of a line the space stays, after the symbol
+     * ("xin chào |ban": "xin chào, |ban"). False when `c` is none, or the space isn't there.
+     */
+    private fun joinSymbol(c: Char, space: Gap): Boolean {
+        if (space != Gap.PICKED && space != Gap.BETWEEN || !joinsWord(c)) return false
+        if (!replaceBefore(" ", if (space == Gap.BETWEEN) "$c " else c.toString())) return false
+        gap = if (space == Gap.BETWEEN) space else if (c == ':' || c == ';') Gap.COLON else Gap.NONE
+        state?.setContext(context())
+        return true
+    }
+
+    /** A straight quote belongs to the word before it when it closes one opened on the line. */
+    private fun joinsWord(c: Char): Boolean =
+        if (c == '"') tail.substring(tail.lastIndexOf("\n") + 1).count { it == '"' } % 2 == 1 else c in JOINED
 
     /**
      * Space or punctuation ends a word typed without marks and kept: as typed, or as the fix
@@ -732,7 +782,7 @@ class Typist(
     }
 
     override fun backspace() {
-        spaceAfterWord = false
+        gap = Gap.NONE
         swipeRest = null
         val u = undo
         undo = null
@@ -855,7 +905,7 @@ class Typist(
         opened = keys
         run.clear()
         plain.clear()
-        spaceAfterWord = false
+        gap = Gap.NONE
         return true
     }
 
@@ -872,7 +922,7 @@ class Typist(
         // The swipe's press already took the whole of the last word ("ok 👍": the 👍): one word a
         // swipe, so nothing more goes. It used to take "ok " as well.
         if (rest == 0) return
-        spaceAfterWord = false
+        gap = Gap.NONE
         undo = null
         plain.clear()
         run.clear()
@@ -898,7 +948,7 @@ class Typist(
 
     /** Enter ends the word, then reaches the field: one press does both. */
     override fun enter() {
-        spaceAfterWord = false
+        gap = Gap.NONE
         undo = null
         val s = state
         if (!raw && s != null) {
@@ -956,7 +1006,7 @@ class Typist(
         run.clear()
         undo = null
         refused = null
-        spaceAfterWord = false
+        gap = Gap.NONE
         learnSettled(all = true)
     }
 
@@ -975,7 +1025,7 @@ class Typist(
         run.clear()
         undo = null
         refused = null
-        spaceAfterWord = false
+        gap = Gap.NONE
         learnSettled(all = true)
     }
 
@@ -1048,10 +1098,13 @@ class Typist(
         run.clear()
         undo = null
         refused = null
-        spaceAfterWord = false
+        val had = tail.toString()
         tail.clear()
         val before = editor.textBefore(TAIL)
         tail.append(before)
+        // A chat box may start its input again when the picked word comes in: the space is still the
+        // keyboard's where nothing before the cursor changed.
+        if (gap == Gap.TYPED || had.isEmpty() || !before.endsWith(had)) gap = Gap.NONE
         wholeField = before.length < TAIL
         anchor = when {
             cursor >= 0 -> maxOf(0, cursor - before.length)
@@ -1068,7 +1121,8 @@ class Typist(
         plain.clear()
         if (composing.isNotEmpty()) finish()
         undo = null
-        spaceAfterWord = false
+        if (text.length == 1 && joinSymbol(text[0], gap)) return  // a symbol of the panel's page
+        gap = Gap.NONE
         run.clear()
         learnSettled(all = true)
         commit(text, learnable = false)
@@ -1077,7 +1131,8 @@ class Typist(
     }
 
     /**
-     * A candidate from the strip, in place of the word in progress, and a space. Inside a word
+     * A candidate from the strip, in place of the word in progress, and a space, which
+     * a symbol after it takes the place of ([joinSymbol]). Inside a word
      * ("xin ch|ao ban"), in place of the whole word: the rest after the cursor goes too, where the
      * field still shows it, and so does the space after it ("xin chào |ban"); before other
      * punctuation, no space is added ("chào|.").
@@ -1090,10 +1145,10 @@ class Typist(
             val space = next == " "
             editor.deleteAfter(after.codePointCount(0, after.length) + if (space) 1 else 0)
             commit(if (space || next.isEmpty()) "$word " else word)
-            spaceAfterWord = next.isEmpty()  // two spaces in the middle of a line make no full stop
+            gap = if (space) Gap.BETWEEN else if (next.isEmpty()) Gap.PICKED else Gap.NONE
         } else {
             commit("$word ")
-            spaceAfterWord = true
+            gap = Gap.PICKED
         }
         composing = ""
         state?.reset()
@@ -1114,7 +1169,7 @@ class Typist(
         plain.clear()
         run.clear()
         undo = null
-        spaceAfterWord = false
+        gap = Gap.NONE
         if (composing.isNotEmpty()) {
             editor.setComposing("")
             composing = ""
@@ -1258,6 +1313,18 @@ class Typist(
             if (Character.isDigit(next) || next in JOINERS) return null
             return after.substring(0, i)
         }
+
+        /**
+         * The symbols that belong to the word before them, with no space between. Not a dash, "&" or
+         * "=", which stand between words, nor an opening bracket or quote.
+         */
+        private const val JOINED = ",.;:!?…)]}'’”»›%‰/"
+
+        /**
+         * What makes a colon or semicolon an emoticon: ":)", ":(", ":*", ":|", ":/", ":'(", ":-)",
+         * ":D", ":P", ":O". A small letter starts a word.
+         */
+        private const val FACES = ")(*|/'-DPO"
 
         private fun isSeparator(c: Char) = c == ' ' || c in ",.;:!?"
 

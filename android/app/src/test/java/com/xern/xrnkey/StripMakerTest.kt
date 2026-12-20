@@ -278,6 +278,9 @@ class StripMakerTest {
                 t.pick(strip.pick(1)!!.text)
                 assertEquals("Tôi không ${next.centre} ", f.text)
                 assertTrue(strip.make(t) is Strip.Candidates)  // and on to the next
+                t.text(" ")  // the pick's space is the owner's own now, and the next words stay
+                assertEquals("Tôi không ${next.centre} ", f.text)
+                assertTrue(strip.make(t) is Strip.Candidates)
                 t.text(" ")  // two spaces: ". ", and words that start a sentence
                 assertTrue(f.text.endsWith(". "))
                 assertTrue(strip.make(t) is Strip.Candidates)
