@@ -141,8 +141,8 @@ android {
         applicationId = "com.xern.xrnkey"
         minSdk = 26
         targetSdk = 37
-        versionCode = 39
-        versionName = "0.18.0"
+        versionCode = 40
+        versionName = "0.18.1"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
