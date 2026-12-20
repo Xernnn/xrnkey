@@ -204,6 +204,14 @@ class LabanParityTest {
             assertEquals("tôi không biết ", f.text)
             t.backspace()
             assertEquals("toi khong biet ", f.text)
+            // A symbol after a picked phrase joins its last word, as after a picked word.
+            val h = FakeEditor()
+            val v = Typist(s, h, m.models).also { it.reset() }
+            v.text("toi khong biet")
+            strip.make(v)
+            v.pickPhrase(strip.pick(0)!!.phrase!!)
+            v.text("!")
+            assertEquals("tôi không biết!", h.text)
             // One word is not a run: no phrase.
             val g = FakeEditor()
             val u = Typist(s, g, m.models).also { it.reset() }

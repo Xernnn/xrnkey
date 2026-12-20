@@ -236,6 +236,14 @@ keyboard's hide button.
 - **Double Space**: replaces "␠␠" after a word with ". ". This happens only straight after a
   word, a number (`1␠␠` → `1. `) or closing punctuation, and never in password, URL or email
   fields.
+- **A symbol after a picked word** joins it: the space a pick puts in gives way to
+  `, . ; : ! ? … ) ] } ' ’ ” » % /`, so a pick of `chào` and then `,` is `chào,`. A straight `"` joins
+  when it closes one opened on the line. Letters, digits, dashes and opening brackets come after the
+  space, and an emoticon stays apart (`vui :)`, `vui :D`). Before the rest of a line the space stays,
+  after the symbol ("xin chào |ban" → "xin chào, |ban").
+  **A Space typed after a pick** makes that space the owner's: nothing more goes in, and the symbol
+  after it stays apart (`chào ,`). One more Space makes the full stop. A space the owner typed is never
+  taken away.
 - **Comma**: types `,`, which ends the word like Space does, without a space. **Holding the
   comma** opens a T-shaped menu over it. The language in use isn't in it. Under the finger is the
   one to change to: English from Vietnamese, else Vietnamese, so a hold and a lift changes it.
@@ -405,7 +413,8 @@ What the slots hold, by situation (the centre in bold only where Space commits i
 
 ### What you can do
 
-- **Tap a slot** (or a place of a row of emoji): commits that candidate and a space. A phrase
+- **Tap a slot** (or a place of a row of emoji): commits that candidate and a space, which a comma
+  or a full stop typed next takes the place of (see "The keyboard (letters)"). A phrase
   commits both words; after Space, a phrase that starts with the word just typed adds its next
   word. An emoji does what its keyword says, with no space after it: most go after the word,
   with one space (`ok` → `ok 👌`); laughs, emoticons and a lone food, drink or animal take the

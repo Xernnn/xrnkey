@@ -197,6 +197,41 @@ class LiveFieldTest {
         assertEquals(where, f.text.length, f.cursor)
     }
 
+    /**
+     * A symbol after a word picked from the strip joins it in a real field, also one that starts its
+     * input again as the word comes in; not after the cursor was put elsewhere and back.
+     */
+    @Test
+    fun aSymbolJoinsAPickedWordInAnyField() = everyField { f, where ->
+        fun pick() {
+            f.s.onMorePick("chào")
+            f.report()
+        }
+        f.type("xin chao")
+        pick()
+        assertEquals(where, "xin chào ", f.text)
+        f.type(",")
+        assertEquals(where, "xin chào,", f.text)
+        f.type(" chao")
+        pick()
+        f.start()
+        f.type("!")
+        f.rest()
+        assertEquals(where, "xin chào, chào!", f.text)
+        assertEquals(where, f.text.length, f.cursor)
+        f.type(" chao")
+        pick()
+        f.type("ban ")
+        f.rest()
+        assertEquals(where, "xin chào, chào! chào ban ", f.text)
+        f.type("chao")
+        pick()
+        f.tap(3)
+        f.tap(f.text.length)
+        f.type("?")
+        assertEquals(where, "xin chào, chào! chào ban chào ?", f.text)
+    }
+
     /** At every letter, as a box that grows with its text may. */
     @Test
     fun aFieldThatStartsAgainAtEveryLetterTakesWhatIsTyped() = everyField { f, where ->
