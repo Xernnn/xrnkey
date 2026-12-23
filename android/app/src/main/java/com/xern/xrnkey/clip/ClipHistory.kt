@@ -96,10 +96,15 @@ class ClipHistory(
         val old = list.firstOrNull { it.key == clip.key }
         list.removeAll { it.key == clip.key }
         list.add(0, clip.copy(pinned = old?.pinned ?: false))
+        trim()
+        save()
+    }
+
+    /** The oldest unpinned clips past [MAX] texts and [ClipImages.MAX] images go. */
+    private fun trim() {
         var texts = 0
         var pictures = 0
         drop { !it.pinned && if (it.image == null) ++texts > MAX else ++pictures > ClipImages.MAX }
-        save()
     }
 
     /** Pins or unpins the clip of [key] ([Clip.key]: a text's own text). */
@@ -117,6 +122,45 @@ class ClipHistory(
     /** Clears every clip that isn't pinned. */
     fun clear() {
         if (drop { !it.pinned }) save()
+    }
+
+    /**
+     * What the panel's bin took, until [letGo]: gone from the list and its file already, the
+     * images' own files still there, so [putBack] can bring it all back. A keyboard that ends
+     * meanwhile leaves only those files, which the next start deletes (no entry names them).
+     */
+    private var aside: List<Clip> = emptyList()
+
+    /** The clips the bin took can still come back. */
+    val canPutBack: Boolean get() = aside.isNotEmpty()
+
+    /** [clear], with the clips kept in memory for [putBack] until [letGo]. */
+    fun setAside() {
+        letGo()
+        expire()
+        aside = list.filter { !it.pinned }
+        if (list.removeAll(aside.toSet())) save()
+    }
+
+    /** The clips [setAside] took, back in their places; one copied again since stays as it is. */
+    fun putBack() {
+        val back = aside.filter { c ->
+            list.none { it.key == c.key } && (c.image == null || images?.file(c.image)?.isFile == true)
+        }
+        aside = emptyList()
+        if (back.isEmpty()) return
+        list.addAll(back)
+        list.sortByDescending { it.time }
+        expire()
+        trim()
+        save()
+    }
+
+    /** What [setAside] took is gone for good, its images' files too (not one copied again since). */
+    fun letGo() {
+        val gone = aside
+        aside = emptyList()
+        for (c in gone) c.image?.let { name -> if (list.none { it.image == name }) images?.delete(name) }
     }
 
     /** Removes the clips [which] picks, and their images' files. */

@@ -1286,7 +1286,9 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   text's card shows up to three lines; an image's card is its picture, cut to the card, the
   middle kept, and dimmed where the field can't take it.
 - Pinned items sit above the rest, under a pin icon.
-- A trash button at the top clears every unpinned item.
+- A trash button at the top clears every unpinned item. For five seconds after, the same corner
+  is an undo arrow that brings them back (not once another field has the keyboard). They leave the
+  history's file at the clear; the images' files go when the five seconds are up.
 - When the history is empty, the panel shows only the clipboard icon, greyed out.
 
 ### What you can do

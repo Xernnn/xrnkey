@@ -26,7 +26,8 @@ import com.xern.xrnkey.clip.Clip
  * The clipboard panel, in place of the strip and the keys: a header (back to the keys, clear),
  * then the clips as cards, two to a row, newest first; an image's card is its picture. A tap
  * pastes (an image only where the field takes it: elsewhere its card is dimmed and a tap does
- * nothing); holding a card offers pin and delete over it.
+ * nothing); holding a card offers pin and delete over it. For a few seconds after a clear, the
+ * bin's corner undoes it.
  */
 @SuppressLint("ViewConstructor")
 class ClipboardPanelView(context: Context) : View(context) {
@@ -39,6 +40,8 @@ class ClipboardPanelView(context: Context) : View(context) {
         fun onPin(key: String, pinned: Boolean) {}
         fun onDelete(key: String) {}
         fun onClearClips() {}
+        /** The bin's corner again, while [canPutBack]: what it cleared comes back. */
+        fun onPutBackClips() {}
         fun onClosePanel() {}
     }
 
@@ -47,6 +50,10 @@ class ClipboardPanelView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var clips: List<Clip> = emptyList()
         set(value) { field = value; layouts.clear(); actions = null; scrollGrid(offset); invalidate() }
+
+    /** The bin was just used: its corner brings the clips back instead. */
+    var canPutBack: Boolean = false
+        set(value) { field = value; invalidate() }
 
     /** An image clip's picture (its thumbnail), or null while there is none. */
     var thumbnail: (Clip) -> Bitmap? = { null }
@@ -128,7 +135,10 @@ class ClipboardPanelView(context: Context) : View(context) {
         val m = glyph.fontMetrics
         canvas.drawText("ABC", 32 * dp, headerHeight / 2 - (m.ascent + m.descent) / 2, glyph)
         drawClipboard(canvas, width / 2f, headerHeight / 2, 9 * dp, palette.glyph)
-        if (clips.any { !it.pinned }) drawBin(canvas, clearRect().centerX(), headerHeight / 2, 9 * dp, palette.dim)
+        when {
+            canPutBack -> drawUndo(canvas, clearRect().centerX(), headerHeight / 2, 9 * dp, palette.glyph)
+            clips.any { !it.pinned } -> drawBin(canvas, clearRect().centerX(), headerHeight / 2, 9 * dp, palette.dim)
+        }
     }
 
     private fun layoutOf(clip: Clip, width: Int): StaticLayout = layouts.getOrPut(clip.key) {
@@ -224,6 +234,24 @@ class ClipboardPanelView(context: Context) : View(context) {
             lineTo(cx + s * 0.75f, cy - s * 0.7f)
         }
         canvas.drawPath(body, line)
+    }
+
+    /** An arrow turning back to the left. */
+    private fun drawUndo(canvas: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
+        line.color = color
+        val top = cy - s * 0.35f
+        val bottom = cy + s * 0.75f
+        val r = (bottom - top) / 2
+        val turn = Path().apply {
+            moveTo(cx - s * 0.45f, top - s * 0.5f)
+            lineTo(cx - s, top)
+            lineTo(cx - s * 0.45f, top + s * 0.5f)
+            moveTo(cx - s, top)
+            lineTo(cx + s - r, top)
+            arcTo(RectF(cx + s - 2 * r, top, cx + s, bottom), -90f, 180f)
+            lineTo(cx - s * 0.4f, bottom)
+        }
+        canvas.drawPath(turn, line)
     }
 
     private fun drawPin(canvas: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
@@ -341,7 +369,10 @@ class ClipboardPanelView(context: Context) : View(context) {
         }
         when {
             backRect().contains(x, y) -> l?.onClosePanel()
-            clearRect().contains(x, y) -> if (clips.any { !it.pinned }) l?.onClearClips()
+            clearRect().contains(x, y) -> when {
+                canPutBack -> l?.onPutBackClips()
+                clips.any { !it.pinned } -> l?.onClearClips()
+            }
             else -> clips.getOrNull(cardAt(x, y))?.let {
                 when {
                     it.image == null -> l?.onPaste(it.text)

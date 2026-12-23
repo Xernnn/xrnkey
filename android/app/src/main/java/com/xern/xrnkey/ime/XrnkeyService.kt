@@ -346,6 +346,8 @@ class XrnkeyService :
         handler.removeCallbacks(stripTask)
         handler.removeCallbacks(copiedEnd)
         handler.removeCallbacks(clipsExpire)
+        handler.removeCallbacks(clipsLetGo)
+        clips?.letGo()
         handler.removeCallbacks(follow)
         worker?.shutdown()
         models?.user = null
@@ -437,7 +439,10 @@ class XrnkeyService :
         adopted = null
         val writing = input.shown.isNotEmpty()
         val resumed = again && !selected && input.resume(info.initialSelStart)
-        if (!again) rewrites = false
+        if (!again) {
+            rewrites = false
+            letClipsGo()
+        }
         if (!resumed) {
             input.reset(info.initialSelStart)
             // The app wrote in the box while a word was in progress: it goes on as the box has it.
@@ -1307,6 +1312,7 @@ class XrnkeyService :
         val now = history?.clips.orEmpty()
         thumbs.keys.retainAll(now.mapNotNull { it.image }.toSet())
         clipPanel?.clips = now
+        clipPanel?.canPutBack = history?.canPutBack == true
         handler.removeCallbacks(clipsExpire)
         history?.nextExpiry()?.let { handler.postDelayed(clipsExpire, (it - clock()).coerceAtLeast(0L)) }
     }
@@ -1361,7 +1367,26 @@ class XrnkeyService :
     }
 
     override fun onClearClips() {
-        history()?.clear()
+        history()?.setAside()
+        showClips()
+        handler.removeCallbacks(clipsLetGo)
+        handler.postDelayed(clipsLetGo, PUT_BACK_MILLIS)
+    }
+
+    /** The bin's corner again within [PUT_BACK_MILLIS]: the clips it cleared come back. */
+    override fun onPutBackClips() {
+        handler.removeCallbacks(clipsLetGo)
+        history()?.putBack()
+        showClips()
+    }
+
+    /** What the bin cleared can't come back any more: the time is up, or another field has the keyboard. */
+    private val clipsLetGo = Runnable { letClipsGo() }
+
+    private fun letClipsGo() {
+        handler.removeCallbacks(clipsLetGo)
+        val h = clips?.takeIf { it.canPutBack } ?: return
+        h.letGo()
         showClips()
     }
 
@@ -1471,6 +1496,9 @@ class XrnkeyService :
          */
         internal var modelAssets: ((String) -> AssetFileDescriptor)? = null
         const val CLIPS = "clips.tsv"
+
+        /** How long the clipboard panel's bin can be undone. */
+        internal const val PUT_BACK_MILLIS = 5_000L
 
         /** For the tests: copied images kept right away, not on the worker thread. */
         internal var imageWork: ((Runnable) -> Unit)? = null
