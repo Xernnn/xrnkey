@@ -142,6 +142,33 @@ class ClipImagesTest {
         assertEquals(listOf(names[0]), images.names())
     }
 
+    /** A cleared image's files wait until it can't come back; one copied again meanwhile keeps them. */
+    @Test
+    fun aClearedImageKeepsItsFilesUntilItIsLetGo() {
+        val images = ClipImages(File(tmp.root, ClipImages.DIR))
+        val list = File(tmp.root, "clips.tsv")
+        val h = ClipHistory(list, images, soon)
+        val a = images.store(ByteArrayInputStream(picture(64, 48, seed = 1)), "image/png")!!
+        val b = images.store(ByteArrayInputStream(picture(64, 48, seed = 2)), "image/png")!!
+        h.addImage(a.name, a.mime, 1)
+        h.addImage(b.name, b.mime, 2)
+        h.setAside()
+        assertTrue(h.clips.isEmpty())
+        h.putBack()
+        assertEquals(listOf(b.name, a.name), h.clips.map { it.image })
+        assertNotNull(images.thumbnail(a.name))
+        h.setAside()
+        h.addImage(b.name, b.mime, 3)
+        h.letGo()
+        assertEquals(listOf(b.name), h.clips.map { it.image })
+        assertEquals(listOf(b.name), images.names())
+        // The keyboard ended before it let go: the next start does.
+        h.setAside()
+        assertEquals(listOf(b.name), images.names())
+        assertTrue(ClipHistory(list, images, soon).clips.isEmpty())
+        assertTrue(images.names().isEmpty())
+    }
+
     /** An image unpinned an hour after its copy goes, and its files with it; a pinned one stays. */
     @Test
     fun anImageGoesAnHourAfterItsCopyWithItsFiles() {

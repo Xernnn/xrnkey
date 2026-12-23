@@ -192,6 +192,9 @@ class KeyboardShotsTest {
             shotPanel("clipboard-$name", p)
             p.hold(1)
             shotPanel("clipboard-hold-$name", p)
+            p.clips = p.clips.filter { it.pinned }
+            p.canPutBack = true
+            shotPanel("clipboard-cleared-$name", p)
         }
     }
 }

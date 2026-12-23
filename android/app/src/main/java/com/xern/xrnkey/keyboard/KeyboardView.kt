@@ -53,6 +53,8 @@ class KeyboardView(context: Context) : View(context) {
         fun onSearchPick(emoji: String) {}
         /** A swipe left from Backspace: the word before the cursor goes, one per swipe. */
         fun onDeleteWord() {}
+        /** Backspace held for [WORDS_AFTER]: a word more goes, again and again until it lifts. */
+        fun onHeldDeleteWord() {}
         /** An emoticon from the number row's second page. */
         fun onEmoticon(text: String) {}
         /** A candidate taken from the more-suggestions panel. */
@@ -1197,7 +1199,13 @@ class KeyboardView(context: Context) : View(context) {
     private val repeat = object : Runnable {
         override fun run() {
             when (pressed?.key?.kind) {
-                KeyKind.BACKSPACE -> listener?.onBackspace()
+                KeyKind.BACKSPACE -> if (SystemClock.uptimeMillis() - pressedAt >= WORDS_AFTER) {
+                    listener?.onHeldDeleteWord()
+                    postDelayed(this, WORD_MILLIS)
+                    return
+                } else {
+                    listener?.onBackspace()
+                }
                 KeyKind.LEFT -> cursorKey(-1)
                 KeyKind.RIGHT -> cursorKey(1)
                 else -> return
@@ -1715,6 +1723,12 @@ class KeyboardView(context: Context) : View(context) {
     companion object {
         /** The comma menu's first choice: Android's keyboard menu (drawn as a keyboard). */
         const val KEYBOARD_MENU = "⌨"
+
+        /** Backspace held this long (from the press) takes words instead of letters. */
+        const val WORDS_AFTER = 2_000L
+
+        /** Between two of those words: about twice as fast through the text as the letters go. */
+        const val WORD_MILLIS = 100L
 
         /** The keys' height on a phone on its side, in dp: four rows of 46.7, 4 over and under them. */
         const val SIDEWAYS_KEYS = 194.8f

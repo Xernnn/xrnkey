@@ -610,6 +610,53 @@ class ServiceTypingTest {
         s.onDestroy()
     }
 
+    /**
+     * ⌫ held past two seconds: the letters it took left a part of a word, which goes first, then
+     * the words before it one at a time, the typist's cursor and context following the field.
+     */
+    @Test
+    fun aHeldBackspaceTakesTheRestOfItsWordThenTheWordsBefore() {
+        val (s, edit) = field()
+        s.typeReported(edit, "tooi khoong bieets gif ")
+        val left = mutableListOf<String>()
+        fun step(block: () -> Unit) {
+            val old = edit.selectionStart
+            block()
+            s.report(edit, old)
+            left += edit.text.toString()
+        }
+        step { s.onBackspace() }
+        step { s.onBackspace() }
+        repeat(3) { step { s.onHeldDeleteWord() } }
+        assertEquals(listOf("tôi không biết gì", "tôi không biết g", "tôi không biết ", "tôi không ", "tôi "), left)
+        assertEquals(listOf("<s>", "tôi"), s.typist.context())
+        assertEquals(edit.selectionStart, s.typist.cursor())
+        // Typing goes on from there, Vietnamese as ever.
+        s.typeReported(edit, "ddi ")
+        assertEquals("tôi đi ", edit.text.toString())
+        s.onDestroy()
+    }
+
+    /** A field with no text to read (a terminal) keeps getting the Backspace key while ⌫ is held. */
+    @Test
+    fun aHeldBackspaceStaysTheKeyWhereThereIsNoTextToRead() {
+        val (s, edit) = field()
+        val sent = ArrayList<Int>()
+        val ic = object : InputConnectionWrapper(edit.onCreateInputConnection(EditorInfo())!!, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = ""
+            override fun sendKeyEvent(event: KeyEvent): Boolean {
+                if (event.action == KeyEvent.ACTION_DOWN) sent += event.keyCode
+                return true
+            }
+        }
+        val started = android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mStartedInputConnection")
+        started.isAccessible = true
+        started.set(s, ic)
+        repeat(3) { s.onHeldDeleteWord() }
+        assertEquals(List(3) { KeyEvent.KEYCODE_DEL }, sent)
+        s.onDestroy()
+    }
+
     /** A candidate from the more-suggestions panel replaces the word in progress, with a space. */
     @Test
     fun aCandidateFromThePanelIsTakenWithASpace() {

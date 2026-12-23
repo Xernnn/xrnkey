@@ -129,6 +129,60 @@ class ClipChipTest {
         v.onTouchEvent(up)
     }
 
+    /**
+     * A clip edited from the panel: the field it was opened from comes back with the corrected text
+     * on the chip, and the panel lists it in place of the old one. A password field gets no chip.
+     */
+    @Test
+    fun aCorrectedClipIsOfferedToTheFieldThatComesBack() {
+        val ime = ime()
+        copy("Hẹn 7 gờ")
+        ime.service.onText("a ")
+        idle()
+        ime.service.onEdit("Hẹn 7 gờ")
+        val opened = shadowOf(app()).nextStartedActivity
+        assertEquals(ClipEditActivity::class.java.name, opened.component!!.className)
+        // The text is not in the intent, which the system keeps.
+        assertNull(opened.extras)
+        assertEquals("Hẹn 7 gờ", ClipEditActivity.opened)
+        Robolectric.buildActivity(ClipEditActivity::class.java).setup().use { a ->
+            a.get().save("Hẹn 7 gờ", "Hẹn 7 giờ")
+            assertTrue(a.get().isFinishing)
+        }
+        assertNull(ClipEditActivity.opened)
+        start(ime.service, ime.edit, InputType.TYPE_CLASS_TEXT)
+        assertEquals(Strip.Copied("Hẹn 7 giờ"), ime.keys.strip)
+        ime.service.onCopiedChip()
+        idle()
+        assertEquals("a Hẹn 7 giờ", ime.edit.text.toString())
+        val file = java.io.File(app().filesDir, XrnkeyService.CLIPS)
+        assertEquals(listOf("Hẹn 7 giờ"), com.xern.xrnkey.clip.ClipHistory(file).clips.map { it.text })
+        XrnkeyService.corrected = "mới"
+        start(ime.service, ime.edit, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertEquals(Strip.Tools, ime.keys.strip)
+        ime.service.onDestroy()
+    }
+
+    /** An edited clip is kept, so the pencil isn't offered in a password field nor an incognito one. */
+    @Test
+    fun noPencilFromAPasswordOrIncognitoField() {
+        val s = Robolectric.setupService(XrnkeyService::class.java)
+        val frame = s.onCreateInputView() as ViewGroup
+        val panel = (0 until frame.childCount).map { frame.getChildAt(it) }
+            .filterIsInstance<com.xern.xrnkey.keyboard.ClipboardPanelView>().single()
+        fun offered(type: Int, options: Int = 0): Boolean {
+            s.onStartInputView(EditorInfo().apply { inputType = type; imeOptions = options }, false)
+            s.onTool(com.xern.xrnkey.keyboard.Tool.CLIPBOARD)
+            return panel.canEdit
+        }
+        val text = InputType.TYPE_CLASS_TEXT
+        assertEquals(true, offered(text))
+        assertEquals(false, offered(text or InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        assertEquals(false, offered(text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
+        assertEquals(true, offered(text))
+        s.onDestroy()
+    }
+
     @Test
     fun theChipLastsAboutAMinute() {
         val ime = ime()

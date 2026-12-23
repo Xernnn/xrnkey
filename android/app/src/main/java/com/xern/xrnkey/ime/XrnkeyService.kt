@@ -33,6 +33,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
+import com.xern.xrnkey.ClipEditActivity
 import com.xern.xrnkey.Options
 import com.xern.xrnkey.SettingsActivity
 import com.xern.xrnkey.clip.Clip
@@ -346,6 +347,8 @@ class XrnkeyService :
         handler.removeCallbacks(stripTask)
         handler.removeCallbacks(copiedEnd)
         handler.removeCallbacks(clipsExpire)
+        handler.removeCallbacks(clipsLetGo)
+        clips?.letGo()
         handler.removeCallbacks(follow)
         worker?.shutdown()
         models?.user = null
@@ -432,12 +435,20 @@ class XrnkeyService :
         handler.removeCallbacks(follow)
         followed = null
         slide = null
+        // A clip corrected in its editor: the field it was opened from is back, and offers it.
+        corrected?.let {
+            corrected = null
+            offerCopied(it)
+        }
         // What the old connection left marked as composing is text now: a key would replace it.
         if (restarting) currentInputConnection?.finishComposingText()
         adopted = null
         val writing = input.shown.isNotEmpty()
         val resumed = again && !selected && input.resume(info.initialSelStart)
-        if (!again) rewrites = false
+        if (!again) {
+            rewrites = false
+            letClipsGo()
+        }
         if (!resumed) {
             input.reset(info.initialSelStart)
             // The app wrote in the box while a word was in progress: it goes on as the box has it.
@@ -755,6 +766,15 @@ class XrnkeyService :
         // The keyboard sends this only from ⌫, after the press's own deletion.
         edit { input.deleteWord(afterBackspace = true) }
         showStrip()
+    }
+
+    /**
+     * Backspace held on: a word, as the swipe takes one (the first, what the letters left of
+     * theirs). Where the field shows no text before the cursor (a terminal), or has a selection,
+     * it stays the Backspace it was: a word deletion there did nothing.
+     */
+    override fun onHeldDeleteWord() {
+        if (searchQuery == null && (selected || editor.textBefore(1).isEmpty())) onBackspace() else onDeleteWord()
     }
 
     /** An emoticon from the number row's second page: whole, as the emoji panel puts one in. */
@@ -1298,6 +1318,7 @@ class XrnkeyService :
         val now = history?.clips.orEmpty()
         thumbs.keys.retainAll(now.mapNotNull { it.image }.toSet())
         clipPanel?.clips = now
+        clipPanel?.canPutBack = history?.canPutBack == true
         handler.removeCallbacks(clipsExpire)
         history?.nextExpiry()?.let { handler.postDelayed(clipsExpire, (it - clock()).coerceAtLeast(0L)) }
     }
@@ -1309,6 +1330,9 @@ class XrnkeyService :
         showClips()
         panel.thumbnail = ::thumbnail
         panel.canPaste = { clip -> clip.image == null || canInsert(fieldInfo, clip.mime) }
+        // What is typed while such a field waits is not to be kept, and an edited clip is.
+        val incognito = (fieldInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        panel.canEdit = !maskedField && !incognito
         emojiPanel?.visibility = View.GONE
         keyboard?.visibility = View.INVISIBLE
         panel.visibility = View.VISIBLE
@@ -1351,8 +1375,30 @@ class XrnkeyService :
         showClips()
     }
 
+    /** The clip's text in an editor of its own; its Save leaves the text in [corrected]. */
+    override fun onEdit(text: String) = ClipEditActivity.open(this, text)
+
     override fun onClearClips() {
-        history()?.clear()
+        history()?.setAside()
+        showClips()
+        handler.removeCallbacks(clipsLetGo)
+        handler.postDelayed(clipsLetGo, PUT_BACK_MILLIS)
+    }
+
+    /** The bin's corner again within [PUT_BACK_MILLIS]: the clips it cleared come back. */
+    override fun onPutBackClips() {
+        handler.removeCallbacks(clipsLetGo)
+        history()?.putBack()
+        showClips()
+    }
+
+    /** What the bin cleared can't come back any more: the time is up, or another field has the keyboard. */
+    private val clipsLetGo = Runnable { letClipsGo() }
+
+    private fun letClipsGo() {
+        handler.removeCallbacks(clipsLetGo)
+        val h = clips?.takeIf { it.canPutBack } ?: return
+        h.letGo()
         showClips()
     }
 
@@ -1462,6 +1508,12 @@ class XrnkeyService :
          */
         internal var modelAssets: ((String) -> AssetFileDescriptor)? = null
         const val CLIPS = "clips.tsv"
+
+        /** A clip's text as its editor saved it, until the next field takes it for the strip's chip. */
+        internal var corrected: String? = null
+
+        /** How long the clipboard panel's bin can be undone. */
+        internal const val PUT_BACK_MILLIS = 5_000L
 
         /** For the tests: copied images kept right away, not on the worker thread. */
         internal var imageWork: ((Runnable) -> Unit)? = null

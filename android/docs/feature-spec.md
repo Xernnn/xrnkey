@@ -190,7 +190,9 @@ keyboard's hide button.
     AOSP's keyboard), and one Telex wouldn't write so ends as shown until it changes. A word whose
     change Backspace refused stays as typed when it opens again;
   - right after an auto-correct, it reverts (see "Auto-correct");
-  - holding it repeats after 400 ms, every 50 ms (a word at a time after 2 s is not built);
+  - holding it repeats after 400 ms, every 50 ms; two seconds after the press it takes a word at a
+    time, every 100 ms, as the swipe below does (the first, what the letters left of theirs). A
+    field that shows no text (a terminal) keeps getting the key;
   - **swiping left** from it (a key and a half) deletes the word before the cursor, with the
     spaces after it, one word a swipe however far ("xin chao ban" → "xin chao "): the word in
     progress if there is one, a run of punctuation or emoji as one word, a new line alone.
@@ -1284,7 +1286,9 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   text's card shows up to three lines; an image's card is its picture, cut to the card, the
   middle kept, and dimmed where the field can't take it.
 - Pinned items sit above the rest, under a pin icon.
-- A trash button at the top clears every unpinned item.
+- A trash button at the top clears every unpinned item. For five seconds after, the same corner
+  is an undo arrow that brings them back (not once another field has the keyboard). They leave the
+  history's file at the clear; the images' files go when the five seconds are up.
 - When the history is empty, the panel shows only the clipboard icon, greyed out.
 
 ### What you can do
@@ -1295,7 +1299,11 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   the keyboard's own FileProvider (`<package>.clips`, not exported) that the app is granted to
   read, that URI alone. Where the field doesn't take it, the card is dimmed and a tap does
   nothing.
-- **Long-press an item**: pin or unpin it, or delete it.
+- **Long-press an item**: pin or unpin it, edit it (a text), or delete it.
+- **Edit** opens the text in a card over the app (`ClipEditActivity`), typed into with the keyboard
+  as any field, nothing learned. Save puts the corrected text in the clip's place, at the top, and
+  goes back to the field, where the strip's chip offers it for a tap to paste. Not offered in a
+  password field or one that asks for no learning (incognito), as an edited clip is kept.
 - **What is kept**: unpinned items for an hour after they were copied, as in Gboard (one-time
   codes and account numbers from apps that don't mark them sensitive), or a day where Settings →
   Clipboard → Keep says so, and of those at most 50 texts and 10 images (the oldest goes first).
@@ -1377,7 +1385,7 @@ opens on the settings list.
 | | One-handed: off / left / right (portrait) | off |
 | Clipboard | Keep history | on |
 | | History size | 50 |
-| Shortcuts | The table: add, edit, delete, import, export | — |
+| Shortcuts | The table: search, add, edit, delete, import, export | — |
 | Theme | Dark slate / light / true black / system | dark slate |
 | About | Version, model version, licences of the code and the model data | — |
 

@@ -252,6 +252,30 @@ class SettingsPagesTest {
         Shortcuts().use { sc -> sc.load(file); assertTrue(sc.all().isEmpty()) }
     }
 
+    /** The list's search finds a shortcut by its abbreviation or by what it expands to, whatever the case. */
+    @Test
+    fun shortcutsAreSearchedByEitherSide() {
+        Shortcuts().use { sc ->
+            sc.import("ko\tkhông\nvn\tViệt Nam\nbt\tbình thường\n", apply = true)
+            sc.save(File(rule.activity.filesDir, OnDevice.SHORTCUTS))
+        }
+        rule.onNodeWithText("Shortcuts").performClick()
+        rule.onNodeWithTag("Search").performTextInput("KO")
+        rule.onNodeWithText("không").assertIsDisplayed()
+        rule.onNodeWithText("Việt Nam").assertDoesNotExist()
+        rule.onNodeWithTag("Search").performTextReplacement("việt ")
+        rule.onNodeWithText("vn").assertIsDisplayed()
+        rule.onNodeWithText("không").assertDoesNotExist()
+        // Edited from there, the list stays searched and shows the change.
+        rule.onNodeWithText("vn").performClick()
+        rule.onNodeWithTag("Expansion").performTextReplacement("Việt Nam ơi")
+        rule.onNodeWithText("Save").performClick()
+        rule.onNodeWithText("Việt Nam ơi").assertIsDisplayed()
+        rule.onNodeWithText("bình thường").assertDoesNotExist()
+        rule.onNodeWithTag("Search").performTextReplacement("")
+        rule.onNodeWithText("bình thường").assertIsDisplayed()
+    }
+
     @Test
     fun clearingTheClipboardHistoryEmptiesItForTheKeyboard() {
         val file = File(rule.activity.filesDir, XrnkeyService.CLIPS)

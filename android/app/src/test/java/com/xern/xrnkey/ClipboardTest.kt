@@ -265,6 +265,7 @@ class ClipboardTest {
             override fun onPaste(text: String) { events += "paste $text" }
             override fun onPin(text: String, pinned: Boolean) { events += "pin $text $pinned" }
             override fun onDelete(text: String) { events += "delete $text" }
+            override fun onEdit(text: String) { events += "edit $text" }
             override fun onClearClips() { events += "clear" }
             override fun onClosePanel() { events += "close" }
         }
@@ -274,12 +275,153 @@ class ClipboardTest {
         p.tap(200f, 250f)               // the first card
         p.tap(800f, 250f)               // the second
         p.hold(0)
-        p.tap(270f - 90f, 168f + 126f)  // pin, left of the card's centre
+        p.tap(282f - 156f, 168f + 126f)  // pin, left of the card's centre
+        p.hold(0)
+        p.tap(282f, 168f + 126f)         // edit, in its middle
         p.hold(2)
-        p.tap(270f + 90f, 444f + 126f)  // delete, right of the third card's centre
+        p.tap(282f + 156f, 444f + 126f)  // delete, right of the third card's centre
         p.tap(1040f, 70f)               // clear
         p.tap(30f, 70f)                 // ABC
-        assertEquals(listOf("paste một", "paste hai", "pin một true", "delete ba", "clear", "close"), events)
+        assertEquals(listOf("paste một", "paste hai", "pin một true", "edit một", "delete ba", "clear", "close"), events)
+    }
+
+    /** An image's card has no pencil, nor any card where texts can't be edited: pin and delete, closer in. */
+    @Test
+    fun onlyATextWhereItMayBeKeptCanBeEdited() {
+        val events = mutableListOf<String>()
+        val p = ClipboardPanelView(RuntimeEnvironment.getApplication())
+        p.listener = object : ClipboardPanelView.Listener {
+            override fun onPin(key: String, pinned: Boolean) { events += "pin" }
+            override fun onDelete(key: String) { events += "delete" }
+            override fun onEdit(text: String) { events += "edit" }
+        }
+        p.measure(MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(954, MeasureSpec.EXACTLY))
+        p.layout(0, 0, 1080, 954)
+        fun holdAndTapAll() {
+            for (x in listOf(282f - 90f, 282f, 282f + 90f)) {
+                p.hold(0)
+                p.tap(x, 168f + 126f)
+            }
+        }
+        p.clips = listOf(Clip("", 3, image = "c0ffee.png", mime = "image/png"))
+        holdAndTapAll()
+        p.clips = listOf(Clip("một", 3))
+        p.canEdit = false
+        holdAndTapAll()
+        assertEquals(listOf("pin", "delete", "pin", "delete"), events)
+    }
+
+    /** A corrected text takes its clip's place, at the top and pinned if that was; a blank one changes nothing. */
+    @Test
+    fun aCorrectedClipTakesItsPlace() {
+        val f = File(tmp.root, "clips.tsv")
+        val h = ClipHistory(f, clock = soon)
+        h.add("Hẹn 7 gờ", 1)
+        h.pin("Hẹn 7 gờ", true)
+        h.add("hai", 2)
+        h.edit("Hẹn 7 gờ", "  ", 3)
+        assertEquals(listOf("hai", "Hẹn 7 gờ"), h.clips.map { it.text })
+        h.edit("Hẹn 7 gờ", "Hẹn 7 giờ", 3)
+        assertEquals(listOf(Clip("Hẹn 7 giờ", 3, pinned = true), Clip("hai", 2)), h.clips)
+        assertEquals(h.clips, ClipHistory(f, clock = soon).clips)
+        // Corrected to a text there already: once. Its clip gone meanwhile: a new one.
+        h.edit("hai", "Hẹn 7 giờ", 4)
+        assertEquals(listOf(Clip("Hẹn 7 giờ", 4, pinned = true)), h.clips)
+        h.edit("gone", "ba", 5)
+        assertEquals(listOf("ba", "Hẹn 7 giờ"), h.clips.map { it.text })
+    }
+
+    /** The bin's corner undoes it while the clips can come back: then it is no bin, even with a new clip. */
+    @Test
+    fun theBinsCornerBringsTheClipsBack() {
+        val events = mutableListOf<String>()
+        val p = ClipboardPanelView(RuntimeEnvironment.getApplication())
+        p.listener = object : ClipboardPanelView.Listener {
+            override fun onClearClips() { events += "clear" }
+            override fun onPutBackClips() { events += "back" }
+        }
+        p.measure(MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(954, MeasureSpec.EXACTLY))
+        p.layout(0, 0, 1080, 954)
+        p.tap(1040f, 70f)       // nothing to clear
+        p.canPutBack = true
+        p.tap(1040f, 70f)
+        p.clips = listOf(Clip("mới", 4))
+        p.tap(1040f, 70f)
+        p.canPutBack = false
+        p.tap(1040f, 70f)
+        assertEquals(listOf("back", "back", "clear"), events)
+    }
+
+    /**
+     * Cleared clips come back in their places, around what was copied meanwhile; let go, they
+     * don't. They are out of the file at once, so nothing brings them back after a restart.
+     */
+    @Test
+    fun clearedClipsComeBackInTheirPlaces() {
+        var now = 1_000L
+        val f = File(tmp.root, "clips.tsv")
+        val h = ClipHistory(f, clock = { now })
+        h.add("một", 1)
+        h.add("hai", 2)
+        h.pin("hai", true)
+        h.add("ba", 3)
+        val before = h.clips
+        h.setAside()
+        assertEquals(listOf("hai"), h.clips.map { it.text })
+        assertEquals(listOf("hai"), ClipHistory(f, clock = { now }).clips.map { it.text })
+        assertTrue(h.canPutBack)
+        h.putBack()
+        assertEquals(before, h.clips)
+        assertEquals(before, ClipHistory(f, clock = { now }).clips)
+        assertFalse(h.canPutBack)
+        // One copied again meanwhile is there once, on top.
+        h.setAside()
+        h.add("một", 9)
+        h.putBack()
+        assertEquals(listOf("một", "ba", "hai"), h.clips.map { it.text })
+        // Let go: gone.
+        h.setAside()
+        h.letGo()
+        h.putBack()
+        assertEquals(listOf("hai"), h.clips.map { it.text })
+        // Past its hour meanwhile, a clip stays gone.
+        h.add("cũ", now)
+        h.setAside()
+        now += ClipHistory.LIFE
+        h.putBack()
+        assertEquals(listOf("hai"), h.clips.map { it.text })
+        assertFalse(f.readText().contains("cũ"))
+    }
+
+    /** The keyboard brings them back for five seconds, and not once another field has it. */
+    @Test
+    fun theKeyboardsBinCanBeUndoneForFiveSeconds() {
+        val s = service()
+        fun start() = s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+        start()
+        fun copied(text: String) {
+            copy(text)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        copied("bình thường")
+        s.onClearClips()
+        assertEquals(emptyList<String>(), history(s))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(4_900))
+        s.onPutBackClips()
+        assertEquals(listOf("bình thường"), history(s))
+        // The first clear's five seconds end nothing after that.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(listOf("bình thường"), history(s))
+        s.onClearClips()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(5_100))
+        s.onPutBackClips()
+        assertEquals(emptyList<String>(), history(s))
+        copied("lần nữa")
+        s.onClearClips()
+        start()
+        s.onPutBackClips()
+        assertEquals(emptyList<String>(), history(s))
+        s.onDestroy()
     }
 
     /** A finger that stopped the moving list used to paste the card under it into the field. */
