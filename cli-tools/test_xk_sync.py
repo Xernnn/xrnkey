@@ -566,5 +566,15 @@ class OverHttp(unittest.TestCase):
             self.assertGreater(len(requests), asked)
 
 
+class Timer(unittest.TestCase):
+    def test_it_goes_by_the_clock_so_there_is_always_a_next_run(self):
+        """One that counts from boot and from its own last run has no next run once that chain breaks."""
+        with open(os.path.join(HERE, "xk-sync.timer"), encoding="utf-8") as f:
+            settings = dict(line.strip().split("=", 1) for line in f if "=" in line)
+        self.assertEqual(settings.get("OnCalendar"), "hourly")
+        self.assertEqual(settings.get("Persistent"), "true")  # an hour slept through is made up for
+        self.assertFalse({"OnBootSec", "OnUnitActiveSec"} & set(settings))
+
+
 if __name__ == "__main__":
     unittest.main()

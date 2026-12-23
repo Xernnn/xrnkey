@@ -2,8 +2,7 @@
 Description=Sync xrnkey's personal words every hour
 
 [Timer]
-OnBootSec=5min
-OnUnitActiveSec=1h
+OnCalendar=hourly
 RandomizedDelaySec=5min
 Persistent=true
 
