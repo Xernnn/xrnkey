@@ -795,6 +795,7 @@ class SettingsActivity : ComponentActivity() {
             var shortcuts by remember { mutableStateOf(readShortcuts()) }
             var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
             var pending by remember { mutableStateOf<Pair<String, ImportCounts>?>(null) }
+            var query by remember { mutableStateOf("") }
             val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 val text = uri?.let { readText(it) } ?: return@rememberLauncherForActivityResult
                 val counts = Shortcuts().use { sc ->
@@ -857,8 +858,11 @@ class SettingsActivity : ComponentActivity() {
                         }
                     }
                 }
+                Field(query, "Search", { query = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                val q = query.trim().lowercase()
+                val shown = if (q.isEmpty()) shortcuts else shortcuts.filter { (a, e) -> q in a.lowercase() || q in e.lowercase() }
                 LazyColumn(Modifier.weight(1f).padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp)).background(look.card).padding(horizontal = 12.dp)) {
-                    items(shortcuts, key = { it.first }) { (abbr, expansion) ->
+                    items(shown, key = { it.first }) { (abbr, expansion) ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { editing = abbr to expansion }.padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,

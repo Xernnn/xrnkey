@@ -1381,7 +1381,7 @@ opens on the settings list.
 | | One-handed: off / left / right (portrait) | off |
 | Clipboard | Keep history | on |
 | | History size | 50 |
-| Shortcuts | The table: add, edit, delete, import, export | — |
+| Shortcuts | The table: search, add, edit, delete, import, export | — |
 | Theme | Dark slate / light / true black / system | dark slate |
 | About | Version, model version, licences of the code and the model data | — |
 
