@@ -190,7 +190,9 @@ keyboard's hide button.
     AOSP's keyboard), and one Telex wouldn't write so ends as shown until it changes. A word whose
     change Backspace refused stays as typed when it opens again;
   - right after an auto-correct, it reverts (see "Auto-correct");
-  - holding it repeats after 400 ms, every 50 ms (a word at a time after 2 s is not built);
+  - holding it repeats after 400 ms, every 50 ms; two seconds after the press it takes a word at a
+    time, every 100 ms, as the swipe below does (the first, what the letters left of theirs). A
+    field that shows no text (a terminal) keeps getting the key;
   - **swiping left** from it (a key and a half) deletes the word before the cursor, with the
     spaces after it, one word a swipe however far ("xin chao ban" → "xin chao "): the word in
     progress if there is one, a run of punctuation or emoji as one word, a new line alone.

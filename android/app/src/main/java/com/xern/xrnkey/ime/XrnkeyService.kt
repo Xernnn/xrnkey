@@ -757,6 +757,15 @@ class XrnkeyService :
         showStrip()
     }
 
+    /**
+     * Backspace held on: a word, as the swipe takes one (the first, what the letters left of
+     * theirs). Where the field shows no text before the cursor (a terminal), or has a selection,
+     * it stays the Backspace it was: a word deletion there did nothing.
+     */
+    override fun onHeldDeleteWord() {
+        if (searchQuery == null && (selected || editor.textBefore(1).isEmpty())) onBackspace() else onDeleteWord()
+    }
+
     /** An emoticon from the number row's second page: whole, as the emoji panel puts one in. */
     override fun onEmoticon(text: String) {
         val q = searchQuery

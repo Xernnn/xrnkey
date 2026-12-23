@@ -51,6 +51,7 @@ class KeyTouchTest {
             override fun onCursor(dx: Int) { events += "move $dx" }
             override fun onCursorEnd() { events += "end" }
             override fun onDeleteWord() { events += "word" }
+            override fun onHeldDeleteWord() { events += "held word" }
             override fun onEmoticon(text: String) { events += "emoticon $text" }
             override fun onCandidate(slot: Int) { events += "slot $slot" }
             override fun onMorePick(text: String) { events += "more $text" }
@@ -546,6 +547,29 @@ class KeyTouchTest {
         touch(v, MotionEvent.ACTION_MOVE, 380f, 387f)  // onto r: a slide between letters
         touch(v, MotionEvent.ACTION_UP, 380f, 387f)
         assertEquals(listOf("r"), events)
+    }
+
+    /** ⌫ held takes letters for two seconds, then whole words, until the finger lifts. */
+    @Test
+    fun aHeldBackspaceTakesWordsAfterTwoSeconds() {
+        val v = keyboard()
+        touch(v, MotionEvent.ACTION_DOWN, deleteX, zRowY)
+        hold(1_990)
+        assertEquals(setOf("⌫"), events.toSet())
+        assertTrue("${events.size}", events.size in 28..34)  // one every 50 ms from the hold's 400
+        events.clear()
+        hold(500)
+        assertEquals(setOf("held word"), events.toSet())
+        assertTrue("${events.size}", events.size in 4..6)    // one every 100 ms
+        touch(v, MotionEvent.ACTION_UP, deleteX, zRowY)
+        events.clear()
+        hold(1_000)
+        assertEquals(emptyList<String>(), events)
+        // The next press starts with a letter again.
+        touch(v, MotionEvent.ACTION_DOWN, deleteX, zRowY)
+        hold(500)
+        touch(v, MotionEvent.ACTION_UP, deleteX, zRowY)
+        assertEquals(setOf("⌫"), events.toSet())
     }
 
     /** ⌫ held as the keyboard hides: its repeat stops with it (the field may still be there). */
