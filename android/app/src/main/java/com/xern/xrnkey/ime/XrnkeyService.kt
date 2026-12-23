@@ -33,6 +33,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
+import com.xern.xrnkey.ClipEditActivity
 import com.xern.xrnkey.Options
 import com.xern.xrnkey.SettingsActivity
 import com.xern.xrnkey.clip.Clip
@@ -434,6 +435,11 @@ class XrnkeyService :
         handler.removeCallbacks(follow)
         followed = null
         slide = null
+        // A clip corrected in its editor: the field it was opened from is back, and offers it.
+        corrected?.let {
+            corrected = null
+            offerCopied(it)
+        }
         // What the old connection left marked as composing is text now: a key would replace it.
         if (restarting) currentInputConnection?.finishComposingText()
         adopted = null
@@ -1324,6 +1330,9 @@ class XrnkeyService :
         showClips()
         panel.thumbnail = ::thumbnail
         panel.canPaste = { clip -> clip.image == null || canInsert(fieldInfo, clip.mime) }
+        // What is typed while such a field waits is not to be kept, and an edited clip is.
+        val incognito = (fieldInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        panel.canEdit = !maskedField && !incognito
         emojiPanel?.visibility = View.GONE
         keyboard?.visibility = View.INVISIBLE
         panel.visibility = View.VISIBLE
@@ -1365,6 +1374,9 @@ class XrnkeyService :
         history()?.delete(key)
         showClips()
     }
+
+    /** The clip's text in an editor of its own; its Save leaves the text in [corrected]. */
+    override fun onEdit(text: String) = ClipEditActivity.open(this, text)
 
     override fun onClearClips() {
         history()?.setAside()
@@ -1496,6 +1508,9 @@ class XrnkeyService :
          */
         internal var modelAssets: ((String) -> AssetFileDescriptor)? = null
         const val CLIPS = "clips.tsv"
+
+        /** A clip's text as its editor saved it, until the next field takes it for the strip's chip. */
+        internal var corrected: String? = null
 
         /** How long the clipboard panel's bin can be undone. */
         internal const val PUT_BACK_MILLIS = 5_000L

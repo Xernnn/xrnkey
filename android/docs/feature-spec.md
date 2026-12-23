@@ -1299,7 +1299,11 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
   the keyboard's own FileProvider (`<package>.clips`, not exported) that the app is granted to
   read, that URI alone. Where the field doesn't take it, the card is dimmed and a tap does
   nothing.
-- **Long-press an item**: pin or unpin it, or delete it.
+- **Long-press an item**: pin or unpin it, edit it (a text), or delete it.
+- **Edit** opens the text in a card over the app (`ClipEditActivity`), typed into with the keyboard
+  as any field, nothing learned. Save puts the corrected text in the clip's place, at the top, and
+  goes back to the field, where the strip's chip offers it for a tap to paste. Not offered in a
+  password field or one that asks for no learning (incognito), as an edited clip is kept.
 - **What is kept**: unpinned items for an hour after they were copied, as in Gboard (one-time
   codes and account numbers from apps that don't mark them sensitive), or a day where Settings →
   Clipboard → Keep says so, and of those at most 50 texts and 10 images (the oldest goes first).

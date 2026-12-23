@@ -90,7 +90,7 @@ import com.xern.xrnkey.ime.XrnkeyService
 import java.io.File
 
 /** The settings' colours: the keyboard's own, so the two look alike in either theme. */
-private data class Look(
+internal data class Look(
     val bg: Color,
     val card: Color,
     val glyph: Color,
@@ -102,11 +102,11 @@ private data class Look(
 /** The Japanese dictionary's entry among the licences: a tap shows its notices. */
 private const val MOZC = "Mozc"
 
-private val DarkLook = Look(
+internal val DarkLook = Look(
     bg = Color(0xFF263238), card = Color(0xFF2E3B42), glyph = Color(0xFFECEFF1),
     dim = Color(0xFFB0BEC5), accent = Color(0xFFC4579D), pill = Color(0xFF3E4C53),
 )
-private val LightLook = Look(
+internal val LightLook = Look(
     bg = Color(0xFFECEFF1), card = Color(0xFFFFFFFF), glyph = Color(0xFF1F2428),
     dim = Color(0xFF5F6B73), accent = Color(0xFF983A78), pill = Color(0xFFCFD8DC),
 )

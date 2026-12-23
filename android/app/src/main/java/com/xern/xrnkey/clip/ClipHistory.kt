@@ -95,7 +95,7 @@ class ClipHistory(
         expire()
         val old = list.firstOrNull { it.key == clip.key }
         list.removeAll { it.key == clip.key }
-        list.add(0, clip.copy(pinned = old?.pinned ?: false))
+        list.add(0, clip.copy(pinned = clip.pinned || old?.pinned == true))
         trim()
         save()
     }
@@ -105,6 +105,17 @@ class ClipHistory(
         var texts = 0
         var pictures = 0
         drop { !it.pinned && if (it.image == null) ++texts > MAX else ++pictures > ClipImages.MAX }
+    }
+
+    /**
+     * The text of [old] corrected to [text], at [time]: in its place at the top, as a new copy
+     * would be, pinned if it was. A blank text changes nothing.
+     */
+    fun edit(old: String, text: String, time: Long) {
+        if (text.isBlank()) return
+        val pinned = list.firstOrNull { it.key == old }?.pinned == true
+        list.removeAll { it.key == old }
+        put(Clip(text, time, pinned))
     }
 
     /** Pins or unpins the clip of [key] ([Clip.key]: a text's own text). */

@@ -26,7 +26,7 @@ import com.xern.xrnkey.clip.Clip
  * The clipboard panel, in place of the strip and the keys: a header (back to the keys, clear),
  * then the clips as cards, two to a row, newest first; an image's card is its picture. A tap
  * pastes (an image only where the field takes it: elsewhere its card is dimmed and a tap does
- * nothing); holding a card offers pin and delete over it. For a few seconds after a clear, the
+ * nothing); holding a card offers pin, edit (a text) and delete over it. For a few seconds after a clear, the
  * bin's corner undoes it.
  */
 @SuppressLint("ViewConstructor")
@@ -39,6 +39,8 @@ class ClipboardPanelView(context: Context) : View(context) {
         /** Pin or unpin the clip of [key] ([Clip.key]: a text's own text). */
         fun onPin(key: String, pinned: Boolean) {}
         fun onDelete(key: String) {}
+        /** The pencil of a text's card. */
+        fun onEdit(text: String) {}
         fun onClearClips() {}
         /** The bin's corner again, while [canPutBack]: what it cleared comes back. */
         fun onPutBackClips() {}
@@ -53,6 +55,10 @@ class ClipboardPanelView(context: Context) : View(context) {
 
     /** The bin was just used: its corner brings the clips back instead. */
     var canPutBack: Boolean = false
+        set(value) { field = value; invalidate() }
+
+    /** Texts can be edited here (not from a password or incognito field). */
+    var canEdit: Boolean = true
         set(value) { field = value; invalidate() }
 
     /** An image clip's picture (its thumbnail), or null while there is none. */
@@ -83,7 +89,7 @@ class ClipboardPanelView(context: Context) : View(context) {
     private var offset = 0f
     private val scroller = OverScroller(context)
 
-    /** The card whose pin and delete are showing. */
+    /** The card whose buttons are showing. */
     private var actions: Int? = null
 
     // ---- geometry -----------------------------------------------------------------------------
@@ -108,8 +114,19 @@ class ClipboardPanelView(context: Context) : View(context) {
     private fun backRect() = RectF(0f, 0f, 64 * dp, headerHeight)
     private fun clearRect() = RectF(width - 56 * dp, 0f, width.toFloat(), headerHeight)
 
-    private fun pinRect(card: RectF) = RectF(card.centerX() - 52 * dp, card.centerY() - 22 * dp, card.centerX() - 8 * dp, card.centerY() + 22 * dp)
-    private fun deleteRect(card: RectF) = RectF(card.centerX() + 8 * dp, card.centerY() - 22 * dp, card.centerX() + 52 * dp, card.centerY() + 22 * dp)
+    private enum class Act { PIN, EDIT, DELETE }
+
+    /** What a held card offers, each on its button: side by side in the card's middle. */
+    private fun buttons(clip: Clip, card: RectF): List<Pair<Act, RectF>> {
+        val acts = if (clip.image == null && canEdit) Act.entries else listOf(Act.PIN, Act.DELETE)
+        // 44 dp buttons, a little smaller where the card is narrow (one-handed).
+        val step = minOf(if (acts.size > 2) 52 * dp else 60 * dp, card.width() / acts.size)
+        val r = minOf(22 * dp, step / 2 - 2 * dp)
+        return acts.mapIndexed { i, act ->
+            val cx = card.centerX() + (i - (acts.size - 1) / 2f) * step
+            act to RectF(cx - r, card.centerY() - r, cx + r, card.centerY() + r)
+        }
+    }
 
     // ---- drawing ------------------------------------------------------------------------------
 
@@ -175,13 +192,15 @@ class ClipboardPanelView(context: Context) : View(context) {
         if (showActions) {
             fill.color = palette.preview
             canvas.drawRoundRect(r, 12 * dp, 12 * dp, fill)
-            val p = pinRect(r)
-            val d = deleteRect(r)
-            fill.color = palette.space
-            canvas.drawCircle(p.centerX(), p.centerY(), p.width() / 2, fill)
-            canvas.drawCircle(d.centerX(), d.centerY(), d.width() / 2, fill)
-            drawPin(canvas, p.centerX(), p.centerY(), 8 * dp, if (clip.pinned) palette.accent else palette.glyph)
-            drawBin(canvas, d.centerX(), d.centerY(), 9 * dp, palette.glyph)
+            for ((act, b) in buttons(clip, r)) {
+                fill.color = palette.space
+                canvas.drawCircle(b.centerX(), b.centerY(), b.width() / 2, fill)
+                when (act) {
+                    Act.PIN -> drawPin(canvas, b.centerX(), b.centerY(), 8 * dp, if (clip.pinned) palette.accent else palette.glyph)
+                    Act.EDIT -> drawPencil(canvas, b.centerX(), b.centerY(), 9 * dp, palette.glyph)
+                    Act.DELETE -> drawBin(canvas, b.centerX(), b.centerY(), 9 * dp, palette.glyph)
+                }
+            }
         }
     }
 
@@ -232,6 +251,20 @@ class ClipboardPanelView(context: Context) : View(context) {
             lineTo(cx - s * 0.6f, cy + s)
             lineTo(cx + s * 0.6f, cy + s)
             lineTo(cx + s * 0.75f, cy - s * 0.7f)
+        }
+        canvas.drawPath(body, line)
+    }
+
+    /** A pencil, its point down to the left. */
+    private fun drawPencil(canvas: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
+        line.color = color
+        val body = Path().apply {
+            moveTo(cx - s * 0.9f, cy + s * 0.9f)
+            lineTo(cx - s * 0.7f, cy + s * 0.2f)
+            lineTo(cx + s * 0.4f, cy - s * 0.9f)
+            lineTo(cx + s * 0.9f, cy - s * 0.4f)
+            lineTo(cx - s * 0.2f, cy + s * 0.7f)
+            close()
         }
         canvas.drawPath(body, line)
     }
@@ -345,7 +378,7 @@ class ClipboardPanelView(context: Context) : View(context) {
         return true
     }
 
-    /** Holding a card: shows its pin and delete. Public for the tests. */
+    /** Holding a card: shows its buttons. Public for the tests. */
     fun hold(index: Int) {
         actions = index.takeIf { it in clips.indices }
         invalidate()
@@ -358,11 +391,12 @@ class ClipboardPanelView(context: Context) : View(context) {
         if (shown != null) {
             actions = null
             val clip = clips.getOrNull(shown)
-            val r = cardRect(shown)
-            when {
-                clip == null -> Unit
-                pinRect(r).contains(x, y) -> l?.onPin(clip.key, !clip.pinned)
-                deleteRect(r).contains(x, y) -> l?.onDelete(clip.key)
+            val act = clip?.let { c -> buttons(c, cardRect(shown)).firstOrNull { it.second.contains(x, y) }?.first }
+            when (act) {
+                Act.PIN -> l?.onPin(clip.key, !clip.pinned)
+                Act.EDIT -> l?.onEdit(clip.text)
+                Act.DELETE -> l?.onDelete(clip.key)
+                null -> Unit
             }
             invalidate()
             return
