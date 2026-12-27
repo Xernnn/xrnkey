@@ -5,6 +5,33 @@ English/Vietnamese choice from the language models, an English keyboard, and a J
 (romaji or the 12-key flick pad to kana, kana to kanji with Mozc's dictionary). It asks for no
 permissions, and has no network. The feature spec is [docs/feature-spec.md](docs/feature-spec.md).
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/letters.png" width="270" alt="The letters with a number row. duoc is typed after không, and the strip offers dược, được in the middle and duoc"></td>
+    <td><img src="docs/screenshots/japanese.png" width="270" alt="The Japanese flick pad with a finger on か: き to its left, く above, け to its right and こ below"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/clipboard.png" width="270" alt="The clipboard panel: six made-up clips in two columns, the first pinned, and a bin at the top right"></td>
+    <td><img src="docs/screenshots/emoji.png" width="270" alt="The emoji panel: tabs for emoji, emoticons, symbols and styled letters, a page of faces, a search button and the categories along the bottom"></td>
+  </tr>
+</table>
+
+*Drawn by the tests from the keyboard's own views, in the dark theme, with made-up text.*
+
+## What it does
+
+- **Vietnamese typed without marks** gets them from the words before: `duoc` after `không` is `được`.
+  Space takes the strip's middle word, and Backspace right after puts back what was typed. Telex and
+  VNI work as on the laptop, and English words mixed in stay English.
+- **Fixes** for a letter or two typed wrong, also in a word already written: tap inside it and pick.
+- **Languages**: hold the comma for English, Japanese on QWERTY or the flick pad.
+- **Clipboard**: clips are pasted on a tap, and can be pinned, or corrected first. Clearing them can be
+  undone for five seconds.
+- **Emoji**, 1,586 text faces, symbols and styled letters, with search in Vietnamese and English.
+- **Editing**: a panel with arrows, Select, Copy, Cut and Paste; slide the space bar to move the
+  cursor; swipe left from ⌫, or hold it for two seconds, to delete whole words.
+- **Shortcuts** (`ko` → `không`), one-handed mode, and dark and light themes.
+
 ## Build and test
 
 `local.properties` needs the SDK and the system CMake (the core needs CMake 3.27 or newer):
