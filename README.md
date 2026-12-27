@@ -7,7 +7,7 @@
 A Vietnamese input method (Telex and VNI) for Fcitx5 on Linux, with an optional instant-commit
 mode that types each word straight into the field, without an underlined preedit. The same engine
 drives an Android keyboard (Vietnamese, English and Japanese) in `android/`: see
-[its README](android/README.md).
+[its README](android/README.md), which has pictures of it.
 
 ## Features
 

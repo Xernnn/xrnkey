@@ -1,8 +1,5 @@
 # xrnkey for Android: feature spec
 
-(The project was renamed from xrnikey to xrnkey. Paths and symbols of the existing code keep the
-old name until the rename lands.)
-
 An Android keyboard for one owner's phone (Android 15, HyperOS) that replaces the closed-source
 Vietnamese keyboard they have used for years. The owner's verdict on it: it is so good that
 nothing open source has matched it. Three things make it worth replacing anyway: it is closed
