@@ -278,6 +278,40 @@ class ClipboardTest {
         s.onDestroy()
     }
 
+    /**
+     * A copy goes by the settings as they are when it is made. The keyboard went by what the last
+     * field had read: turned off, the history still took what was copied before the next field, and
+     * a keyboard just started again (none yet) took it always, and for an hour where a day is set.
+     */
+    @Test
+    fun aCopyGoesByTheSettingsAsTheyAreNow() {
+        var now = 1_700_000_000_000L
+        XrnkeyService.clock = { now }
+        val prefs = Options.prefs(RuntimeEnvironment.getApplication())
+        try {
+            Options(clipDay = true).save(prefs)
+            val s = service()
+            val file = File(s.filesDir, "clips.tsv")
+            s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            copy("while it is on")
+            Options(clipDay = true, clipboard = false).save(prefs)
+            copy("after it was turned off")
+            assertEquals(listOf("while it is on"), file.readLines().map { it.substringAfterLast('\t') })
+            s.onDestroy()
+            val again = service()
+            copy("before the first field")
+            assertEquals(listOf("while it is on"), file.readLines().map { it.substringAfterLast('\t') })
+            Options(clipDay = true).save(prefs)
+            now += 2 * ClipHistory.LIFE
+            copy("two hours on")
+            assertEquals(listOf("two hours on", "while it is on"), file.readLines().map { it.substringAfterLast('\t') })
+            again.onDestroy()
+        } finally {
+            XrnkeyService.clock = System::currentTimeMillis
+            Options().save(prefs)
+        }
+    }
+
     @Test
     fun theFilterOnItsOwn() {
         assertTrue(ClipHistory.keep("abc", sensitive = false, fromPasswordField = false))

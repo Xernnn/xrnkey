@@ -1264,6 +1264,9 @@ class XrnkeyService :
         // copy's comes only if it may.
         justCopied.clear()
         if (keyboard?.strip is Strip.Copied) keyboard?.strip = idleStrip()
+        // As the settings are now: the last field may have started before they changed, or none has yet.
+        val saved = Options.load(prefs())
+        options = options.copy(clipboard = saved.clipboard, clipDay = saved.clipDay)
         if (!options.clipboard) return
         val clip = clipboard().primaryClip ?: return
         val description = clip.description
