@@ -667,4 +667,21 @@ class LiveFieldTest {
         plain.close()
         assertTrue("$runs runs", runs > 50)
     }
+
+    /**
+     * The keyboard goes while its keys show (another is picked from Android's menu): Android ends the
+     * field's input from inside [XrnkeyService.onDestroy], and the core must still be there to end
+     * the word in progress, which is learned and saved like any other. The core's memory used to be
+     * freed first, and the word was then ended in what had been freed.
+     */
+    @Test
+    fun aKeyboardThatGoesWhileItShowsEndsItsWordFirst() {
+        val f = Live()
+        f.type("xin chaof")
+        InputMethodService::class.java.getDeclaredField("mInputViewStarted").apply { isAccessible = true }.setBoolean(f.s, true)
+        f.s.onDestroy()
+        val words = java.io.File(f.s.filesDir, com.xern.xrnkey.ime.OnDevice.WORDS)
+        assertTrue(words.isFile)
+        assertTrue(words.readText(), words.readLines().any { it.startsWith("chào\t") })
+    }
 }

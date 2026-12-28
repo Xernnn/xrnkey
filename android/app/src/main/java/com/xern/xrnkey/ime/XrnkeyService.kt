@@ -343,7 +343,13 @@ class XrnkeyService :
         null
     }
 
+    /**
+     * The framework's part first: while the keys show, it ends the field's input there
+     * ([onFinishInputView]), which ends the word in progress in the core and saves what was
+     * learned. After the core's memory was freed, as it was, that wrote and read freed memory.
+     */
     override fun onDestroy() {
+        super.onDestroy()
         handler.removeCallbacks(stripTask)
         handler.removeCallbacks(copiedEnd)
         handler.removeCallbacks(clipsExpire)
@@ -364,7 +370,6 @@ class XrnkeyService :
         emoji?.close()
         vi?.close()
         en?.close()
-        super.onDestroy()
     }
 
     override fun onCreateInputView(): View {
