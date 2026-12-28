@@ -235,6 +235,23 @@ class Sync(unittest.TestCase):
         with open(self.state, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["cursor"], self.hub.seq)
 
+    def test_a_file_saved_by_hand_during_the_sync_is_not_written_over(self):
+        self.write("bún\t2000\n")
+        self.sync()
+        self.hub.phone(("phở", 3, NOW + 5))
+        pull = self.hub.pull
+        def saved_meanwhile(since):
+            self.write("bún\t2000\nchè\t4000\n")  # an editor saves while the hub answers
+            return pull(since)
+        self.hub.pull = saved_meanwhile
+        with self.assertRaises(xk_sync.Problem):
+            self.sync(NOW + 10)
+        self.assertEqual(self.read(), "bún\t2000\nchè\t4000\n")
+        self.hub.pull = pull
+        self.sync(NOW + 20)
+        self.assertEqual(self.read(), "bún\t2000\nchè\t4000\nphở\t3000\n")
+        self.assertEqual(self.hub.live(), {"bún": 2.0, "chè": 4.0, "phở": 3})
+
     def test_both_sides_changing_one_word_keep_the_larger(self):
         self.write("phở\t3000\n")
         self.sync()

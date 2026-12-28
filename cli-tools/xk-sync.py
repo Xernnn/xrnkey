@@ -385,6 +385,9 @@ def sync_once(server, dict_path, state_path, now_ms, dry_run, allow_deletions, c
         return False
     changed = bool(added or gone or moved)
     if changed:
+        if read_dict(dict_path)[0] != lines:
+            # Saved in an editor since it was read (xk-dict waits for the lock): writing would undo it.
+            raise Problem(f"{dict_path} changed during the sync, so nothing was written; the next sync takes both")
         write_dict(dict_path, lines, after)
     if pairs_changed:
         write_pairs(pairs_path, pairs)
