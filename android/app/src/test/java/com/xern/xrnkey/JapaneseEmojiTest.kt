@@ -48,7 +48,7 @@ class JapaneseEmojiTest {
     private val editor = FakeEditor()
     private val converter = Converter(TestModels.japanese())
     private val typist = KanaTypist(editor, converter).also { it.reset() }
-    private val strip = KanaStrip().also { it.emoji = table }
+    private val strip = KanaStrip().also { it.emoji = { table } }
 
     private fun type(keys: String) = keys.forEach { typist.text(it.toString()) }
 

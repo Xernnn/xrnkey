@@ -89,7 +89,37 @@ class XrnkeyService :
     private var models: Models? = null
     /** The English model alone, for the English keyboard: it suggests and fixes English only. */
     private var english: Models? = null
-    private var emoji: EmojiIndex? = null
+
+    /**
+     * The emoji index and the strip's keyword table, read once by whoever asks first: the thread
+     * that starts with the keyboard ([warmUp]), so that the keys show without waiting for them, or
+     * a key typed before it is done, which waits. Without the keywords the strip offers no emoji.
+     */
+    private val emojiIndex = lazy {
+        try {
+            val keywords = try {
+                assets.open("emoji-keywords.tsv").use { it.readBytes() }
+            } catch (e: IOException) {
+                null
+            }
+            assets.open("emoji-index.tsv").use { EmojiIndex.load(it.readBytes(), keywords) }
+        } catch (e: IOException) {
+            null
+        }
+    }
+    private val emoji: EmojiIndex? get() = emojiIndex.value
+
+    /** The Japanese strip's emoji keywords, read the same way once Japanese is typed; without them it offers no emoji. */
+    private val japaneseEmoji = lazy {
+        try {
+            assets.open("emoji-ja.tsv").use { JapaneseEmoji.load(it.readBytes()) }
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    /** What the first words need, read and built off the main thread as the keyboard starts. */
+    private var warmUp: Thread? = null
     private var state: TypingState? = null
     /** Internal: the tests read its context. */
     internal lateinit var typist: Typist
@@ -284,31 +314,19 @@ class XrnkeyService :
         // nothing said so: "teh" just stayed "teh").
         Log.i("xrnkey", "models: " + loaded.joinToString("; "))
         converter = openDictionary(JAPANESE)?.let(::Converter)
-        // The Japanese strip's emoji keywords; without them it offers no emoji.
-        kanaStrip.emoji = try {
-            assets.open("emoji-ja.tsv").use { JapaneseEmoji.load(it.readBytes()) }
-        } catch (e: IOException) {
-            null
-        }
+        kanaStrip.emoji = japaneseEmoji::value
         models = Models(vi, en)
         models?.correction = Models.CORRECT_FLEXIBLE
         english = en?.let { Models(null, it) }
-        emoji = try {
-            // The strip's keyword table goes with the index; without it the strip offers no emoji.
-            val keywords = try {
-                assets.open("emoji-keywords.tsv").use { it.readBytes() }
-            } catch (e: IOException) {
-                null
-            }
-            assets.open("emoji-index.tsv").use { EmojiIndex.load(it.readBytes(), keywords) }
-        } catch (e: IOException) {
-            null
-        }
         state = TypingState().also { it.useModels(models) }
         typist = Typist(state, editor, models)
-        strip = StripMaker(models, emoji)
-        // Off the main thread: the first mistyped word waited for them.
-        thread(name = "xrnkey-tables") { warmUpEngine() }
+        strip = StripMaker(models, emojiIndex::value)
+        // Off the main thread: the first mistyped word waited for the core's tables, and the first
+        // keys for the emoji.
+        warmUp = thread(name = "xrnkey-tables") {
+            emojiIndex.value
+            warmUpEngine()
+        }
         clipboard().addPrimaryClipChangedListener(clipListener)
     }
 
@@ -375,6 +393,7 @@ class XrnkeyService :
         state?.close()
         models?.close()
         english?.close()
+        warmUp?.join()  // it may still be at the index
         emoji?.close()
         vi?.close()
         en?.close()
@@ -1464,7 +1483,10 @@ class XrnkeyService :
             }
         }
         // The Japanese keyboard: its own typist where it types, plain English letters elsewhere.
+        val typesKana = kana != null
         kana = if (o.language in Options.JAPANESE) kana ?: converter?.let { KanaTypist(editor, it) } else null
+        // Its emoji are read while the first reading is typed, not at its first letter.
+        if (kana != null && !typesKana) thread(name = "xrnkey-ja-emoji") { japaneseEmoji.value }
         kana?.learnHere = typist.learnHere
         kanaStrip.nextWords = o.nextWord
         kanaStrip.emojiSuggestions = o.emojiSuggestions
@@ -1488,7 +1510,7 @@ class XrnkeyService :
         }
         if (languageChanged) {
             val hidden = strip.hidden
-            strip = StripMaker(scoring, emoji).also { it.hidden = hidden }
+            strip = StripMaker(scoring, emojiIndex::value).also { it.hidden = hidden }
         }
         state?.setOption(TypingState.OPT_MODERN_STYLE, o.modernTones)
         typist.keepForeign = o.keepForeign

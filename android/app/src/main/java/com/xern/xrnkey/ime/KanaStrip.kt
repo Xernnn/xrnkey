@@ -28,7 +28,7 @@ class KanaStrip {
     var nextWords = true
 
     /** The emoji for a reading (null: none), and whether they are offered (the settings' "Emoji"). */
-    var emoji: JapaneseEmoji? = null
+    var emoji: () -> JapaneseEmoji? = { null }
     var emojiSuggestions = true
 
     /** The emoji the strip offers now, as candidates (a pick of one is no word to learn). */
@@ -61,7 +61,7 @@ class KanaStrip {
         val all = conv.offered
         slots = listOf(all.getOrNull(1), all[0], all.getOrNull(2))
         extra = all.drop(3)
-        val hit = if (emojiSuggestions) emoji?.of(conv.reading, conv.best.text) else null
+        val hit = if (emojiSuggestions) emoji()?.of(conv.reading, conv.best.text) else null
         if (hit != null) {
             val pics = hit.emoji.map { Candidate(it, conv.reading.length) }
             var rest = pics

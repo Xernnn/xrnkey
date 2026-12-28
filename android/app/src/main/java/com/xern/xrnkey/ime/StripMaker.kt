@@ -40,7 +40,10 @@ import kotlin.math.pow
  * it when there are four or more ("haha"). With no word in progress, the next words, or the tool
  * row.
  */
-class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = null) {
+class StripMaker(private val models: Models?, private val emojiIndex: () -> EmojiIndex?) {
+    /** With the emoji index at hand (null: no emoji); the keyboard's own is read once a word needs it. */
+    constructor(models: Models?, emoji: EmojiIndex? = null) : this(models, { emoji })
+
     /**
      * What a slot holds: words, a phrase, or an emoji. An emoji goes after [word] (the word in
      * progress, committed so, and a space: "ok 👌"), or at the cursor when there is no word in
@@ -551,8 +554,8 @@ class StripMaker(private val models: Models?, private val emoji: EmojiIndex? = n
 
     private fun keywordEmoji(t: Typist, commits: String?): Hit {
         val none = Hit(emptyList(), 0)
-        val index = emoji ?: return none
         if (!emojiSuggestions || t.raw) return none
+        val index = emojiIndex() ?: return none
         val line = t.before().substringAfterLast('\n')
         val word = t.shown
         if (word.isNotEmpty()) {
