@@ -115,3 +115,11 @@ TEST_CASE("a damaged dictionary whose edges go in a circle still ends", "[userdi
     CHECK(xk_dict_lookup(d, "aaaa") == 0);
     xk_dict_free(d);
 }
+
+TEST_CASE("a long word is weighed for a slip without writing past its copy", "[userdict]") {
+    XKDict* d = xk_dict_load(XRNKEY_TEST_DICT);
+    REQUIRE(d != nullptr);
+    XKCandidate out[4];
+    CHECK(xk_autocorrect(d, nullptr, std::string(500, 'z').c_str(), nullptr, 0, out, 4) == 0);
+    xk_dict_free(d);
+}
