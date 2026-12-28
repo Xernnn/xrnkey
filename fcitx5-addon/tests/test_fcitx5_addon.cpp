@@ -1256,6 +1256,27 @@ TEST_CASE("a pair the phone learned decides on the laptop too", "[personal]") {
     gInstance->reloadConfig();
 }
 
+TEST_CASE("a personal word that isn't UTF-8 isn't offered",
+          "[personal][suggest]") {
+    // user-dict.txt saved as Latin-1 by an editor: the word was offered, and
+    // Ctrl+1 typed its broken bytes into the field.
+    writePersonal("xrnzz\xe1\t9000\nxrnzzgood\t8000\n", "xrnzz\xe1 xrnzz\xe1\t5\n");
+    gInstance->reloadConfig(); /* reads the words, and the settings file too */
+    configure({{"InstantCommit", "False"}, {"PredictionEnabled", "True"}});
+    {
+        FakeClient c(preeditApp());
+        c.type("xrnzz");
+        auto list = c.inputPanel().candidateList();
+        REQUIRE(list);
+        REQUIRE(list->size() == 1);
+        CHECK(list->candidate(0).text().toString() == "xrnzzgood");
+        c.type(" ");
+        CHECK(c.text() == "xrnzz ");
+    }
+    writePersonal("", "");
+    gInstance->reloadConfig();
+}
+
 void writeMacros(const std::string &content) {
     const std::string dir = std::string(std::getenv("XDG_DATA_HOME")) + "/xrnkey";
     std::filesystem::create_directories(dir);

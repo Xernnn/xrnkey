@@ -116,6 +116,17 @@ TEST_CASE("a damaged dictionary whose edges go in a circle still ends", "[userdi
     xk_dict_free(d);
 }
 
+TEST_CASE("a user word that isn't UTF-8 is skipped", "[userdict]") {
+    // user-dict.txt saved as Latin-1, or a word cut in the middle of a letter: offered as a
+    // suggestion, its broken bytes went into the field.
+    XKDict* d = xk_dict_load(XRNKEY_TEST_DICT);
+    REQUIRE(d != nullptr);
+    xk_dict_reload_user(d, writeUserFile("xrnzz\xe1\t900\nxrnzz\xc3\t900\nxrnzz\xed\xa0\x80\t900\nxrnzz\xc0\xaf\t900\n"
+                                         "xrnzz\x01\t900\nxrnzz\xc3\xa1\t50\n").c_str());
+    CHECK(complete(d, "xrnzz") == std::vector<std::string>{"xrnzz\xc3\xa1"});
+    xk_dict_free(d);
+}
+
 TEST_CASE("a long word is weighed for a slip without writing past its copy", "[userdict]") {
     XKDict* d = xk_dict_load(XRNKEY_TEST_DICT);
     REQUIRE(d != nullptr);

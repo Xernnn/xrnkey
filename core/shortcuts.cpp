@@ -48,20 +48,6 @@ char32_t vn_lower(char32_t c) {
     return c;
 }
 
-/* Whether `s` is well-formed UTF-8 with no control characters. */
-bool clean_utf8(const std::string& s) {
-    for (size_t i = 0; i < s.size();) {
-        const unsigned char c = static_cast<unsigned char>(s[i]);
-        int len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
-        if (len == 0 || i + static_cast<size_t>(len) > s.size()) return false;
-        if (len == 1 && (c < 0x20 || c == 0x7F)) return false;
-        for (int k = 1; k < len; ++k)
-            if ((static_cast<unsigned char>(s[i + static_cast<size_t>(k)]) & 0xC0) != 0x80) return false;
-        i += static_cast<size_t>(len);
-    }
-    return true;
-}
-
 /* `s` with each letter mapped, the first `limit` of them only. */
 template <typename F>
 std::string map_letters(const std::string& s, F f, size_t limit = std::string::npos) {

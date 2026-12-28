@@ -3,6 +3,7 @@
 
 #include "xrnkey.h"
 #include <string>
+#include <string_view>
 #include <vector>
 #include <cstdint>
 #include <cstring>
@@ -191,6 +192,8 @@ char32_t vn_upper(char32_t c);
 std::string nfd_decompose_char(uint32_t cp);
 int utf8_decode(const char* s, uint32_t* cp, int* len);
 int utf8_encode(uint32_t cp, char* out);
+/* `s` is well-formed UTF-8 with no control characters: what a line of the user's files must be. */
+bool clean_utf8(std::string_view s);
 
 /* Diff old_str (previously committed) against new_str (current display) by
  * codepoint and fill r->delete_before / r->commit with the minimal

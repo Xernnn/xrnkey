@@ -161,6 +161,7 @@ int read_entries(User& u, const char* path, int format, bool merge) {
         const size_t tab = dict ? line.find('\t') : line.rfind('\t');
         if (tab == std::string::npos || tab == 0) continue;
         const std::string key = line.substr(0, tab);
+        if (!clean_utf8(key)) continue;
         const char* num = line.c_str() + tab + 1;
         char* end = nullptr;
         errno = 0;

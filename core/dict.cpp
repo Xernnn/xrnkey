@@ -1,4 +1,5 @@
 #include "xrnkey.h"
+#include "xrnkey_internal.h"
 #include <fstream>
 #include <vector>
 #include <string>
@@ -190,6 +191,8 @@ void xk_dict_reload_user(XKDict* dict, const char* user_path) {
         if (line.empty() || line[0] == '#') continue;
         size_t tab = line.find('\t');
         if (tab == 0 || tab == std::string::npos) continue;
+        /* A file saved as Latin-1, a word cut in the middle of a letter: never offered or typed. */
+        if (!xrnkey::clean_utf8(line.substr(0, tab))) continue;
         const char* num = line.c_str() + tab + 1;
         char* end = nullptr;
         errno = 0;
