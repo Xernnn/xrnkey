@@ -560,6 +560,7 @@ class XrnkeyService :
         followed = null
         input.finish()
         onDevice?.saveSoon()
+        thumbs.clear()  // up to 400 KB each, and the panel is gone
         super.onFinishInputView(finishingInput)
     }
 
@@ -1173,6 +1174,7 @@ class XrnkeyService :
     private fun showKeys() {
         emojiPanel?.visibility = View.GONE
         clipPanel?.visibility = View.GONE
+        thumbs.clear()
         cursorPanel?.visibility = View.GONE
         selecting = false
         keyboard?.visibility = View.VISIBLE
@@ -1284,7 +1286,7 @@ class XrnkeyService :
     /** The history's images, in credential-encrypted storage beside it. */
     private fun clipImages() = ClipImages(File(filesDir, ClipImages.DIR))
 
-    /** The panel's thumbnails, read once each. */
+    /** The panel's thumbnails while it is open: read off the main thread, null until they are there. */
     private val thumbs = HashMap<String, Bitmap?>()
 
     /** Copied images are read and kept off the main thread, one at a time. */
@@ -1386,6 +1388,8 @@ class XrnkeyService :
         val panel = clipPanel ?: return
         showClips()
         panel.thumbnail = ::thumbnail
+        // Asked for before the panel is first drawn.
+        panel.clips.forEach(::thumbnail)
         panel.canPaste = { clip -> clip.image == null || canInsert(fieldInfo, clip.mime) }
         // What is typed while such a field waits is not to be kept, and an edited clip is.
         panel.canEdit = !maskedField && !incognito
@@ -1396,7 +1400,20 @@ class XrnkeyService :
 
     private fun thumbnail(clip: Clip): Bitmap? {
         val name = clip.image ?: return null
-        return thumbs.getOrPut(name) { clipImages().thumbnail(name) }
+        if (name !in thumbs) {
+            thumbs[name] = null
+            val images = clipImages()
+            background {
+                val read = images.thumbnail(name)
+                handler.post {
+                    if (read != null && name in thumbs) {
+                        thumbs[name] = read
+                        clipPanel?.invalidate()
+                    }
+                }
+            }
+        }
+        return thumbs[name]
     }
 
     override fun onPaste(text: String) {
