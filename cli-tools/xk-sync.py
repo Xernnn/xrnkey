@@ -388,7 +388,9 @@ def sync_once(server, dict_path, state_path, now_ms, dry_run, allow_deletions, c
         write_dict(dict_path, lines, after)
     if pairs_changed:
         write_pairs(pairs_path, pairs)
-    save_state(state_path, {"cursor": since, "words": known, "pairs": {"since": pairs_reached, "held": len(pairs)}})
+    after_state = {"cursor": since, "words": known, "pairs": {"since": pairs_reached, "held": len(pairs)}}
+    if after_state != state:  # most hours nothing changed: no need to write every word again
+        save_state(state_path, after_state)
     return changed or pairs_changed
 
 

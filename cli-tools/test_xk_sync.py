@@ -221,6 +221,20 @@ class Sync(unittest.TestCase):
         self.assertFalse(self.sync(NOW + 10))  # 2718 on the laptop is still the phone's 2.71828
         self.assertEqual(self.hub.pushes, [])
 
+    def test_an_hour_with_nothing_new_leaves_the_state_file_alone(self):
+        # It was written again, and flushed to the disk, every hour: every word the owner has.
+        self.hub.phone(("phở", 2.71828, 0), ("ăn phở", 2, 0))
+        self.write("bún\t2000\n")
+        self.sync()
+        files = [self.state, self.dict, os.path.join(os.path.dirname(self.dict), "word-pairs.txt")]
+        before = [(os.stat(f).st_ino, os.stat(f).st_mtime_ns) for f in files]
+        self.sync(NOW + 10)
+        self.assertEqual([(os.stat(f).st_ino, os.stat(f).st_mtime_ns) for f in files], before)
+        self.hub.phone(("xôi", None, NOW + 15))  # only the cursor moves: that is kept
+        self.sync(NOW + 20)
+        with open(self.state, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["cursor"], self.hub.seq)
+
     def test_both_sides_changing_one_word_keep_the_larger(self):
         self.write("phở\t3000\n")
         self.sync()
