@@ -203,7 +203,7 @@ class SidewaysTest {
         shot("kana", keyboard { home = Page.KANA; page = Page.KANA; language = Options.FLICK })
         val h = keyboard().height
         val emoji = EmojiPanelView(activity)
-        emoji.emoji = EmojiIndex.load(File(System.getProperty("xrnkey.emojiIndex")!!).readBytes())!!.use { it.all }
+        emoji.emoji = EmojiIndex.load(File(System.getProperty("xrnkey.emojiIndex")!!).readBytes())!!.use { EmojiPanelView.drawable(it.all) }
         laidOut(emoji, h)
         emoji.open()
         shot("emoji", emoji)

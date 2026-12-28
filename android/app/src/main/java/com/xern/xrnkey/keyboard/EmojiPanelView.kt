@@ -60,19 +60,19 @@ class EmojiPanelView(context: Context) : View(context) {
             rebuild()
             jumpTo(places[value] ?: EmojiGrid.firstPage(recentsOf(value)))
         }
-    /** The index's emoji, less those this phone's font can't draw (newer than its Android). */
+    /** The index's emoji, less those this phone's font can't draw ([drawable]). */
     var emoji: List<Emoji> = emptyList()
-        set(value) {
-            val probe = Paint()
-            field = value.filter { probe.hasGlyph(it.text) }
-            rebuild()
-        }
+        set(value) { field = value; rebuild() }
     /** The emoji tab's recents: see [setRecents]. */
     var recents: List<String>
         get() = recentsOf(EmojiTab.EMOJI)
         set(value) = setRecents(EmojiTab.EMOJI, value)
     var tones: Map<String, String> = emptyMap()
-        set(value) { field = value; rebuild() }
+        set(value) {
+            if (field == value) return
+            field = value
+            rebuild()
+        }
 
     /** A tab's recents, newest first, as last given. */
     fun recentsOf(tab: EmojiTab): List<String> = latest[tab].orEmpty()
@@ -889,5 +889,10 @@ class EmojiPanelView(context: Context) : View(context) {
                 l?.onEmoji(it.text, tab)
             }
         }
+    }
+
+    companion object {
+        /** The emoji this phone's fonts can draw: the rest are newer than its Android. Any thread may ask. */
+        fun drawable(all: List<Emoji>): List<Emoji> = Paint().let { p -> all.filter { p.hasGlyph(it.text) } }
     }
 }

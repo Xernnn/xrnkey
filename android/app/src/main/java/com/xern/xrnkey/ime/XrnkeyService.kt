@@ -94,8 +94,9 @@ class XrnkeyService :
      * The emoji index and the strip's keyword table, read once by whoever asks first: the thread
      * that starts with the keyboard ([warmUp]), so that the keys show without waiting for them, or
      * a key typed before it is done, which waits. Without the keywords the strip offers no emoji.
+     * Internal, as the next three, for the tests.
      */
-    private val emojiIndex = lazy {
+    internal val emojiIndex = lazy {
         try {
             val keywords = try {
                 assets.open("emoji-keywords.tsv").use { it.readBytes() }
@@ -109,8 +110,11 @@ class XrnkeyService :
     }
     private val emoji: EmojiIndex? get() = emojiIndex.value
 
+    /** What the emoji panel lists, found the same way: asking the fonts for 1,900 emoji held up its first opening. */
+    internal val drawableEmoji = lazy { EmojiPanelView.drawable(emoji?.all.orEmpty()) }
+
     /** The Japanese strip's emoji keywords, read the same way once Japanese is typed; without them it offers no emoji. */
-    private val japaneseEmoji = lazy {
+    internal val japaneseEmoji = lazy {
         try {
             assets.open("emoji-ja.tsv").use { JapaneseEmoji.load(it.readBytes()) }
         } catch (e: IOException) {
@@ -119,7 +123,7 @@ class XrnkeyService :
     }
 
     /** What the first words need, read and built off the main thread as the keyboard starts. */
-    private var warmUp: Thread? = null
+    internal var warmUp: Thread? = null
     private var state: TypingState? = null
     /** Internal: the tests read its context. */
     internal lateinit var typist: Typist
@@ -326,6 +330,7 @@ class XrnkeyService :
         warmUp = thread(name = "xrnkey-tables") {
             emojiIndex.value
             warmUpEngine()
+            drawableEmoji.value
         }
         clipboard().addPrimaryClipChangedListener(clipListener)
     }
@@ -1175,9 +1180,9 @@ class XrnkeyService :
 
     private fun showEmoji() {
         val panel = emojiPanel ?: return
-        if (panel.emoji.isEmpty()) panel.emoji = emoji?.all.orEmpty()
         for (t in EmojiTab.entries) panel.setRecents(t, memory.recents(t))
         panel.tones = memory.tones()
+        if (panel.emoji.isEmpty()) panel.emoji = drawableEmoji.value
         panel.open()
         // The keys stay laid out (invisible), so the panel keeps their height.
         keyboard?.visibility = View.INVISIBLE

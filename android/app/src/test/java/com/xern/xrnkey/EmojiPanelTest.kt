@@ -60,7 +60,7 @@ class EmojiPanelTest {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val p = EmojiPanelView(activity)
         p.palette = palette
-        p.emoji = all
+        p.emoji = EmojiPanelView.drawable(all)
         p.recents = recents
         p.listener = object : EmojiPanelView.Listener {
             override fun onEmoji(text: String, tab: EmojiTab) { typed += text; typedOn += tab }
