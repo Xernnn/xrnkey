@@ -312,6 +312,41 @@ class ClipboardTest {
         }
     }
 
+    /**
+     * A field that asks for no learning (an incognito tab, a secret chat) leaves nothing behind: a
+     * text copied from it is offered as the strip's chip and not kept in the history, and an emoji
+     * typed there, or in a password field, is none of the panel's recents. Both were stored.
+     */
+    @Test
+    fun anIncognitoFieldLeavesNoClipAndNoRecentEmoji() {
+        val s = service()
+        val frame = s.onCreateInputView() as android.view.ViewGroup
+        val keys = (0 until frame.childCount).map(frame::getChildAt).filterIsInstance<com.xern.xrnkey.keyboard.KeyboardView>().single()
+        val memory = com.xern.xrnkey.ime.EmojiMemory(Options.prefs(RuntimeEnvironment.getApplication()))
+        fun start(type: Int, ime: Int = 0) = EditorInfo().apply {
+            inputType = type
+            imeOptions = ime
+        }.let {
+            s.onStartInput(it, false)
+            s.onStartInputView(it, false)
+        }
+        start(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        copy("đoạn chat bí mật")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(com.xern.xrnkey.keyboard.Strip.Copied("đoạn chat bí mật"), keys.strip)
+        s.onEmoji("🤫", com.xern.xrnkey.keyboard.EmojiTab.EMOJI)
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        s.onEmoji("🔑", com.xern.xrnkey.keyboard.EmojiTab.EMOJI)
+        assertEquals(emptyList<String>(), history(s))
+        assertEquals(emptyList<String>(), memory.recents())
+        start(InputType.TYPE_CLASS_TEXT)
+        copy("bình thường")
+        s.onEmoji("😀", com.xern.xrnkey.keyboard.EmojiTab.EMOJI)
+        assertEquals(listOf("bình thường"), history(s))
+        assertEquals(listOf("😀"), memory.recents())
+        s.onDestroy()
+    }
+
     @Test
     fun theFilterOnItsOwn() {
         assertTrue(ClipHistory.keep("abc", sensitive = false, fromPasswordField = false))

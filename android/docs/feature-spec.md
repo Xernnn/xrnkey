@@ -1319,6 +1319,7 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
 - **What is never kept**:
   - a clip marked sensitive (`ClipDescription.EXTRA_IS_SENSITIVE`, which password managers set);
   - a clip copied from a password field;
+  - a clip copied from a field that asks for no personalised learning (its chip is still offered);
   - anything copied while the clipboard setting is off.
 - Storage is a list file and a folder of images (`clip-images/`) in credential-encrypted private
   storage. They are read only after unlock.

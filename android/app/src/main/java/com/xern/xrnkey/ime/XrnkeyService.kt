@@ -158,6 +158,14 @@ class XrnkeyService :
     /** The field that has the input is a password field (no chip there, and what is copied from it isn't kept). */
     private var maskedField = false
 
+    /** It asks that nothing typed in it be learned (incognito): what is copied from it isn't kept either, nor its emoji. */
+    private var incognito = false
+
+    private fun privacyOf(info: EditorInfo?) {
+        maskedField = info != null && isPassword(info)
+        incognito = info != null && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+    }
+
     /** The field that has the keyboard, as it started: what it takes besides text. */
     private var fieldInfo: EditorInfo? = null
 
@@ -413,13 +421,13 @@ class XrnkeyService :
     /** A field has the input, whether or not the keys show: a clip copied meanwhile may be from it. */
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
-        maskedField = isPassword(info)
+        privacyOf(info)
     }
 
     /** No field has the input any more: what is copied from here on isn't from the last one. */
     override fun onFinishInput() {
         super.onFinishInput()
-        maskedField = false
+        privacyOf(null)
     }
 
     /**
@@ -438,7 +446,7 @@ class XrnkeyService :
         inputFrame?.claimInsets()
         // Numbers, PINs, phone numbers and dates get a pad; what is typed there goes in as it is.
         val home = Layouts.pageFor(info.inputType)
-        maskedField = isPassword(info)
+        privacyOf(info)
         fieldInfo = info
         typist.raw = maskedField || home.isPad
         // No auto-correct where words are addresses, not language.
@@ -758,7 +766,7 @@ class XrnkeyService :
         edit {
             if (pick.emoji) {
                 strip.putEmoji(typist, pick)
-                memory.addRecent(pick.text)
+                addRecent(pick.text)
             } else if (pick.phrase != null) {
                 typist.pickPhrase(pick.phrase)
             } else {
@@ -770,7 +778,12 @@ class XrnkeyService :
 
     /** An emoji the Japanese strip offered was taken: a recent of the emoji panel (not a kaomoji). */
     private fun japaneseEmojiPicked(text: String) {
-        if (kanaStrip.isEmoji(text) && emoji?.all?.any { it.text == text } == true) memory.addRecent(text)
+        if (kanaStrip.isEmoji(text) && emoji?.all?.any { it.text == text } == true) addRecent(text)
+    }
+
+    /** One of the panel's recents from here on; not from a field that keeps what is typed in it to itself. */
+    private fun addRecent(text: String, tab: EmojiTab = EmojiTab.EMOJI) {
+        if (!maskedField && !incognito) memory.addRecent(text, tab)
     }
 
     /** A swipe left from Backspace: through the typist, so the words before the cursor stay right. */
@@ -1154,7 +1167,7 @@ class XrnkeyService :
 
     override fun onEmoji(text: String, tab: EmojiTab) {
         edit { input.insert(text) }
-        memory.addRecent(text, tab)
+        addRecent(text, tab)
         emojiPanel?.setRecents(tab, memory.recents(tab))
     }
 
@@ -1216,8 +1229,7 @@ class XrnkeyService :
         typist.shortcuts = if (options.shortcuts) od.shortcuts else null
         // Incognito fields ask for nothing to be learned, and nothing typed in this app's own
         // fields is (its Try-it field is for trying the keys, its lists hold words already).
-        typist.learnHere = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0 &&
-            info.packageName != packageName
+        typist.learnHere = !incognito && info.packageName != packageName
         // The Japanese keyboard's choices: used and learned as the personal words are.
         converter?.history = if (learning) od.japanese else null
         // The owner's own Japanese words: theirs to use whatever is learned.
@@ -1275,8 +1287,11 @@ class XrnkeyService :
         val text = item?.text
         if (ClipHistory.keep(text, sensitive, maskedField)) {
             val kept = text.toString().take(MAX_CLIP)
-            history()?.add(kept, clock())
-            showClips()
+            // From an incognito field it is offered while it is new, and kept nowhere.
+            if (!incognito) {
+                history()?.add(kept, clock())
+                showClips()
+            }
             offerCopied(kept)
             return
         }
@@ -1284,7 +1299,7 @@ class XrnkeyService :
         // clipboard only, read through the content URI the app put there.
         val uri = item?.uri ?: return
         val mime = description?.let(::imageType) ?: return
-        if (sensitive || maskedField || history() == null) return
+        if (sensitive || maskedField || incognito || history() == null) return
         val images = clipImages()
         background {
             val stored = try {
@@ -1349,7 +1364,6 @@ class XrnkeyService :
         panel.thumbnail = ::thumbnail
         panel.canPaste = { clip -> clip.image == null || canInsert(fieldInfo, clip.mime) }
         // What is typed while such a field waits is not to be kept, and an edited clip is.
-        val incognito = (fieldInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         panel.canEdit = !maskedField && !incognito
         emojiPanel?.visibility = View.GONE
         keyboard?.visibility = View.INVISIBLE
