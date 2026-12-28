@@ -1,4 +1,5 @@
 #include "xrnkey_internal.h"
+#include <array>
 #include <iterator>
 #include <unordered_set>
 #include <string>
@@ -244,34 +245,57 @@ bool chat_syllable_prefix_ok(const std::u32string& letters, int tone) {
     return prefix_walk(chat_syllables(), 0, letters, 0, tone_needs_open(tone));
 }
 
+/* A letter of a syllable: its lowercase form without the tone (0: no letter of Vietnamese), and the
+ * tone it carries. */
+struct SplitLetter {
+    char32_t base = 0;
+    int tone = XK_TONE_NONE;
+};
+
+/* Vietnamese's letters past ASCII lie in two runs, À to ư and Ạ to ỹ: one entry for each code point
+ * of them. Looking a letter up in the rows below, one after another, was most of the work of building
+ * the tables of words, and of weighing a long word's slips. */
+struct SplitTable {
+    static constexpr uint32_t kLatin = 0xC0, kLatinEnd = 0x1B1, kMore = 0x1EA0, kMoreEnd = 0x1EFA;
+    std::array<SplitLetter, kLatinEnd - kLatin> latin{};
+    std::array<SplitLetter, kMoreEnd - kMore> more{};
+
+    SplitLetter* at(uint32_t cp) {
+        if (cp >= kLatin && cp < kLatinEnd) return &latin[cp - kLatin];
+        if (cp >= kMore && cp < kMoreEnd) return &more[cp - kMore];
+        return nullptr;
+    }
+
+    SplitTable() {
+        static const struct { const char32_t* row; char32_t base; } ROWS[] = {
+            /* plain, sắc, huyền, hỏi, ngã, nặng; lowercase then uppercase */
+            {U"aáàảãạAÁÀẢÃẠ", U'a'}, {U"ăắằẳẵặĂẮẰẲẴẶ", U'ă'}, {U"âấầẩẫậÂẤẦẨẪẬ", U'â'},
+            {U"eéèẻẽẹEÉÈẺẼẸ", U'e'}, {U"êếềểễệÊẾỀỂỄỆ", U'ê'}, {U"iíìỉĩịIÍÌỈĨỊ", U'i'},
+            {U"oóòỏõọOÓÒỎÕỌ", U'o'}, {U"ôốồổỗộÔỐỒỔỖỘ", U'ô'}, {U"ơớờởỡợƠỚỜỞỠỢ", U'ơ'},
+            {U"uúùủũụUÚÙỦŨỤ", U'u'}, {U"ưứừửữựƯỨỪỬỮỰ", U'ư'}, {U"yýỳỷỹỵYÝỲỶỸỴ", U'y'},
+        };
+        static const int TONE_OF[6] = {XK_TONE_NONE, XK_TONE_SAC, XK_TONE_HUYEN,
+                                       XK_TONE_HOI, XK_TONE_NGA, XK_TONE_NANG};
+        for (const auto& r : ROWS)
+            for (size_t k = 0; r.row[k]; ++k)
+                if (SplitLetter* l = at(r.row[k])) *l = {r.base, TONE_OF[k % 6]};
+        *at(U'đ') = *at(U'Đ') = {U'đ', XK_TONE_NONE};
+    }
+};
+
 /* Lowercase form and tone of one Vietnamese letter; false if `cp` is not one. */
 static bool split_letter(uint32_t cp, char32_t* letter, int* tone) {
-    static const struct { const char* row; char32_t base; } ROWS[] = {
-        /* plain, sắc, huyền, hỏi, ngã, nặng; lowercase then uppercase */
-        {"aáàảãạAÁÀẢÃẠ", U'a'}, {"ăắằẳẵặĂẮẰẲẴẶ", U'ă'}, {"âấầẩẫậÂẤẦẨẪẬ", U'â'},
-        {"eéèẻẽẹEÉÈẺẼẸ", U'e'}, {"êếềểễệÊẾỀỂỄỆ", U'ê'}, {"iíìỉĩịIÍÌỈĨỊ", U'i'},
-        {"oóòỏõọOÓÒỎÕỌ", U'o'}, {"ôốồổỗộÔỐỒỔỖỘ", U'ô'}, {"ơớờởỡợƠỚỜỞỠỢ", U'ơ'},
-        {"uúùủũụUÚÙỦŨỤ", U'u'}, {"ưứừửữựƯỨỪỬỮỰ", U'ư'}, {"yýỳỷỹỵYÝỲỶỸỴ", U'y'},
-    };
-    static const int TONE_OF[6] = {XK_TONE_NONE, XK_TONE_SAC, XK_TONE_HUYEN,
-                                   XK_TONE_HOI, XK_TONE_NGA, XK_TONE_NANG};
-    for (const auto& r : ROWS) {
-        std::u32string row = u32_of(r.row);
-        for (size_t k = 0; k < row.size(); ++k) {
-            if (row[k] == cp) {
-                *letter = r.base;
-                *tone = TONE_OF[k % 6];
-                return true;
-            }
-        }
-    }
-    if (cp == 0x0111 || cp == 0x0110) { *letter = U'đ'; *tone = XK_TONE_NONE; return true; }
     if ((cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z')) {
         *letter = static_cast<char32_t>(cp | 0x20);
         *tone = XK_TONE_NONE;
         return true;
     }
-    return false;
+    static SplitTable table;
+    const SplitLetter* l = table.at(cp);
+    if (!l || !l->base) return false;
+    *letter = l->base;
+    *tone = l->tone;
+    return true;
 }
 
 bool syllable_split(const std::string& utf8, std::u32string* letters, int* tone) {

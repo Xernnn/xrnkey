@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -173,4 +174,30 @@ TEST_CASE("a marked word of the owner's own is learned and then kept", "[slang]"
     for (int i = 0; i < 2; ++i) xk_user_learn(m.user, "<s>", "buềt");
     CHECK(xk_user_count(m.user, nullptr, "buềt") == 2.0);
     CHECK(type("bufeet ", m.models) == "buềt ");
+}
+
+TEST_CASE("each letter of Vietnamese splits into its base and its tone, and nothing else does", "[letters]") {
+    // plain, sắc, huyền, hỏi, ngã, nặng
+    const std::vector<std::u32string> rows = {U"aáàảãạ", U"ăắằẳẵặ", U"âấầẩẫậ", U"eéèẻẽẹ", U"êếềểễệ", U"iíìỉĩị",
+                                              U"oóòỏõọ", U"ôốồổỗộ", U"ơớờởỡợ", U"uúùủũụ", U"ưứừửữự", U"yýỳỷỹỵ"};
+    std::map<char32_t, std::pair<char32_t, int>> want;
+    for (char32_t c = U'a'; c <= U'z'; ++c) want[c] = want[c - 32] = {c, XK_TONE_NONE};
+    want[U'đ'] = want[U'Đ'] = {U'đ', XK_TONE_NONE};
+    for (const auto& row : rows)
+        for (size_t t = 0; t < row.size(); ++t) want[row[t]] = want[xrnkey::vn_upper(row[t])] = {row[0], static_cast<int>(t)};
+    REQUIRE(want.size() == 2 * (12 * 6 + 20 + 1));  // the vowels, the consonants of a-z, đ
+    int wrong = 0;
+    for (char32_t c = 1; c < 0x3000; ++c) {
+        char utf8[5] = {};
+        xrnkey::utf8_encode(c, utf8);
+        std::u32string letters;
+        int tone = -1;
+        const bool split = xrnkey::syllable_split(utf8, &letters, &tone);
+        const auto it = want.find(c);
+        if (split != (it != want.end()) || (split && (letters != std::u32string(1, it->second.first) || tone != it->second.second))) {
+            UNSCOPED_INFO("U+" << std::hex << static_cast<uint32_t>(c));
+            ++wrong;
+        }
+    }
+    CHECK(wrong == 0);
 }
