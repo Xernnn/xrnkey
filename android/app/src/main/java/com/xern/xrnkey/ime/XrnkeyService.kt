@@ -155,7 +155,7 @@ class XrnkeyService :
     /** The text just copied, for the strip's chip. */
     private val justCopied = JustCopied()
 
-    /** The field that has the keyboard is a password field (no chip there). */
+    /** The field that has the input is a password field (no chip there, and what is copied from it isn't kept). */
     private var maskedField = false
 
     /** The field that has the keyboard, as it started: what it takes besides text. */
@@ -409,6 +409,18 @@ class XrnkeyService :
 
     /** Never the full-screen editor in landscape. */
     override fun onEvaluateFullscreenMode() = false
+
+    /** A field has the input, whether or not the keys show: a clip copied meanwhile may be from it. */
+    override fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        super.onStartInput(info, restarting)
+        maskedField = isPassword(info)
+    }
+
+    /** No field has the input any more: what is copied from here on isn't from the last one. */
+    override fun onFinishInput() {
+        super.onFinishInput()
+        maskedField = false
+    }
 
     /**
      * The field with the keyboard, new or started again. Apps start the same one again as it is
@@ -1252,15 +1264,13 @@ class XrnkeyService :
         // copy's comes only if it may.
         justCopied.clear()
         if (keyboard?.strip is Strip.Copied) keyboard?.strip = idleStrip()
+        if (!options.clipboard) return
         val clip = clipboard().primaryClip ?: return
         val description = clip.description
         val sensitive = description?.extras?.getBoolean(EXTRA_IS_SENSITIVE, false) == true
         val item = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)
         val text = item?.text
-        // typist.raw: the field that has the keyboard is a password field.
-        val inPassword = typist.raw
-        if (!options.clipboard) return
-        if (ClipHistory.keep(text, sensitive, inPassword)) {
+        if (ClipHistory.keep(text, sensitive, maskedField)) {
             val kept = text.toString().take(MAX_CLIP)
             history()?.add(kept, clock())
             showClips()
@@ -1271,7 +1281,7 @@ class XrnkeyService :
         // clipboard only, read through the content URI the app put there.
         val uri = item?.uri ?: return
         val mime = description?.let(::imageType) ?: return
-        if (sensitive || inPassword || history() == null) return
+        if (sensitive || maskedField || history() == null) return
         val images = clipImages()
         background {
             val stored = try {
