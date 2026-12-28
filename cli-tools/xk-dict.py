@@ -86,10 +86,27 @@ def cmd_lookup(lib, word, dict_path):
         print(f"{word}\tnot found")
     lib.xk_dict_free(d)
 
+def append_lines(path, lines):
+    """The file with `lines` after what it has, written whole. A last line without its newline (some
+    editors leave it off) gets one first: a line added right after it made one bad line of the two,
+    and xk-sync then deleted the word there on every device."""
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    with sync_lock():
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                text = f.read()
+        except FileNotFoundError:
+            text = ""
+        if text and not text.endswith("\n"):
+            text += "\n"
+        write_whole(path, text + "".join(line + "\n" for line in lines))
+
 def cmd_add(word, freq, user_dict):
-    os.makedirs(os.path.dirname(user_dict), exist_ok=True)
-    with sync_lock(), open(user_dict, "a", encoding="utf-8") as f:
-        f.write(f"{word}\t{freq}\n")
+    if not word or word.startswith("#") or any(ord(c) < 0x20 or ord(c) == 0x7f for c in word):
+        sys.exit("xk-dict: a word can't be empty, start with # or hold tabs or line breaks")
+    if not 0 < freq <= 2**31 - 1:
+        sys.exit("xk-dict: the frequency is a whole number from 1 up")
+    append_lines(user_dict, [f"{word}\t{freq}"])
     print(f"Added: {word} (freq={freq})")
 
 def cmd_remove(word, user_dict):
@@ -106,15 +123,11 @@ def cmd_remove(word, user_dict):
     print(f"Removed: {word}" if removed else f"Not found: {word}")
 
 def cmd_import(src, user_dict):
-    os.makedirs(os.path.dirname(user_dict), exist_ok=True)
-    count = 0
-    with sync_lock(), open(src, encoding="utf-8") as inf, open(user_dict, "a", encoding="utf-8") as outf:
-        for line in inf:
-            line = line.strip()
-            if line and not line.startswith("#"):
-                outf.write(line + "\n")
-                count += 1
-    print(f"Imported {count} entries")
+    with open(src, encoding="utf-8") as f:
+        lines = [line.strip() for line in f]
+    lines = [line for line in lines if line and not line.startswith("#")]
+    append_lines(user_dict, lines)
+    print(f"Imported {len(lines)} entries")
 
 def cmd_export(dest, user_dict):
     if not os.path.exists(user_dict):
