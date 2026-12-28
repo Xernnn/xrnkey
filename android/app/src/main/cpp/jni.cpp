@@ -271,6 +271,8 @@ FN(jlong, userNew)(JNIEnv*, jobject) { return handle(xk_user_new()); }
 
 FN(void, userFree)(JNIEnv*, jobject, jlong u) { xk_user_free(as<XKUser>(u)); }
 
+FN(jlong, userCopy)(JNIEnv*, jobject, jlong u) { return handle(xk_user_copy(as<XKUser>(u))); }
+
 FN(jint, userLoad)(JNIEnv* env, jobject, jlong u, jbyteArray path) {
     return xk_user_load(as<XKUser>(u), text_of(env, path).c_str());
 }

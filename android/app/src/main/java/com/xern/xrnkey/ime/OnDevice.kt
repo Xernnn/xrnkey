@@ -1,6 +1,7 @@
 package com.xern.xrnkey.ime
 
 import android.content.SharedPreferences
+import com.xern.xrnkey.Durable
 import com.xern.xrnkey.engine.PersonalWords
 import com.xern.xrnkey.engine.Shortcuts
 import com.xern.xrnkey.ja.UserDictionary
@@ -9,6 +10,9 @@ import com.xern.xrnkey.sync.WordsProvider
 import com.xern.xrnkey.sync.WordsTable
 import java.io.File
 import java.lang.ref.WeakReference
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * What the keyboard keeps about its owner, on the phone only: the personal words it learned, the
@@ -60,6 +64,7 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
     fun refresh(now: Long = System.currentTimeMillis()) {
         val cleared = prefs.getLong(KEY_CLEARED, 0L)
         if (words == null || cleared != wordsCleared) {
+            settle()
             words?.close()
             words = PersonalWords().also { w ->
                 if (wordsFile.exists()) w.load(wordsFile)
@@ -91,6 +96,7 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
         }
         val jaCleared = japaneseStamp(prefs)
         if (japanese == null || jaCleared != japaneseCleared) {
+            settle()
             japanese = UserHistory().also { it.load(japaneseFile) }
             japaneseCleared = jaCleared
         }
@@ -107,16 +113,42 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
         forgotByHand(dir, word)
     }
 
+    /** A file couldn't be written (a full disk): the next save writes everything again. */
+    @Volatile private var failed = false
+
+    /** Something was learned that isn't in the files yet. */
+    val unsavedWords: Boolean get() = failed || (words?.unsaved ?: 0) > 0
+
     /** Writes the personal words and the Japanese choices, if any were learned since the last save. */
     fun save() {
+        saveSoon()
+        settle()
+    }
+
+    /**
+     * The same on [writer], without waiting. Leaving a field writes up to three files, each flushed
+     * to the disk with its folder: tens of milliseconds the next field's keys waited for. Whatever
+     * else reads or changes the files waits for it with [settle].
+     */
+    fun saveSoon() {
+        val again = failed
+        failed = false
         // Cleared in the settings since these were loaded: what is held is what was cleared.
         val j = japanese
-        if (j != null && j.unsaved > 0 && japaneseStamp(prefs) == japaneseCleared) j.save(japaneseFile)
+        if (j != null && (again || j.unsaved > 0) && japaneseStamp(prefs) == japaneseCleared) {
+            val text = j.toSave()
+            write { Durable.writeText(japaneseFile, text) }
+        }
         val w = words ?: return
         if (prefs.getLong(KEY_CLEARED, 0L) != wordsCleared) return
-        if (w.unsaved > 0) w.save(wordsFile)
-        spots?.takeIf { it.unsaved > 0 }?.save(spotsFile)
+        if (again || w.unsaved > 0) {
+            val held = w.toSave()
+            write { held.use { it.save(wordsFile) } }
+        }
+        spots?.takeIf { again || it.unsaved > 0 }?.toSave()?.let { text -> write { Durable.writeText(spotsFile, text) } }
     }
+
+    private fun write(file: () -> Boolean) = writer.execute { if (!file()) failed = true }
 
     /**
      * The personal words' file was changed under the keyboard (the hub's sync, after [save]): read
@@ -144,6 +176,14 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
     companion object {
         @Volatile private var current: WeakReference<OnDevice>? = null
 
+        /** Writes what [saveSoon] gives it, in order; its thread ends when there is nothing to write. */
+        private val writer = ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "xrnkey-files") }
+
+        /** Waits until all that was given to be saved is in the files. */
+        fun settle() {
+            writer.submit(Runnable {}).get()
+        }
+
         /** The keyboard's own, while it is up: what it learned since its last save is in there. */
         fun live(): OnDevice? = current?.get()
 
@@ -167,6 +207,7 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
 
         /** Forgets every personal word and where the taps land, and shows every hidden suggestion again (from the settings screen). */
         fun clearWords(dir: File, prefs: SharedPreferences, now: Long = System.currentTimeMillis()) {
+            settle()
             File(dir, WORDS).delete()
             File(dir, HIDDEN).delete()
             File(dir, SPOTS).delete()
@@ -232,6 +273,7 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
          * changed file (a word deleted), makes the keyboard read it again at its next field.
          */
         fun clearJapanese(dir: File, prefs: SharedPreferences, now: Long = System.currentTimeMillis()) {
+            settle()
             File(dir, JAPANESE).delete()
             japaneseChanged(prefs, now)
         }

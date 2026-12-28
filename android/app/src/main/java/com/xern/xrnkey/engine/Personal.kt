@@ -6,8 +6,8 @@ import java.io.File
  * The owner's personal words (core/learn.cpp): counts of words and word pairs, never sentences,
  * learned and kept on the phone only. A word or pair counts once typed twice.
  */
-class PersonalWords : AutoCloseable {
-    internal val handle = Native.userNew()
+class PersonalWords private constructor(internal val handle: Long) : AutoCloseable {
+    constructor() : this(Native.userNew())
 
     /** Replaces what is held with the file's; the entries read, or -1. */
     fun load(file: File): Int {
@@ -20,6 +20,15 @@ class PersonalWords : AutoCloseable {
         val ok = Native.userSave(handle, file.path.toByteArray()) == 0
         if (ok) unsaved = 0
         return ok
+    }
+
+    /**
+     * What is held now, for another thread to save and close while this one goes on learning: it
+     * counts as saved from here on.
+     */
+    fun toSave(): PersonalWords {
+        unsaved = 0
+        return PersonalWords(Native.userCopy(handle))
     }
 
     /** `word` was committed after `prev` ("<s>" at a sentence's start, "<p>" after a comma). */

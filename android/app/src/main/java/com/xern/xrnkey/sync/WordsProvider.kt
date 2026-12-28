@@ -298,7 +298,8 @@ class WordsProvider : ContentProvider() {
          */
         fun place(context: Context, ready: Ready, patch: String): WordsTable.Applied {
             val live = OnDevice.live()
-            if ((live?.words?.unsaved ?: 0) > 0 || from(context) != ready.from) {
+            OnDevice.settle()
+            if (live?.unsavedWords == true || from(context) != ready.from) {
                 ready.part?.delete()
                 return apply(context, patch)
             }

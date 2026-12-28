@@ -1105,6 +1105,8 @@ of the spellings a key away, each scored down by how unlikely the slip is on the
   - A pair's line is `word word<TAB>count`.
   - Bad lines are skipped on load. The file holds at most 50,000 words and 200,000 pairs; the
     rarest go first.
+  - It is written as a field is left, with the taps and the Japanese choices, on a thread of its
+    own: the next field's keys don't wait for the disk.
 - It is read only after the phone is first unlocked. Before that, the keyboard types with the
   shipped model alone.
 - Where the taps land is `touch-spots.tsv` beside it, one `letter<TAB>dx<TAB>dy<TAB>count` line

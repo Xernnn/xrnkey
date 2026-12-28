@@ -336,6 +336,29 @@ class WordsSyncTest {
         assertFalse(File(app.filesDir, OnDevice.WORDS + ".sync").exists())
     }
 
+    /** What was learned and is still on its way to the file as a patch comes in isn't written over it. */
+    @Test
+    fun aSaveStillOnItsWayDoesntUndoAPatch() {
+        saved("<s>" to "phở")
+        val od = OnDevice(app.filesDir, prefs).also { keyboard = it }
+        od.refresh()
+        repeat(20) { i ->
+            val ready = WordsProvider.prepare(app, "bún\t${3 + i}\n")
+            od.words!!.learn("<s>", "chè")
+            od.saveSoon()
+            WordsProvider.place(app, ready, "bún\t${3 + i}\n")
+            OnDevice.settle()
+            assertTrue(wordsFile.readText(), "bún\t${3 + i}\n" in wordsFile.readText())
+            assertTrue(wordsFile.readText(), "chè\t${1 + i}\n" in wordsFile.readText())
+        }
+        // Cleared in the settings right after a field was left: nothing comes back.
+        od.words!!.learn("<s>", "phở")
+        od.saveSoon()
+        OnDevice.clearWords(app.filesDir, prefs)
+        OnDevice.settle()
+        assertFalse(wordsFile.exists())
+    }
+
     @Test
     fun whatChangesWhileAPatchIsMadeReadyIsKept() {
         saved("<s>" to "phở", "<s>" to "chè")

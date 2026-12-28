@@ -56,6 +56,25 @@ class PersonalTest {
         }
     }
 
+    /** What another thread is given to save stays as it was then, pairs too, whatever is typed meanwhile. */
+    @Test
+    fun whatIsBeingSavedIsApartFromWhatIsLearnedMeanwhile() {
+        val file = File(tmp.root, "words.tsv")
+        PersonalWords().use { p ->
+            p.learn("<s>", "phở")
+            p.learn("phở", "bò")
+            val held = p.toSave()
+            assertEquals(0, p.unsaved)
+            p.learn("<s>", "bún")
+            p.forget("phở")
+            assertTrue(held.use { it.save(file) })
+        }
+        PersonalWords().use { p ->
+            p.load(file)
+            assertEquals(listOf(1.0, 1.0, 1.0, 0.0), listOf(p.count(null, "phở"), p.count("<s>", "phở"), p.count("phở", "bò"), p.count(null, "bún")))
+        }
+    }
+
     @Test
     fun pastedTextPasswordsAndIncognitoFieldsTeachNothing() {
         TestModels.test().use { m ->

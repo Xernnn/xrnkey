@@ -554,7 +554,7 @@ class XrnkeyService :
         handler.removeCallbacks(follow)
         followed = null
         input.finish()
-        onDevice?.save()
+        onDevice?.saveSoon()
         super.onFinishInputView(finishingInput)
     }
 

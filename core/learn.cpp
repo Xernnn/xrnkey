@@ -199,6 +199,10 @@ XKUser* xk_user_new(void) { return reinterpret_cast<XKUser*>(new User); }
 
 void xk_user_free(XKUser* user) { delete reinterpret_cast<User*>(user); }
 
+XKUser* xk_user_copy(const XKUser* user) {
+    return user ? reinterpret_cast<XKUser*>(new User(*reinterpret_cast<const User*>(user))) : nullptr;
+}
+
 void xk_user_learn(XKUser* user, const char* prev, const char* word) {
     if (!user || !word) return;
     auto* u = reinterpret_cast<User*>(user);
