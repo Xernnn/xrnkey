@@ -143,7 +143,8 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
         if (prefs.getLong(KEY_CLEARED, 0L) != wordsCleared) return
         if (again || w.unsaved > 0) {
             val held = w.toSave()
-            write { held.use { it.save(wordsFile) } }
+            // Counted once it is written: a patch made ready from the file before it is told (WordsProvider.place).
+            write { held.use { it.save(wordsFile) }.also { wordsSaves++ } }
         }
         spots?.takeIf { again || it.unsaved > 0 }?.toSave()?.let { text -> write { Durable.writeText(spotsFile, text) } }
     }
@@ -178,6 +179,10 @@ class OnDevice(private val dir: File, private val prefs: SharedPreferences) : Au
 
         /** Writes what [saveSoon] gives it, in order; its thread ends when there is nothing to write. */
         private val writer = ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "xrnkey-files") }
+
+        /** How often the keyboard has written the personal words, since its process started. */
+        @Volatile var wordsSaves = 0
+            private set
 
         /** Waits until all that was given to be saved is in the files. */
         fun settle() {

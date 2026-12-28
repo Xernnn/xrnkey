@@ -359,6 +359,23 @@ class WordsSyncTest {
         assertFalse(wordsFile.exists())
     }
 
+    /** A count one higher leaves the file as long as it was, and a clock's tick can hold both saves. */
+    @Test
+    fun aWordSavedInTheSameInstantAsAPatchIsMadeReadyIsKept() {
+        saved("<s>" to "chè", "<s>" to "chè")
+        val od = OnDevice(app.filesDir, prefs).also { keyboard = it }
+        od.refresh()
+        val before = wordsFile.length() to wordsFile.lastModified()
+        val ready = WordsProvider.prepare(app, "bún\t3\n")
+        od.words!!.learn("<s>", "chè")
+        od.save()
+        wordsFile.setLastModified(before.second)
+        assertEquals(before, wordsFile.length() to wordsFile.lastModified())
+        WordsProvider.place(app, ready, "bún\t3\n")
+        assertEquals(listOf(3.0, 3.0), listOf(od.words!!.count(null, "chè"), od.words!!.count(null, "bún")))
+        assertTrue(wordsFile.readText(), "chè\t3\n" in wordsFile.readText())
+    }
+
     @Test
     fun whatChangesWhileAPatchIsMadeReadyIsKept() {
         saved("<s>" to "phở", "<s>" to "chè")
