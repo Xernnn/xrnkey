@@ -211,6 +211,8 @@ bool syllable_prefix_ok(const std::u32string& letters, int tone);
 /* The same with the spellings chat uses too ("zậy", "đơu"): what typing takes. */
 bool chat_syllable_valid(const std::u32string& letters, int tone);
 bool chat_syllable_prefix_ok(const std::u32string& letters, int tone);
+/* Builds the tables of syllables that the four above read, once (xk_warm_up). */
+void syllable_warm_up();
 /* Split any UTF-8 syllable ("Hoà", "hòa", "thuở") into lowercase letters and
  * its tone. False if it is not made of Vietnamese letters. */
 bool syllable_split(const std::string& utf8, std::u32string* letters, int* tone);
@@ -244,7 +246,7 @@ bool lexicon_is_plain(const std::string& word);
  * syllable (log10, by their trigrams): "vercel" is 5, "ddowjy" -10; 0 when they aren't all
  * letters. */
 double english_likeness(const std::string& typed);
-/* Builds the tables the three below use, once (xk_warm_up). */
+/* Builds every table of words, letters and syllables, once (xk_warm_up). */
 void lexicon_warm_up();
 /* A common English word starts with these letters ("passw"), or is them. */
 bool starts_english(const std::string& typed);

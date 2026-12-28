@@ -239,6 +239,8 @@ const std::set<std::string>& plain_sorted() {
 void lexicon_warm_up() {
     trigram_likeness();
     plain_sorted();
+    attested();
+    syllable_warm_up();
 }
 
 double english_likeness(const std::string& typed) {

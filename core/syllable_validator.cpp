@@ -223,6 +223,11 @@ bool tone_needs_open(int tone) {
 
 }  // namespace
 
+void syllable_warm_up() {
+    syllables();
+    chat_syllables();
+}
+
 /* A finished syllable that ends in a stop (c ch p t) carries sắc or nặng;
  * no tone at all is as impossible there as huyền ("bat", "bàt"). While the
  * word is still being typed the tone can come later, so the prefix check
