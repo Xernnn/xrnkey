@@ -412,6 +412,17 @@ def save_state(path, doc):
 # ---- the server ----------------------------------------------------------------------------------
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error: urllib would send the login along to wherever it points, over plain
+    http too. The hub never redirects."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 class Hub:
     """The hub server's keyboard words, with the sync login (a password, or a device login's token)."""
 
@@ -426,7 +437,7 @@ class Hub:
             "Authorization": self.auth, "Content-Type": "application/json", "User-Agent": "xk-sync",
         })
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as res:
+            with OPENER.open(req, timeout=TIMEOUT_S) as res:
                 return json.loads(res.read())
         except urllib.error.HTTPError as e:
             with e:

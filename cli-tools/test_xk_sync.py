@@ -495,6 +495,42 @@ class OverHttp(unittest.TestCase):
         self.assertEqual(bodies, [{"base": 3, "changes": [["bún", None, NOW]]},
                                   {"base": 3, "changes": [["bún", None, NOW]], "clearAll": True}])
 
+    def test_a_redirect_is_refused_and_the_login_goes_nowhere_else(self):
+        got = []
+
+        class Elsewhere(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                got.append(self.headers.get("Authorization"))
+                body = b'{"seq": 0, "next": 0, "more": false, "words": []}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        class Redirects(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{other.server_address[1]}{self.path}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        servers = [ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (Elsewhere, Redirects)]
+        other, first = servers
+        for srv in servers:
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            self.addCleanup(srv.server_close)
+            self.addCleanup(srv.shutdown)
+        with self.assertRaises(xk_sync.Problem) as said:
+            xk_sync.Hub(f"http://127.0.0.1:{first.server_address[1]}", "alex", "made up").pull(0)
+        self.assertIn("302", str(said.exception))
+        self.assertEqual(got, [])
+
     def test_it_signs_in_syncs_and_keeps_its_state(self):
         hub = FakeHub()
         hub.phone(("phở", 3, 0))
