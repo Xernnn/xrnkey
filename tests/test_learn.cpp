@@ -240,6 +240,23 @@ TEST_CASE("broken UTF-8 is read no further than its own bytes", "[learn][utf8]")
     xk_user_learn(m.user, "<s>", heap.data());
 }
 
+TEST_CASE("only whole UTF-8 counts as a letter of a personal word", "[learn][utf8]") {
+    using xrnkey::clean_utf8;
+    for (const char* good : {"", "a", "không", "từ mới", "\xc2\x80", "\xe0\xa0\x80", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf"}) CHECK(clean_utf8(good));
+    // Cut short, a stray middle byte, the long spelling of '/', half a surrogate pair, past the
+    // last code point, control characters.
+    for (const char* bad : {"\xc3", "a\xe1\xbb", "\x80", "\xff", "\xc0\xaf", "\xe0\x80\xaf", "\xf0\x80\x80\xaf", "\xed\xa0\x80",
+                            "\xf4\x90\x80\x80", "\x1b", "\x7f"})
+        CHECK_FALSE(clean_utf8(bad));
+
+    const std::string path = tmp("not-utf8-pairs.txt");
+    std::ofstream(path) << "ch\xe1o\t5\nch\xc3\xa1o\t5\n\xed\xa0\x80\t5\n";
+    XKUser* u = xk_user_new();
+    CHECK(xk_user_load(u, path.c_str()) == 1);
+    CHECK(xk_user_count(u, nullptr, "ch\xc3\xa1o") == 5);
+    xk_user_free(u);
+}
+
 // "hix" (chat, a sob) ends as typed, as in Laban Key, but "hĩ" is a word after "hậu" (hậu hĩ,
 // generous): where the words before make the syllable far likelier, it wins.
 TEST_CASE("chat typed as itself gives way to its syllable where the words before want it", "[learn]") {

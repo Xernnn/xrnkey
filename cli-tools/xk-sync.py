@@ -385,10 +385,15 @@ def sync_once(server, dict_path, state_path, now_ms, dry_run, allow_deletions, c
         return False
     changed = bool(added or gone or moved)
     if changed:
+        if read_dict(dict_path)[0] != lines:
+            # Saved in an editor since it was read (xk-dict waits for the lock): writing would undo it.
+            raise Problem(f"{dict_path} changed during the sync, so nothing was written; the next sync takes both")
         write_dict(dict_path, lines, after)
     if pairs_changed:
         write_pairs(pairs_path, pairs)
-    save_state(state_path, {"cursor": since, "words": known, "pairs": {"since": pairs_reached, "held": len(pairs)}})
+    after_state = {"cursor": since, "words": known, "pairs": {"since": pairs_reached, "held": len(pairs)}}
+    if after_state != state:  # most hours nothing changed: no need to write every word again
+        save_state(state_path, after_state)
     return changed or pairs_changed
 
 
@@ -412,6 +417,17 @@ def save_state(path, doc):
 # ---- the server ----------------------------------------------------------------------------------
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error: urllib would send the login along to wherever it points, over plain
+    http too. The hub never redirects."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 class Hub:
     """The hub server's keyboard words, with the sync login (a password, or a device login's token)."""
 
@@ -426,7 +442,7 @@ class Hub:
             "Authorization": self.auth, "Content-Type": "application/json", "User-Agent": "xk-sync",
         })
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as res:
+            with OPENER.open(req, timeout=TIMEOUT_S) as res:
                 return json.loads(res.read())
         except urllib.error.HTTPError as e:
             with e:

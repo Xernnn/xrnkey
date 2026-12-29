@@ -189,8 +189,12 @@ class WordsProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int =
         throw UnsupportedOperationException()
 
-    /** What a patch made ready came from: the file as it was read, and the settings' stamp. */
-    data class From(val length: Long, val modified: Long, val edits: Long)
+    /**
+     * What a patch made ready came from: the file as it was read, the settings' stamp, and the
+     * keyboard's saves. A count one higher is as long as before, and two saves can fall in one tick
+     * of the file's clock.
+     */
+    data class From(val length: Long, val modified: Long, val edits: Long, val saves: Int)
 
     /** A patch made ready ([prepare]): the new file beside the words (null: nothing changes). */
     class Ready(val part: File?, val applied: WordsTable.Applied, val from: From)
@@ -274,7 +278,7 @@ class WordsProvider : ContentProvider() {
 
         private fun from(context: Context): From {
             val file = File(context.filesDir, OnDevice.WORDS)
-            return From(if (file.isFile) file.length() else -1L, file.lastModified(), OnDevice.wordsStamp(Options.prefs(context)))
+            return From(if (file.isFile) file.length() else -1L, file.lastModified(), OnDevice.wordsStamp(Options.prefs(context)), OnDevice.wordsSaves)
         }
 
         /**
@@ -298,7 +302,8 @@ class WordsProvider : ContentProvider() {
          */
         fun place(context: Context, ready: Ready, patch: String): WordsTable.Applied {
             val live = OnDevice.live()
-            if ((live?.words?.unsaved ?: 0) > 0 || from(context) != ready.from) {
+            OnDevice.settle()
+            if (live?.unsavedWords == true || from(context) != ready.from) {
                 ready.part?.delete()
                 return apply(context, patch)
             }

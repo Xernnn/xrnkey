@@ -248,6 +248,105 @@ class ClipboardTest {
         s.onDestroy()
     }
 
+    /**
+     * A copy is left out for a password field only while that field has the input. The keyboard went
+     * by "what is typed goes in as it is", which number and phone pads are too, and which stayed so
+     * after the field had gone: after a PIN, everything copied with the keyboard away was lost.
+     */
+    @Test
+    fun onlyAPasswordFieldKeepsACopyOutAndOnlyWhileItHasTheInput() {
+        fun of(type: Int) = EditorInfo().apply { inputType = type }
+        val s = service()
+        val pin = of(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        s.onStartInput(pin, false)
+        s.onStartInputView(pin, false)
+        copy("copied-in-a-pin-field")
+        s.onFinishInputView(true)
+        s.onFinishInput()
+        copy("sau khi nhập PIN")
+        val phone = of(InputType.TYPE_CLASS_PHONE)
+        s.onStartInput(phone, false)
+        s.onStartInputView(phone, false)
+        copy("0901 234 567")
+        assertEquals(listOf("0901 234 567", "sau khi nhập PIN"), history(s))
+        // The password field has the input, though its keyboard was never opened.
+        s.onFinishInputView(true)
+        s.onFinishInput()
+        s.onStartInput(pin, false)
+        copy("copied-with-the-keyboard-away")
+        assertEquals(listOf("0901 234 567", "sau khi nhập PIN"), history(s))
+        s.onDestroy()
+    }
+
+    /**
+     * A copy goes by the settings as they are when it is made. The keyboard went by what the last
+     * field had read: turned off, the history still took what was copied before the next field, and
+     * a keyboard just started again (none yet) took it always, and for an hour where a day is set.
+     */
+    @Test
+    fun aCopyGoesByTheSettingsAsTheyAreNow() {
+        var now = 1_700_000_000_000L
+        XrnkeyService.clock = { now }
+        val prefs = Options.prefs(RuntimeEnvironment.getApplication())
+        try {
+            Options(clipDay = true).save(prefs)
+            val s = service()
+            val file = File(s.filesDir, "clips.tsv")
+            s.onStartInputView(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false)
+            copy("while it is on")
+            Options(clipDay = true, clipboard = false).save(prefs)
+            copy("after it was turned off")
+            assertEquals(listOf("while it is on"), file.readLines().map { it.substringAfterLast('\t') })
+            s.onDestroy()
+            val again = service()
+            copy("before the first field")
+            assertEquals(listOf("while it is on"), file.readLines().map { it.substringAfterLast('\t') })
+            Options(clipDay = true).save(prefs)
+            now += 2 * ClipHistory.LIFE
+            copy("two hours on")
+            assertEquals(listOf("two hours on", "while it is on"), file.readLines().map { it.substringAfterLast('\t') })
+            again.onDestroy()
+        } finally {
+            XrnkeyService.clock = System::currentTimeMillis
+            Options().save(prefs)
+        }
+    }
+
+    /**
+     * A field that asks for no learning (an incognito tab, a secret chat) leaves nothing behind: a
+     * text copied from it is offered as the strip's chip and not kept in the history, and an emoji
+     * typed there, or in a password field, is none of the panel's recents. Both were stored.
+     */
+    @Test
+    fun anIncognitoFieldLeavesNoClipAndNoRecentEmoji() {
+        val s = service()
+        val frame = s.onCreateInputView() as android.view.ViewGroup
+        val keys = (0 until frame.childCount).map(frame::getChildAt).filterIsInstance<com.xern.xrnkey.keyboard.KeyboardView>().single()
+        val memory = com.xern.xrnkey.ime.EmojiMemory(Options.prefs(RuntimeEnvironment.getApplication()))
+        fun start(type: Int, ime: Int = 0) = EditorInfo().apply {
+            inputType = type
+            imeOptions = ime
+        }.let {
+            s.onStartInput(it, false)
+            s.onStartInputView(it, false)
+        }
+        start(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        copy("đoạn chat bí mật")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(com.xern.xrnkey.keyboard.Strip.Copied("đoạn chat bí mật"), keys.strip)
+        s.onEmoji("🤫", com.xern.xrnkey.keyboard.EmojiTab.EMOJI)
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        s.onEmoji("🔑", com.xern.xrnkey.keyboard.EmojiTab.EMOJI)
+        assertEquals(emptyList<String>(), history(s))
+        assertEquals(emptyList<String>(), memory.recents())
+        start(InputType.TYPE_CLASS_TEXT)
+        copy("bình thường")
+        s.onEmoji("😀", com.xern.xrnkey.keyboard.EmojiTab.EMOJI)
+        assertEquals(listOf("bình thường"), history(s))
+        assertEquals(listOf("😀"), memory.recents())
+        s.onDestroy()
+    }
+
     @Test
     fun theFilterOnItsOwn() {
         assertTrue(ClipHistory.keep("abc", sensitive = false, fromPasswordField = false))

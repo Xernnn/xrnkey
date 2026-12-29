@@ -184,7 +184,14 @@ class SettingsActivity : ComponentActivity() {
 
     private val prefs by lazy { Options.prefs(this) }
     private val shortcutsFile get() = File(filesDir, OnDevice.SHORTCUTS)
-    private val wordsFile get() = File(filesDir, OnDevice.WORDS)
+
+    /** With what the keyboard learned last in it: it writes on a thread of its own. */
+    private fun learnedFile(name: String): File {
+        OnDevice.settle()
+        return File(filesDir, name)
+    }
+
+    private val wordsFile get() = learnedFile(OnDevice.WORDS)
 
     private fun <T> withShortcuts(change: (Shortcuts) -> T): T = Shortcuts().use { sc ->
         if (shortcutsFile.exists()) sc.load(shortcutsFile)
@@ -205,7 +212,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun readHidden(): List<String> = HiddenWords(File(filesDir, OnDevice.HIDDEN)).all
 
-    private val japaneseFile get() = File(filesDir, OnDevice.JAPANESE)
+    private val japaneseFile get() = learnedFile(OnDevice.JAPANESE)
 
     private fun readJapanese(): List<UserHistory.Entry> = UserHistory().also { it.load(japaneseFile) }.all()
 

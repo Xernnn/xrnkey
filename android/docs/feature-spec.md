@@ -1105,6 +1105,8 @@ of the spellings a key away, each scored down by how unlikely the slip is on the
   - A pair's line is `word word<TAB>count`.
   - Bad lines are skipped on load. The file holds at most 50,000 words and 200,000 pairs; the
     rarest go first.
+  - It is written as a field is left, with the taps and the Japanese choices, on a thread of its
+    own: the next field's keys don't wait for the disk.
 - It is read only after the phone is first unlocked. Before that, the keyboard types with the
   shipped model alone.
 - Where the taps land is `touch-spots.tsv` beside it, one `letter<TAB>dx<TAB>dy<TAB>count` line
@@ -1319,6 +1321,7 @@ owner's phone, 1080 × 2400): its layout and behaviour, none of its artwork or d
 - **What is never kept**:
   - a clip marked sensitive (`ClipDescription.EXTRA_IS_SENSITIVE`, which password managers set);
   - a clip copied from a password field;
+  - a clip copied from a field that asks for no personalised learning (its chip is still offered);
   - anything copied while the clipboard setting is off.
 - Storage is a list file and a folder of images (`clip-images/`) in credential-encrypted private
   storage. They are read only after unlock.

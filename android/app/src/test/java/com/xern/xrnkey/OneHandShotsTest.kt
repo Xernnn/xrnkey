@@ -116,7 +116,7 @@ class OneHandShotsTest {
         val all = index.all
         index.close()
         each { k, name ->
-            k.emoji.emoji = all
+            k.emoji.emoji = EmojiPanelView.drawable(all)
             k.emoji.recents = listOf("😂", "❤️", "👍", "🙏", "🥰", "😭", "🎂", "☕", "🔥", "😅")
             k.emoji.open()
             k.emoji.tab = EmojiTab.EMOJI

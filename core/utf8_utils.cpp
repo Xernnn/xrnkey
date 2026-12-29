@@ -26,6 +26,24 @@ int utf8_decode(const char* s, uint32_t* cp, int* len) {
     *cp = '?'; *len = 1; return -1;
 }
 
+bool clean_utf8(std::string_view s) {
+    for (size_t i = 0; i < s.size();) {
+        const auto c = static_cast<unsigned char>(s[i]);
+        const size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+        if (len == 0 || i + len > s.size()) return false;
+        uint32_t cp = len == 1 ? c : c & (0x7Fu >> len);
+        for (size_t k = 1; k < len; ++k) {
+            const auto next = static_cast<unsigned char>(s[i + k]);
+            if ((next & 0xC0) != 0x80) return false;
+            cp = cp << 6 | (next & 0x3Fu);
+        }
+        static constexpr uint32_t kLeast[] = {0x20, 0x80, 0x800, 0x10000};  /* below: a longer spelling of a shorter one */
+        if (cp < kLeast[len - 1] || cp == 0x7F || (cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF) return false;
+        i += len;
+    }
+    return true;
+}
+
 int utf8_encode(uint32_t cp, char* out) {
     if (cp < 0x80) { out[0] = static_cast<char>(cp); return 1; }
     if (cp < 0x800) {

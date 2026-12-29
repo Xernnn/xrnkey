@@ -236,6 +236,7 @@ class JapaneseServiceTest {
         f.type("kami")
         assertEquals("髪", (f.strip() as Strip.Candidates).centre)
         f.service.onFinishInputView(true)
+        OnDevice.settle()
         val kept = File(f.service.filesDir, OnDevice.JAPANESE).readText()
         assertTrue(kept, kept.contains("w\tかみ\t髪\t"))
         assertTrue(kept, kept.contains("p\t私\tは\tは\t"))

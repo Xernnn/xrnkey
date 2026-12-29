@@ -99,7 +99,7 @@ class StripShotsTest {
             v.palette = palette
             v.language = "ja"
             v.kana = true
-            v.strip = KanaStrip().also { it.emoji = emoji }.make(t)
+            v.strip = KanaStrip().also { it.emoji = { emoji } }.make(t)
             v.measure(MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
             val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)

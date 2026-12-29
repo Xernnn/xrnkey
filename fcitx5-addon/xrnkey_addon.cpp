@@ -360,6 +360,8 @@ public:
             EventType::GlobalConfigReloaded, EventWatcherPhase::Default,
             [this](Event &) { reloadConfig(); });
         reloadConfig();
+        /* The word tables, now: the first words typed used to build them, a key at a time. */
+        xk_warm_up();
     }
 
     ~XrnkeyEngine() override = default;

@@ -53,10 +53,8 @@ int xk_autocorrect(XKDict* dict, XKNgram* ng, const char* word,
     if (n <= 0) {
         /* Try with shorter prefix */
         if (word_len > 2) {
-            char prefix[64];
-            strncpy(prefix, word, word_len - 1);
-            prefix[word_len - 1] = '\0';
-            n = xk_dict_complete(dict, prefix, completions, 64);
+            const std::string prefix(word, static_cast<size_t>(word_len) - 1);
+            n = xk_dict_complete(dict, prefix.c_str(), completions, 64);
         }
     }
 

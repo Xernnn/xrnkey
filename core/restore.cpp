@@ -355,33 +355,47 @@ int xk_restore_run(const XKModels* models, const char* const* context, int ctx_l
         if (a.score != b.score) return a.score > b.score;
         return a.pick < b.pick;
     };
+    /* One more word on a hypothesis. Every one is scored, and only those that make the next beam
+     * are built: a copy of each, context and all, was most of a key's cost. */
+    struct Step {
+        double score;
+        size_t from, cand;
+        uint8_t lang;
+    };
+    std::vector<Step> steps;
     for (size_t i = 0; i < static_cast<size_t>(n); ++i) {
-        std::vector<Hyp> next_beam;
-        for (const Hyp& h : beam) {
+        steps.clear();
+        for (size_t h = 0; h < beam.size(); ++h)
             for (size_t c = 0; c < cands[i].size(); ++c) {
                 const Cand& cand = cands[i][c];
                 uint8_t lang = LANG_VI;
-                Hyp g = h;
-                g.score += mix_logprob_ids(*mp, h.ctx, cand.text, cand.id, cand.en_id, &lang) + cand.penalty;
-                g.ctx.push(std::string(cand.text), lang);
-                g.pick.push_back(static_cast<int>(c));
-                next_beam.push_back(std::move(g));
+                const double p = mix_logprob_ids(*mp, beam[h].ctx, cand.text, cand.id, cand.en_id, &lang);
+                steps.push_back({beam[h].score + (p + cand.penalty), h, c, lang});
             }
-        }
-        std::sort(next_beam.begin(), next_beam.end(), better);
-        beam.clear();
-        for (Hyp& h : next_beam) {
+        /* As `better` orders the hypotheses they make. */
+        std::sort(steps.begin(), steps.end(), [&](const Step& a, const Step& b) {
+            if (a.score != b.score) return a.score > b.score;
+            if (a.from != b.from) return beam[a.from].pick < beam[b.from].pick;
+            return a.cand < b.cand;
+        });
+        std::vector<Hyp> next_beam;
+        for (const Step& s : steps) {
+            Hyp g{beam[s.from].ctx, {}, s.score};
+            g.ctx.push(std::string(cands[i][s.cand].text), s.lang);
             bool merged = false;
-            for (const Hyp& kept : beam)
-                if (kept.ctx.tokens == h.ctx.tokens && kept.ctx.langs == h.ctx.langs &&
-                    kept.ctx.start == h.ctx.start) {
+            for (const Hyp& kept : next_beam)
+                if (kept.ctx.tokens == g.ctx.tokens && kept.ctx.langs == g.ctx.langs &&
+                    kept.ctx.start == g.ctx.start) {
                     merged = true;
                     break;
                 }
             if (merged) continue;
-            beam.push_back(std::move(h));
-            if (beam.size() == kBeam) break;
+            g.pick = beam[s.from].pick;
+            g.pick.push_back(static_cast<int>(s.cand));
+            next_beam.push_back(std::move(g));
+            if (next_beam.size() == kBeam) break;
         }
+        beam = std::move(next_beam);
     }
     /* What comes next, when the caller knows it (the sentence ends, a
      * pause): each hypothesis is scored on how well it leads there. */

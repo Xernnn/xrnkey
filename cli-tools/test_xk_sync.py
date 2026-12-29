@@ -221,6 +221,37 @@ class Sync(unittest.TestCase):
         self.assertFalse(self.sync(NOW + 10))  # 2718 on the laptop is still the phone's 2.71828
         self.assertEqual(self.hub.pushes, [])
 
+    def test_an_hour_with_nothing_new_leaves_the_state_file_alone(self):
+        # It was written again, and flushed to the disk, every hour: every word the owner has.
+        self.hub.phone(("phở", 2.71828, 0), ("ăn phở", 2, 0))
+        self.write("bún\t2000\n")
+        self.sync()
+        files = [self.state, self.dict, os.path.join(os.path.dirname(self.dict), "word-pairs.txt")]
+        before = [(os.stat(f).st_ino, os.stat(f).st_mtime_ns) for f in files]
+        self.sync(NOW + 10)
+        self.assertEqual([(os.stat(f).st_ino, os.stat(f).st_mtime_ns) for f in files], before)
+        self.hub.phone(("xôi", None, NOW + 15))  # only the cursor moves: that is kept
+        self.sync(NOW + 20)
+        with open(self.state, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["cursor"], self.hub.seq)
+
+    def test_a_file_saved_by_hand_during_the_sync_is_not_written_over(self):
+        self.write("bún\t2000\n")
+        self.sync()
+        self.hub.phone(("phở", 3, NOW + 5))
+        pull = self.hub.pull
+        def saved_meanwhile(since):
+            self.write("bún\t2000\nchè\t4000\n")  # an editor saves while the hub answers
+            return pull(since)
+        self.hub.pull = saved_meanwhile
+        with self.assertRaises(xk_sync.Problem):
+            self.sync(NOW + 10)
+        self.assertEqual(self.read(), "bún\t2000\nchè\t4000\n")
+        self.hub.pull = pull
+        self.sync(NOW + 20)
+        self.assertEqual(self.read(), "bún\t2000\nchè\t4000\nphở\t3000\n")
+        self.assertEqual(self.hub.live(), {"bún": 2.0, "chè": 4.0, "phở": 3})
+
     def test_both_sides_changing_one_word_keep_the_larger(self):
         self.write("phở\t3000\n")
         self.sync()
@@ -494,6 +525,42 @@ class OverHttp(unittest.TestCase):
             hub.pull(3)
         self.assertEqual(bodies, [{"base": 3, "changes": [["bún", None, NOW]]},
                                   {"base": 3, "changes": [["bún", None, NOW]], "clearAll": True}])
+
+    def test_a_redirect_is_refused_and_the_login_goes_nowhere_else(self):
+        got = []
+
+        class Elsewhere(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                got.append(self.headers.get("Authorization"))
+                body = b'{"seq": 0, "next": 0, "more": false, "words": []}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        class Redirects(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{other.server_address[1]}{self.path}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        servers = [ThreadingHTTPServer(("127.0.0.1", 0), h) for h in (Elsewhere, Redirects)]
+        other, first = servers
+        for srv in servers:
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            self.addCleanup(srv.server_close)
+            self.addCleanup(srv.shutdown)
+        with self.assertRaises(xk_sync.Problem) as said:
+            xk_sync.Hub(f"http://127.0.0.1:{first.server_address[1]}", "alex", "made up").pull(0)
+        self.assertIn("302", str(said.exception))
+        self.assertEqual(got, [])
 
     def test_it_signs_in_syncs_and_keeps_its_state(self):
         hub = FakeHub()

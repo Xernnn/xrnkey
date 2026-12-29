@@ -1,4 +1,5 @@
 #include "xrnkey.h"
+#include "xrnkey_internal.h"
 #include <fstream>
 #include <vector>
 #include <string>
@@ -12,19 +13,12 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-struct TrieNode {
-    int32_t base;
-    int32_t check;
-};
-
 struct XKDictImpl {
     void*  mmap_data;
     size_t mmap_size;
-    int    fd;
-    int32_t* base_array;
-    int32_t* check_array;
-    char*    tail;
-    int      num_nodes;
+    const int32_t* base_array;
+    const int32_t* check_array;
+    int32_t  num_nodes;
     std::vector<std::pair<std::string, int>> user_words;
 };
 
@@ -36,9 +30,8 @@ static const uint8_t TRIE_TERMINATOR = 0;
 
 static int32_t trie_walk(XKDictImpl* d, uint8_t c, int32_t s) {
     if (d->base_array[s] < 0) return -1;  /* value leaf: no outgoing edges */
-    int32_t next = d->base_array[s] + c;
-    if (next >= 0 && next < d->num_nodes && d->check_array[next] == s)
-        return next;
+    const int64_t next = int64_t{d->base_array[s]} + c;
+    if (next < d->num_nodes && d->check_array[next] == s) return static_cast<int32_t>(next);
     return -1;
 }
 
@@ -47,7 +40,8 @@ static bool trie_has_value(XKDictImpl* d, int32_t s) {
 }
 
 static int trie_get_freq(XKDictImpl* d, int32_t s) {
-    return -d->base_array[s];
+    const int32_t v = d->base_array[s];
+    return v == INT32_MIN ? INT32_MAX : -v;
 }
 
 extern "C" {
@@ -55,25 +49,32 @@ extern "C" {
 XKDict* xk_dict_load(const char* path) {
     if (!path) return nullptr;
 
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return nullptr;
 
     struct stat st;
-    if (fstat(fd, &st) < 0) { close(fd); return nullptr; }
+    void* data = MAP_FAILED;
+    if (fstat(fd, &st) == 0 && st.st_size > 0)
+        data = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);  /* the mapping outlives the descriptor */
+    if (data == MAP_FAILED) return nullptr;
 
-    void* data = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (data == MAP_FAILED) { close(fd); return nullptr; }
+    /* The node count, then that many bases and checks: a file cut short, or not a dictionary, must
+     * not send a read past the mapping, which would take the input method down. */
+    const uint64_t size = static_cast<uint64_t>(st.st_size);
+    const auto* header = static_cast<const int32_t*>(data);
+    if (size < sizeof(int32_t) || header[0] <= TRIE_ROOT ||
+        sizeof(int32_t) * (1 + 2 * static_cast<uint64_t>(header[0])) > size) {
+        munmap(data, st.st_size);
+        return nullptr;
+    }
 
     auto* d = new XKDictImpl{};
-    d->fd = fd;
     d->mmap_data = data;
     d->mmap_size = st.st_size;
-
-    auto* header = static_cast<int32_t*>(data);
     d->num_nodes = header[0];
     d->base_array = header + 1;
     d->check_array = d->base_array + d->num_nodes;
-    d->tail = reinterpret_cast<char*>(d->check_array + d->num_nodes);
 
     return reinterpret_cast<XKDict*>(d);
 }
@@ -82,7 +83,6 @@ void xk_dict_free(XKDict* dict) {
     if (!dict) return;
     auto* d = reinterpret_cast<XKDictImpl*>(dict);
     if (d->mmap_data) munmap(d->mmap_data, d->mmap_size);
-    if (d->fd >= 0) close(d->fd);
     delete d;
 }
 
@@ -138,7 +138,9 @@ int xk_dict_complete(XKDict* dict, const char* prefix, char** results, int max_r
     if (s >= 0) stack.push_back({s, pre});
     const size_t user_count = cands.size();
 
-    while (!stack.empty() && static_cast<int>(cands.size() - user_count) < max_results * 4) {
+    /* A trie has each node once; in a damaged file the edges can go in a circle. */
+    int32_t left = d->num_nodes;
+    while (!stack.empty() && left-- > 0 && static_cast<int>(cands.size() - user_count) < max_results * 4) {
         auto [node, word] = stack.back();
         stack.pop_back();
 
@@ -151,6 +153,7 @@ int xk_dict_complete(XKDict* dict, const char* prefix, char** results, int max_r
             if (!seen) cands.push_back({word, freq});
         }
 
+        if (word.size() >= 256) continue;  /* no word is this long: the same circle */
         for (int c = 1; c < 256; ++c) {
             int32_t next = trie_walk(d, static_cast<uint8_t>(c), node);
             if (next >= 0) {
@@ -188,6 +191,8 @@ void xk_dict_reload_user(XKDict* dict, const char* user_path) {
         if (line.empty() || line[0] == '#') continue;
         size_t tab = line.find('\t');
         if (tab == 0 || tab == std::string::npos) continue;
+        /* A file saved as Latin-1, a word cut in the middle of a letter: never offered or typed. */
+        if (!xrnkey::clean_utf8(line.substr(0, tab))) continue;
         const char* num = line.c_str() + tab + 1;
         char* end = nullptr;
         errno = 0;

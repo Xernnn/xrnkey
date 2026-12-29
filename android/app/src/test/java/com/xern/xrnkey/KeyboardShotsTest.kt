@@ -100,7 +100,7 @@ class KeyboardShotsTest {
         val index = EmojiIndex.load(File(System.getProperty("xrnkey.emojiIndex")!!).readBytes())!!
         val p = EmojiPanelView(RuntimeEnvironment.getApplication())
         p.palette = palette
-        p.emoji = index.all
+        p.emoji = EmojiPanelView.drawable(index.all)
         p.recents = listOf("😂", "❤️", "👍", "🙏", "🥰", "😭", "🎂", "☕", "🔥", "😅")
         p.open()
         p.tab = tab

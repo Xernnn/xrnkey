@@ -3,6 +3,7 @@
 
 #include "xrnkey.h"
 #include <string>
+#include <string_view>
 #include <vector>
 #include <cstdint>
 #include <cstring>
@@ -191,6 +192,8 @@ char32_t vn_upper(char32_t c);
 std::string nfd_decompose_char(uint32_t cp);
 int utf8_decode(const char* s, uint32_t* cp, int* len);
 int utf8_encode(uint32_t cp, char* out);
+/* `s` is well-formed UTF-8 with no control characters: what a line of the user's files must be. */
+bool clean_utf8(std::string_view s);
 
 /* Diff old_str (previously committed) against new_str (current display) by
  * codepoint and fill r->delete_before / r->commit with the minimal
@@ -208,6 +211,8 @@ bool syllable_prefix_ok(const std::u32string& letters, int tone);
 /* The same with the spellings chat uses too ("zậy", "đơu"): what typing takes. */
 bool chat_syllable_valid(const std::u32string& letters, int tone);
 bool chat_syllable_prefix_ok(const std::u32string& letters, int tone);
+/* Builds the tables of syllables that the four above read, once (xk_warm_up). */
+void syllable_warm_up();
 /* Split any UTF-8 syllable ("Hoà", "hòa", "thuở") into lowercase letters and
  * its tone. False if it is not made of Vietnamese letters. */
 bool syllable_split(const std::string& utf8, std::u32string* letters, int* tone);
@@ -241,7 +246,7 @@ bool lexicon_is_plain(const std::string& word);
  * syllable (log10, by their trigrams): "vercel" is 5, "ddowjy" -10; 0 when they aren't all
  * letters. */
 double english_likeness(const std::string& typed);
-/* Builds the tables the three below use, once (xk_warm_up). */
+/* Builds every table of words, letters and syllables, once (xk_warm_up). */
 void lexicon_warm_up();
 /* A common English word starts with these letters ("passw"), or is them. */
 bool starts_english(const std::string& typed);

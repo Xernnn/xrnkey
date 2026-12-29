@@ -33,6 +33,33 @@ class XkDictTest(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "xrnkey", "user-dict.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "từ mới\t9000\n")
 
+    def test_a_last_line_without_its_newline_keeps_its_word(self):
+        # "bún\t2000" and "phở\t3000\n" became one line, "bún\t2000phở\t3000", which is neither word:
+        # xk-sync took bún as removed, and deleted it on the phone too.
+        path = os.path.join(self.tmp.name, "xrnkey", "user-dict.txt")
+        os.makedirs(os.path.dirname(path))
+        more = os.path.join(self.tmp.name, "more.txt")
+        with open(more, "w", encoding="utf-8") as f:
+            f.write("# mine\nchè\t4000")
+        for args, added in ((("add", "phở", "3000"), "phở\t3000\n"), (("import", more), "chè\t4000\n")):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("bún\t2000")
+            self.run_cli(*args)
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "bún\t2000\n" + added)
+
+    def test_the_words_are_the_owners_to_read(self):
+        self.run_cli("add", "bún", "2000")
+        folder = os.path.join(self.tmp.name, "xrnkey")
+        self.assertEqual(os.stat(folder).st_mode & 0o777, 0o700)
+        self.assertEqual(os.stat(os.path.join(folder, "user-dict.txt")).st_mode & 0o777, 0o600)
+
+    def test_what_is_no_entry_is_refused(self):
+        for word, freq in (("", "5"), ("a\tb", "5"), ("a\nb", "5"), ("#a", "5"), ("bún", "0"), ("bún", str(2**31))):
+            r = subprocess.run([sys.executable, SCRIPT, "add", word, freq], env=self.env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, (word, freq))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "xrnkey", "user-dict.txt")))
+
     def test_moves_the_folder_from_before_the_rename(self):
         old = os.path.join(self.tmp.name, "xrnikey")
         os.makedirs(old)

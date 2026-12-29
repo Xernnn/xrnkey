@@ -200,15 +200,18 @@ class UserHistory(private val most: Int = MOST) {
         version++
     }
 
+    private fun text(): String = buildString {
+        append("$HEADER $stamp\n")
+        for (e in words.values) append("w\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
+        for ((k, e) in pairs) append("p\t${k.substringBefore(SEP)}\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
+    }
+
+    /** The file's text, for another thread to write: it counts as saved from here on. */
+    fun toSave(): String = text().also { unsaved = 0 }
+
     /** Saves it whole, flushed to the disk ([Durable]); false when it couldn't (the old file stays). */
     fun save(file: File): Boolean {
-        val ok = Durable.write(file) { stream ->
-            val out = stream.bufferedWriter(Charsets.UTF_8)
-            out.write("$HEADER $stamp\n")
-            for (e in words.values) out.write("w\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
-            for ((k, e) in pairs) out.write("p\t${k.substringBefore(SEP)}\t${e.reading}\t${e.surface}\t${e.lid}\t${e.rid}\t${e.count}\n")
-            out.flush()
-        }
+        val ok = Durable.writeText(file, text())
         if (ok) unsaved = 0
         return ok
     }

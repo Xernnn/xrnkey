@@ -161,6 +161,7 @@ int read_entries(User& u, const char* path, int format, bool merge) {
         const size_t tab = dict ? line.find('\t') : line.rfind('\t');
         if (tab == std::string::npos || tab == 0) continue;
         const std::string key = line.substr(0, tab);
+        if (!clean_utf8(key)) continue;
         const char* num = line.c_str() + tab + 1;
         char* end = nullptr;
         errno = 0;
@@ -198,6 +199,10 @@ extern "C" {
 XKUser* xk_user_new(void) { return reinterpret_cast<XKUser*>(new User); }
 
 void xk_user_free(XKUser* user) { delete reinterpret_cast<User*>(user); }
+
+XKUser* xk_user_copy(const XKUser* user) {
+    return user ? reinterpret_cast<XKUser*>(new User(*reinterpret_cast<const User*>(user))) : nullptr;
+}
 
 void xk_user_learn(XKUser* user, const char* prev, const char* word) {
     if (!user || !word) return;
