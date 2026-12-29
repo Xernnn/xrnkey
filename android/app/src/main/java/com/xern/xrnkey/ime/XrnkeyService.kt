@@ -89,7 +89,41 @@ class XrnkeyService :
     private var models: Models? = null
     /** The English model alone, for the English keyboard: it suggests and fixes English only. */
     private var english: Models? = null
-    private var emoji: EmojiIndex? = null
+
+    /**
+     * The emoji index and the strip's keyword table, read once by whoever asks first: the thread
+     * that starts with the keyboard ([warmUp]), so that the keys show without waiting for them, or
+     * a key typed before it is done, which waits. Without the keywords the strip offers no emoji.
+     * Internal, as the next three, for the tests.
+     */
+    internal val emojiIndex = lazy {
+        try {
+            val keywords = try {
+                assets.open("emoji-keywords.tsv").use { it.readBytes() }
+            } catch (e: IOException) {
+                null
+            }
+            assets.open("emoji-index.tsv").use { EmojiIndex.load(it.readBytes(), keywords) }
+        } catch (e: IOException) {
+            null
+        }
+    }
+    private val emoji: EmojiIndex? get() = emojiIndex.value
+
+    /** What the emoji panel lists, found the same way: asking the fonts for 1,900 emoji held up its first opening. */
+    internal val drawableEmoji = lazy { EmojiPanelView.drawable(emoji?.all.orEmpty()) }
+
+    /** The Japanese strip's emoji keywords, read the same way once Japanese is typed; without them it offers no emoji. */
+    internal val japaneseEmoji = lazy {
+        try {
+            assets.open("emoji-ja.tsv").use { JapaneseEmoji.load(it.readBytes()) }
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    /** What the first words need, read and built off the main thread as the keyboard starts. */
+    internal var warmUp: Thread? = null
     private var state: TypingState? = null
     /** Internal: the tests read its context. */
     internal lateinit var typist: Typist
@@ -155,8 +189,16 @@ class XrnkeyService :
     /** The text just copied, for the strip's chip. */
     private val justCopied = JustCopied()
 
-    /** The field that has the keyboard is a password field (no chip there). */
+    /** The field that has the input is a password field (no chip there, and what is copied from it isn't kept). */
     private var maskedField = false
+
+    /** It asks that nothing typed in it be learned (incognito): what is copied from it isn't kept either, nor its emoji. */
+    private var incognito = false
+
+    private fun privacyOf(info: EditorInfo?) {
+        maskedField = info != null && isPassword(info)
+        incognito = info != null && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+    }
 
     /** The field that has the keyboard, as it started: what it takes besides text. */
     private var fieldInfo: EditorInfo? = null
@@ -276,31 +318,20 @@ class XrnkeyService :
         // nothing said so: "teh" just stayed "teh").
         Log.i("xrnkey", "models: " + loaded.joinToString("; "))
         converter = openDictionary(JAPANESE)?.let(::Converter)
-        // The Japanese strip's emoji keywords; without them it offers no emoji.
-        kanaStrip.emoji = try {
-            assets.open("emoji-ja.tsv").use { JapaneseEmoji.load(it.readBytes()) }
-        } catch (e: IOException) {
-            null
-        }
+        kanaStrip.emoji = japaneseEmoji::value
         models = Models(vi, en)
         models?.correction = Models.CORRECT_FLEXIBLE
         english = en?.let { Models(null, it) }
-        emoji = try {
-            // The strip's keyword table goes with the index; without it the strip offers no emoji.
-            val keywords = try {
-                assets.open("emoji-keywords.tsv").use { it.readBytes() }
-            } catch (e: IOException) {
-                null
-            }
-            assets.open("emoji-index.tsv").use { EmojiIndex.load(it.readBytes(), keywords) }
-        } catch (e: IOException) {
-            null
-        }
         state = TypingState().also { it.useModels(models) }
         typist = Typist(state, editor, models)
-        strip = StripMaker(models, emoji)
-        // Off the main thread: the first mistyped word waited for them.
-        thread(name = "xrnkey-tables") { warmUpEngine() }
+        strip = StripMaker(models, emojiIndex::value)
+        // Off the main thread: the first mistyped word waited for the core's tables, and the first
+        // keys for the emoji.
+        warmUp = thread(name = "xrnkey-tables") {
+            emojiIndex.value
+            warmUpEngine()
+            drawableEmoji.value
+        }
         clipboard().addPrimaryClipChangedListener(clipListener)
     }
 
@@ -343,7 +374,13 @@ class XrnkeyService :
         null
     }
 
+    /**
+     * The framework's part first: while the keys show, it ends the field's input there
+     * ([onFinishInputView]), which ends the word in progress in the core and saves what was
+     * learned. After the core's memory was freed, as it was, that wrote and read freed memory.
+     */
     override fun onDestroy() {
+        super.onDestroy()
         handler.removeCallbacks(stripTask)
         handler.removeCallbacks(copiedEnd)
         handler.removeCallbacks(clipsExpire)
@@ -361,10 +398,10 @@ class XrnkeyService :
         state?.close()
         models?.close()
         english?.close()
+        warmUp?.join()  // it may still be at the index
         emoji?.close()
         vi?.close()
         en?.close()
-        super.onDestroy()
     }
 
     override fun onCreateInputView(): View {
@@ -405,6 +442,18 @@ class XrnkeyService :
     /** Never the full-screen editor in landscape. */
     override fun onEvaluateFullscreenMode() = false
 
+    /** A field has the input, whether or not the keys show: a clip copied meanwhile may be from it. */
+    override fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        super.onStartInput(info, restarting)
+        privacyOf(info)
+    }
+
+    /** No field has the input any more: what is copied from here on isn't from the last one. */
+    override fun onFinishInput() {
+        super.onFinishInput()
+        privacyOf(null)
+    }
+
     /**
      * The field with the keyboard, new or started again. Apps start the same one again as it is
      * typed in (Send comes up at the first letter, the box grows a line): then the word in progress
@@ -421,7 +470,7 @@ class XrnkeyService :
         inputFrame?.claimInsets()
         // Numbers, PINs, phone numbers and dates get a pad; what is typed there goes in as it is.
         val home = Layouts.pageFor(info.inputType)
-        maskedField = isPassword(info)
+        privacyOf(info)
         fieldInfo = info
         typist.raw = maskedField || home.isPad
         // No auto-correct where words are addresses, not language.
@@ -510,7 +559,8 @@ class XrnkeyService :
         handler.removeCallbacks(follow)
         followed = null
         input.finish()
-        onDevice?.save()
+        onDevice?.saveSoon()
+        thumbs.clear()  // up to 400 KB each, and the panel is gone
         super.onFinishInputView(finishingInput)
     }
 
@@ -741,7 +791,7 @@ class XrnkeyService :
         edit {
             if (pick.emoji) {
                 strip.putEmoji(typist, pick)
-                memory.addRecent(pick.text)
+                addRecent(pick.text)
             } else if (pick.phrase != null) {
                 typist.pickPhrase(pick.phrase)
             } else {
@@ -753,7 +803,12 @@ class XrnkeyService :
 
     /** An emoji the Japanese strip offered was taken: a recent of the emoji panel (not a kaomoji). */
     private fun japaneseEmojiPicked(text: String) {
-        if (kanaStrip.isEmoji(text) && emoji?.all?.any { it.text == text } == true) memory.addRecent(text)
+        if (kanaStrip.isEmoji(text) && emoji?.all?.any { it.text == text } == true) addRecent(text)
+    }
+
+    /** One of the panel's recents from here on; not from a field that keeps what is typed in it to itself. */
+    private fun addRecent(text: String, tab: EmojiTab = EmojiTab.EMOJI) {
+        if (!maskedField && !incognito) memory.addRecent(text, tab)
     }
 
     /** A swipe left from Backspace: through the typist, so the words before the cursor stay right. */
@@ -1119,6 +1174,7 @@ class XrnkeyService :
     private fun showKeys() {
         emojiPanel?.visibility = View.GONE
         clipPanel?.visibility = View.GONE
+        thumbs.clear()
         cursorPanel?.visibility = View.GONE
         selecting = false
         keyboard?.visibility = View.VISIBLE
@@ -1126,9 +1182,9 @@ class XrnkeyService :
 
     private fun showEmoji() {
         val panel = emojiPanel ?: return
-        if (panel.emoji.isEmpty()) panel.emoji = emoji?.all.orEmpty()
         for (t in EmojiTab.entries) panel.setRecents(t, memory.recents(t))
         panel.tones = memory.tones()
+        if (panel.emoji.isEmpty()) panel.emoji = drawableEmoji.value
         panel.open()
         // The keys stay laid out (invisible), so the panel keeps their height.
         keyboard?.visibility = View.INVISIBLE
@@ -1137,7 +1193,7 @@ class XrnkeyService :
 
     override fun onEmoji(text: String, tab: EmojiTab) {
         edit { input.insert(text) }
-        memory.addRecent(text, tab)
+        addRecent(text, tab)
         emojiPanel?.setRecents(tab, memory.recents(tab))
     }
 
@@ -1199,8 +1255,7 @@ class XrnkeyService :
         typist.shortcuts = if (options.shortcuts) od.shortcuts else null
         // Incognito fields ask for nothing to be learned, and nothing typed in this app's own
         // fields is (its Try-it field is for trying the keys, its lists hold words already).
-        typist.learnHere = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0 &&
-            info.packageName != packageName
+        typist.learnHere = !incognito && info.packageName != packageName
         // The Japanese keyboard's choices: used and learned as the personal words are.
         converter?.history = if (learning) od.japanese else null
         // The owner's own Japanese words: theirs to use whatever is learned.
@@ -1231,7 +1286,7 @@ class XrnkeyService :
     /** The history's images, in credential-encrypted storage beside it. */
     private fun clipImages() = ClipImages(File(filesDir, ClipImages.DIR))
 
-    /** The panel's thumbnails, read once each. */
+    /** The panel's thumbnails while it is open: read off the main thread, null until they are there. */
     private val thumbs = HashMap<String, Bitmap?>()
 
     /** Copied images are read and kept off the main thread, one at a time. */
@@ -1247,18 +1302,22 @@ class XrnkeyService :
         // copy's comes only if it may.
         justCopied.clear()
         if (keyboard?.strip is Strip.Copied) keyboard?.strip = idleStrip()
+        // As the settings are now: the last field may have started before they changed, or none has yet.
+        val saved = Options.load(prefs())
+        options = options.copy(clipboard = saved.clipboard, clipDay = saved.clipDay)
+        if (!options.clipboard) return
         val clip = clipboard().primaryClip ?: return
         val description = clip.description
         val sensitive = description?.extras?.getBoolean(EXTRA_IS_SENSITIVE, false) == true
         val item = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)
         val text = item?.text
-        // typist.raw: the field that has the keyboard is a password field.
-        val inPassword = typist.raw
-        if (!options.clipboard) return
-        if (ClipHistory.keep(text, sensitive, inPassword)) {
+        if (ClipHistory.keep(text, sensitive, maskedField)) {
             val kept = text.toString().take(MAX_CLIP)
-            history()?.add(kept, clock())
-            showClips()
+            // From an incognito field it is offered while it is new, and kept nowhere.
+            if (!incognito) {
+                history()?.add(kept, clock())
+                showClips()
+            }
             offerCopied(kept)
             return
         }
@@ -1266,7 +1325,7 @@ class XrnkeyService :
         // clipboard only, read through the content URI the app put there.
         val uri = item?.uri ?: return
         val mime = description?.let(::imageType) ?: return
-        if (sensitive || inPassword || history() == null) return
+        if (sensitive || maskedField || incognito || history() == null) return
         val images = clipImages()
         background {
             val stored = try {
@@ -1329,9 +1388,10 @@ class XrnkeyService :
         val panel = clipPanel ?: return
         showClips()
         panel.thumbnail = ::thumbnail
+        // Asked for before the panel is first drawn.
+        panel.clips.forEach(::thumbnail)
         panel.canPaste = { clip -> clip.image == null || canInsert(fieldInfo, clip.mime) }
         // What is typed while such a field waits is not to be kept, and an edited clip is.
-        val incognito = (fieldInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         panel.canEdit = !maskedField && !incognito
         emojiPanel?.visibility = View.GONE
         keyboard?.visibility = View.INVISIBLE
@@ -1340,7 +1400,20 @@ class XrnkeyService :
 
     private fun thumbnail(clip: Clip): Bitmap? {
         val name = clip.image ?: return null
-        return thumbs.getOrPut(name) { clipImages().thumbnail(name) }
+        if (name !in thumbs) {
+            thumbs[name] = null
+            val images = clipImages()
+            background {
+                val read = images.thumbnail(name)
+                handler.post {
+                    if (read != null && name in thumbs) {
+                        thumbs[name] = read
+                        clipPanel?.invalidate()
+                    }
+                }
+            }
+        }
+        return thumbs[name]
     }
 
     override fun onPaste(text: String) {
@@ -1432,7 +1505,10 @@ class XrnkeyService :
             }
         }
         // The Japanese keyboard: its own typist where it types, plain English letters elsewhere.
+        val typesKana = kana != null
         kana = if (o.language in Options.JAPANESE) kana ?: converter?.let { KanaTypist(editor, it) } else null
+        // Its emoji are read while the first reading is typed, not at its first letter.
+        if (kana != null && !typesKana) thread(name = "xrnkey-ja-emoji") { japaneseEmoji.value }
         kana?.learnHere = typist.learnHere
         kanaStrip.nextWords = o.nextWord
         kanaStrip.emojiSuggestions = o.emojiSuggestions
@@ -1456,7 +1532,7 @@ class XrnkeyService :
         }
         if (languageChanged) {
             val hidden = strip.hidden
-            strip = StripMaker(scoring, emoji).also { it.hidden = hidden }
+            strip = StripMaker(scoring, emojiIndex::value).also { it.hidden = hidden }
         }
         state?.setOption(TypingState.OPT_MODERN_STYLE, o.modernTones)
         typist.keepForeign = o.keepForeign

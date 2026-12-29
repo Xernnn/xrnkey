@@ -15,6 +15,9 @@ import com.xern.xrnkey.keyboard.EmojiTab
 import com.xern.xrnkey.keyboard.Tool
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -136,6 +139,24 @@ class EmojiServiceTest {
         panel.tab = EmojiTab.EMOJI
         assertEquals(EmojiGrid.SMILEYS, panel.page)
         assertEquals(0, panel.pages[EmojiGrid.RECENTS].cells.size)
+        s.onDestroy()
+    }
+
+    /**
+     * The keyboard starts without reading the emoji tables on the thread that draws the keys, and
+     * the first opening of the panel finds its list made: both held up what was on screen. The
+     * Japanese table is read only once Japanese is typed.
+     */
+    @Test
+    fun theEmojiAreReadOffTheMainThreadAndOnlyThoseNeeded() {
+        val (s, _) = field()
+        s.warmUp!!.join(20_000)
+        assertTrue(s.emojiIndex.isInitialized())
+        assertTrue(s.drawableEmoji.isInitialized())
+        assertFalse(s.japaneseEmoji.isInitialized())
+        val panel = (0 until frame.childCount).map { frame.getChildAt(it) }.filterIsInstance<EmojiPanelView>().single()
+        s.onTool(Tool.EMOJI)
+        assertSame(s.drawableEmoji.value, panel.emoji)
         s.onDestroy()
     }
 }

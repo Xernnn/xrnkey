@@ -667,4 +667,50 @@ class LiveFieldTest {
         plain.close()
         assertTrue("$runs runs", runs > 50)
     }
+
+    /**
+     * The keyboard goes while its keys show (another is picked from Android's menu): Android ends the
+     * field's input from inside [XrnkeyService.onDestroy], and the core must still be there to end
+     * the word in progress, which is learned and saved like any other. The core's memory used to be
+     * freed first, and the word was then ended in what had been freed.
+     */
+    @Test
+    fun aKeyboardThatGoesWhileItShowsEndsItsWordFirst() {
+        val f = Live()
+        f.type("xin chaof")
+        InputMethodService::class.java.getDeclaredField("mInputViewStarted").apply { isAccessible = true }.setBoolean(f.s, true)
+        f.s.onDestroy()
+        val words = java.io.File(f.s.filesDir, com.xern.xrnkey.ime.OnDevice.WORDS)
+        assertTrue(words.isFile)
+        assertTrue(words.readText(), words.readLines().any { it.startsWith("chào\t") })
+    }
+
+    /**
+     * Leaving a field saves what was learned in it without waiting for the disk: up to three files
+     * were flushed on the main thread, each with its folder, before the next field's keys could be
+     * drawn. What asks for the files next still finds it all in them.
+     */
+    @Test
+    fun leavingAFieldWaitsForNoDisk() {
+        val waited = java.util.Collections.synchronizedList(ArrayList<String>())
+        val flush = Durable.flush
+        Durable.flush = { file, out ->
+            if (Looper.myLooper() == Looper.getMainLooper()) waited += file.name
+            flush(file, out)
+        }
+        try {
+            Live().use { f ->
+                for (c in "chao ban ") f.s.onLetter(c.toString(), 0.1f, 0.1f, 1.4f)
+                f.rest()
+                f.s.onFinishInputView(false)
+                assertEquals(emptyList<String>(), waited)
+                com.xern.xrnkey.ime.OnDevice.live()!!.save()
+                assertTrue(java.io.File(f.s.filesDir, com.xern.xrnkey.ime.OnDevice.SPOTS).readText().contains("b\t"))
+                assertTrue(java.io.File(f.s.filesDir, com.xern.xrnkey.ime.OnDevice.WORDS).readText().contains("ban\t"))
+                assertEquals(emptyList<String>(), waited)
+            }
+        } finally {
+            Durable.flush = flush
+        }
+    }
 }

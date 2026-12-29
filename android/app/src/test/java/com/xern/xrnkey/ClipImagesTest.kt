@@ -13,11 +13,14 @@ import android.net.Uri
 import android.os.Looper
 import android.os.PersistableBundle
 import android.text.InputType
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import com.xern.xrnkey.clip.Clip
 import com.xern.xrnkey.clip.ClipHistory
 import com.xern.xrnkey.clip.ClipImages
 import com.xern.xrnkey.ime.XrnkeyService
+import com.xern.xrnkey.keyboard.ClipboardPanelView
+import com.xern.xrnkey.keyboard.Tool
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -266,5 +269,34 @@ class ClipImagesTest {
         copyImage(picture(100, 100, seed = 3), 3)
         assertTrue(kept(off).isEmpty())
         off.onDestroy()
+    }
+
+    /**
+     * The clipboard panel's pictures are read off the main thread and let go with the panel. They
+     * were decoded as it was drawn, a dozen in its first frame, and kept for good.
+     */
+    @Test
+    fun thumbnailsAreReadOffTheMainThreadAndLetGo() {
+        val s = service()
+        copyImage(picture(640, 480), 1)
+        val clip = kept(s).single()
+        val frame = s.onCreateInputView() as ViewGroup
+        val panel = (0 until frame.childCount).map(frame::getChildAt).filterIsInstance<ClipboardPanelView>().single()
+        val work = ArrayList<Runnable>()
+        XrnkeyService.imageWork = { work += it }
+        s.onTool(Tool.CLIPBOARD)
+        assertNull(panel.thumbnail(clip))
+        assertEquals(1, work.size)  // asked for as the panel opens, once
+        work.removeAt(0).run()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull(panel.thumbnail(clip))
+        s.onClosePanel()
+        s.onTool(Tool.CLIPBOARD)
+        assertNull(panel.thumbnail(clip))
+        s.onFinishInputView(true)
+        work.removeAt(0).run()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(panel.thumbnail(clip))  // read too late: not held
+        s.onDestroy()
     }
 }

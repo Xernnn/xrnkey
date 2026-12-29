@@ -48,6 +48,7 @@ internal object Native {
 
     external fun userNew(): Long
     external fun userFree(user: Long)
+    external fun userCopy(user: Long): Long
     external fun userLoad(user: Long, path: ByteArray): Int
     external fun userSave(user: Long, path: ByteArray): Int
     external fun userLearn(user: Long, prev: ByteArray?, word: ByteArray)

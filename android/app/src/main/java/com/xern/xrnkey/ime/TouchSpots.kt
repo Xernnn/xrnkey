@@ -90,13 +90,15 @@ class TouchSpots {
         }
     }
 
+    private fun text(): String =
+        (0 until 26).filter { n[it] > 0 }.joinToString("") { "${'a' + it}\t${x[it]}\t${y[it]}\t${n[it]}\n" }
+
+    /** The file's text, for another thread to write: it counts as saved from here on. */
+    fun toSave(): String = text().also { unsaved = 0 }
+
     /** Writes it whole, flushed to the disk ([Durable]); false when it couldn't (the old file stays). */
     fun save(file: File): Boolean {
-        val ok = Durable.writeText(
-            file,
-            (0 until 26).filter { n[it] > 0 }
-                .joinToString("") { "${'a' + it}\t${x[it]}\t${y[it]}\t${n[it]}\n" },
-        )
+        val ok = Durable.writeText(file, text())
         if (ok) unsaved = 0
         return ok
     }

@@ -158,6 +158,9 @@ void      xk_models_free(XKModels* models);
 typedef struct XKUser XKUser;
 XKUser* xk_user_new(void);
 void    xk_user_free(XKUser* user);
+/* What `user` holds now, as another one (xk_user_free): saved on one thread
+ * while `user` goes on learning on another. */
+XKUser* xk_user_copy(const XKUser* user);
 /* Replaces what `user` holds; returns the entries read, -1 if unreadable.
  * Bad lines are skipped. */
 int     xk_user_load(XKUser* user, const char* path);
