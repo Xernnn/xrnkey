@@ -66,6 +66,18 @@ class XkDiagnoseTest(unittest.TestCase):
         self.assertIn("[OK] Language models: " + os.path.join(data, "lm", "vi.xklm"), out)
         self.assertNotIn("No language models", out)
 
+    def test_ibus_alone_is_an_issue(self):
+        # xrnkey is an Fcitx5 addon and nothing else: with only IBus up it can't type.
+        fake = os.path.join(self.tmp.name, "bin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "pgrep"), "w", encoding="utf-8") as f:
+            f.write('#!/bin/sh\n[ "$2" = ibus-daemon ]\n')
+        os.chmod(os.path.join(fake, "pgrep"), 0o755)
+        env = dict(os.environ, PATH=fake + os.pathsep + os.environ["PATH"])
+        out = subprocess.run(["bash", SCRIPT], cwd=self.cwd, env=env, capture_output=True, text=True).stdout
+        self.assertNotIn("[OK] IBus is running", out)
+        self.assertRegex(out, r"\[ISSUE \d+\] IBus is running")
+
     def test_rejects_unknown_arguments(self):
         self.assertEqual(self.run_cli("--bogus").returncode, 2)
         self.assertEqual(self.run_cli("--output").returncode, 2)

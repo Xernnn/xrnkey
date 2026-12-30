@@ -4,7 +4,6 @@ project(xrnkey VERSION 1.5.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(XRNKEY_BUILD_IBUS "Build IBus engine" ON)
 option(XRNKEY_BUILD_FCITX5 "Build Fcitx5 addon" ON)
 option(XRNKEY_ENABLE_TESTS "Build test suite" OFF)
 ## NOT option() — that declares a BOOL and takes its third argument as the
@@ -44,10 +43,6 @@ if(XRNKEY_BUILD_FCITX5)
     else()
         message(STATUS "Fcitx5 not found, skipping fcitx5-addon")
     endif()
-endif()
-
-if(XRNKEY_BUILD_IBUS)
-    add_subdirectory(ibus-engine)
 endif()
 
 add_subdirectory(cli-tools)

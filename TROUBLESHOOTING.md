@@ -16,11 +16,9 @@ If they are under `/usr/local`, reinstall with `-DCMAKE_INSTALL_PREFIX=/usr`.
 
 **Symptom:** Keys produce garbled output or no input at all.
 
-**Fix:**
+**Fix:** stop IBus. xrnkey types through Fcitx5 only:
 ```bash
-killall ibus-daemon   # if using Fcitx5
-# OR
-killall fcitx5        # if using IBus
+killall ibus-daemon
 ```
 
 Only one IMF should run. Use `xk-diagnose` to detect conflicts.
@@ -168,14 +166,7 @@ Ctrl+Alt+P (`TogglePrediction`) and compare. Without suggestions a key costs the
 microseconds; the rest is Fcitx5 and the app. `xk-diagnose` checks that the dictionary
 (`/usr/share/xrnkey/dict/vi.dict`, memory-mapped) and the other data files are installed.
 
-## 15. IBus engine crashes on startup
-
-**Symptom:** `xrnkey-ibus` exits immediately.
-
-The IBus engine is old and unmaintained: it is written against the long-gone `python-ibus` API,
-and the PKGBUILD does not build it. Use Fcitx5.
-
-## 16. Environment variables not persisting
+## 15. Environment variables not persisting
 
 **Symptom:** IME works in current session but not after reboot.
 
@@ -183,7 +174,7 @@ and the PKGBUILD does not build it. Use Fcitx5.
 the session reads them: Hyprland's `env = NAME,value` lines, or `~/.config/environment.d/*.conf`
 (what `xk-setup` offers to write). See §3 for which ones.
 
-## 17. CachyOS-specific: fcitx5-unikey conflict
+## 16. CachyOS-specific: fcitx5-unikey conflict
 
 **Symptom:** Both unikey and xrnkey active simultaneously.
 
@@ -194,12 +185,12 @@ sudo pacman -R fcitx5-unikey
 fcitx5-configtool   # remove Unikey, add xrnkey
 ```
 
-## 18. Typing emoji
+## 17. Typing emoji
 
 xrnkey has no emoji input of its own. Use Fcitx5's Unicode picker (Ctrl+Alt+Shift+U by default),
 which searches characters, emoji included, by name.
 
-## 19. Build fails on missing Fcitx5 headers
+## 18. Build fails on missing Fcitx5 headers
 
 **Symptom:** CMake can't find Fcitx5Core.
 
@@ -210,7 +201,7 @@ sudo pacman -S fcitx5 fcitx5-qt fcitx5-gtk extra-cmake-modules
 cmake -B build -DXRNKEY_BUILD_FCITX5=OFF
 ```
 
-## 20. Clicking elsewhere while a word is underlined (Wayland)
+## 19. Clicking elsewhere while a word is underlined (Wayland)
 
 With the preedit (the default), the word being typed is underlined in the app until it ends. In
 apps that use Fcitx5's GTK or Qt module (`QT_IM_MODULE=fcitx`, X11 `GTK_IM_MODULE=fcitx`) a click
