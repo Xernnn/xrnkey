@@ -70,12 +70,14 @@ check_imf_running() {
 
     if $fcitx5_running && $ibus_running; then
         issue "Both Fcitx5 and IBus are running — this causes conflicts"
-        fix "Stop one: killall ibus-daemon OR killall fcitx5"
+        fix "Stop IBus: killall ibus-daemon"
     elif $fcitx5_running; then ok "Fcitx5 is running"
-    elif $ibus_running; then ok "IBus is running"
+    elif $ibus_running; then
+        issue "IBus is running, and xrnkey types through Fcitx5"
+        fix "Stop IBus and start Fcitx5: killall ibus-daemon; fcitx5 -d"
     else
         issue "No input method framework is running"
-        fix "Start Fcitx5: fcitx5 -d  OR  IBus: ibus-daemon -drx"
+        fix "Start Fcitx5: fcitx5 -d"
     fi
 }
 

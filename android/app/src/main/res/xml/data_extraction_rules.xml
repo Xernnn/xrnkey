@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What may leave in a move to a new phone, which allowBackup="false" alone doesn't stop from
+     Android 12: the words learned and the owner's own, and nothing else. An include shuts out
+     all that isn't named, so a file added later stays here unless it is added below. The words'
+     sync id stays too: with a new one the hub app takes the table as new and deletes nothing.
+     Nothing goes to a cloud backup. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Names as in ime/OnDevice.kt: WORDS, JAPANESE and JAPANESE_WORDS. -->
+        <include domain="file" path="personal-words.tsv" />
+        <include domain="file" path="japanese-history.tsv" />
+        <include domain="file" path="japanese-words.tsv" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1111,8 +1111,9 @@ of the spellings a key away, each scored down by how unlikely the slip is on the
   shipped model alone.
 - Where the taps land is `touch-spots.tsv` beside it, one `letter<TAB>dx<TAB>dy<TAB>count` line
   per letter, cleared with the personal words.
-- `allowBackup="false"`. Nothing leaves the phone unless Settings → Personal words → **Sync
-  through xrnhub** is on, which hands the words and pairs to the owner's hub app (see Sync).
+- `allowBackup="false"`; a move to a new phone takes the words (see Data and privacy). Nothing else
+  leaves the phone unless Settings → Personal words → **Sync through xrnhub** is on, which hands the
+  words and pairs to the owner's hub app (see Sync).
   Export and import by hand are planned (see Settings).
 
 ## Shortcuts
@@ -1576,15 +1577,21 @@ Rules:
   - emoji recents and skin tones;
   - settings.
 
-  These are kept until deleted in Settings, or the app is uninstalled. `allowBackup="false"`.
+  These are kept until deleted in Settings, or the app is uninstalled. `allowBackup="false"`, so
+  nothing goes to a cloud backup.
+- **A move to a new phone** (Android 12 and later, which `allowBackup` alone doesn't stop) takes the
+  words and nothing else: `personal-words.tsv`, `japanese-history.tsv` and `japanese-words.tsv`
+  (`res/xml/data_extraction_rules.xml` names what may go, so a new file stays unless it is added).
+  The clips and their images, emoji recents and skin tones, shortcuts, hidden suggestions, the taps,
+  the settings and the words' sync id stay.
 - **Never stored**:
   - anything typed in a password field;
   - text from fields that ask for no personalised learning;
   - sensitive clips;
   - whole messages. Only word counts and word-pair counts are learned, never sentences.
-- **Leaves the phone**: nothing, except files the owner exports by hand through the system
-  picker, an image the owner pastes from the clipboard panel (to the app it is pasted into, which
-  is granted that one URI), and, with **Sync through xrnhub** on, the personal words and pairs with their counts,
+- **Leaves the phone**: nothing, except the words in a move to a new phone, files the owner exports
+  by hand through the system picker, an image the owner pastes from the clipboard panel (to the app
+  it is pasted into, which is granted that one URI), and, with **Sync through xrnhub** on, the personal words and pairs with their counts,
   which the owner's hub app reads to sync them through the owner's server. With **Share with xrnlrn** on,
   the owner's flashcards app on the same phone reads the single words, the Japanese ones too, and syncs only
   what the owner makes a card of or sends away. Never sentences, the shortcuts, the clipboard or anything

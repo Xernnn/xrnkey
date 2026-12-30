@@ -38,12 +38,10 @@ build() {
     else
         echo "xrnkey: no language models in $lm; building without them"
     fi
-    # The IBus engine is not built: it targets the long-gone python-ibus API.
     cmake -S "$pkgname" -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=None \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_REQUIRE_FIND_PACKAGE_Fcitx5Core=ON \
-        -DXRNKEY_BUILD_IBUS=OFF \
         -DXRNKEY_ENABLE_TESTS=ON \
         "${models[@]}"
     cmake --build build

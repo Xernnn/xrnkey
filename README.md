@@ -46,8 +46,7 @@ cd xrnkey
 
 ```bash
 sudo pacman -S --needed cmake extra-cmake-modules ninja fcitx5 fcitx5-configtool python
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-    -DXRNKEY_BUILD_IBUS=OFF
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
 sudo cmake --install build
 ```
@@ -152,7 +151,7 @@ models find the words before want the syllable (`hậu hĩ`).
 | Ctrl+Space (Fcitx5's trigger key) | Vietnamese on/off |
 
 A click elsewhere, focus moving to another window, or switching input method keeps the word that
-was being typed (on Wayland, a click in a GTK or Qt app is the exception: TROUBLESHOOTING.md §20).
+was being typed (on Wayland, a click in a GTK or Qt app is the exception: TROUBLESHOOTING.md §19).
 Password and other sensitive fields get every key as typed.
 
 ## Options
@@ -272,7 +271,6 @@ running addon took the synced words only at Fcitx5's next start.
 xrnkey/
 ├── core/           libxrnkey: the C++20 engine behind a C API
 ├── fcitx5-addon/   the Fcitx5 input method, and its end-to-end tests (tests/)
-├── ibus-engine/    an old IBus engine (not built by the PKGBUILD; targets python-ibus)
 ├── cli-tools/      xk-setup, xk-diagnose, xk-dict, xk-macro, xk-sync (and its systemd timer)
 ├── data/           dictionary, n-gram and emoji data, icon; the language models' and the Japanese
 │                   dictionary's build scripts (lm/, ja/)
