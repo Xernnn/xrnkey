@@ -516,10 +516,9 @@ void xk_models_set_keyboard(XKModels* models, float key_height, const float* swe
 
 char* xk_state_fix_typo(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
                         const float* touch_y, int n_touches, int level, int* known) {
-    Fix fix;
-    const int r = typo_fix(state, context, ctx_len, touch_x, touch_y, n_touches, level, &fix);
-    if (known) *known = r == kWord ? 1 : 0;
-    return r == kFixed ? strdup(fix.text.c_str()) : nullptr;
+    char* fixed = nullptr;
+    xk_state_typos(state, context, ctx_len, touch_x, touch_y, n_touches, level, &fixed, known, nullptr, 0);
+    return fixed;
 }
 
 char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
@@ -533,11 +532,19 @@ char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len
 
 int xk_state_typo_list(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
                        const float* touch_y, int n_touches, char** out, int max) {
+    return xk_state_typos(state, context, ctx_len, touch_x, touch_y, n_touches, XK_CORRECT_FLEXIBLE, nullptr, nullptr,
+                          out, max);
+}
+
+int xk_state_typos(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
+                   const float* touch_y, int n_touches, int level, char** fixed, int* known, char** out, int max) {
     /* Nothing 100 times less likely than the best one, nor than the word as typed. */
     constexpr double kWorth = 2.0;
-    if (!out || max <= 0) return 0;
     Fix fix;
-    const int r = typo_fix(state, context, ctx_len, touch_x, touch_y, n_touches, XK_CORRECT_FLEXIBLE, &fix);
+    const int r = typo_fix(state, context, ctx_len, touch_x, touch_y, n_touches, level, &fix);
+    if (fixed) *fixed = r == kFixed ? strdup(fix.text.c_str()) : nullptr;
+    if (known) *known = r == kWord ? 1 : 0;
+    if (!out || max <= 0) return 0;
     if ((r != kFixed && r != kBelow) || fix.lead < -kWorth) return 0;
     int n = 0;
     for (const auto& [score, text] : fix.ranked) {

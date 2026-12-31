@@ -538,6 +538,8 @@ class Typist(
     fun typoList(): List<String> {
         val s = state ?: return emptyList()
         if (models == null || raw || !autoCorrect || composing.isEmpty() || correctWrong <= 0) return emptyList()
+        // Space's fix looked through them already. Not where Space leaves the word whatever it is.
+        if (opened != keys()) typoResult()?.let { found -> return found.others.filter { it != composing } }
         followTouches(null)
         giveKeyboard()
         val ctx = context()

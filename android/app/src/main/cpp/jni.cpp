@@ -386,10 +386,10 @@ FN(jbyteArray, fixWrongWord)(JNIEnv* env, jobject, jlong models, jbyteArray type
     return out;
 }
 
-/* Space's typo fix for the word in progress (core/typos.cpp): the fix, or null; known[0] is 1
- * when the word as typed is a word. */
-FN(jbyteArray, stateFixTypo)(JNIEnv* env, jobject, jlong state, jobjectArray context, jfloatArray touchX,
-                             jfloatArray touchY, jint level, jintArray known) {
+/* Space's typo fix for the word in progress (core/typos.cpp), and the words it may be: the fix first
+ * when there is one (found[1]), then the list. found[0] is 1 when the word as typed is a word. */
+FN(jobjectArray, stateTypos)(JNIEnv* env, jobject, jlong state, jobjectArray context, jfloatArray touchX,
+                             jfloatArray touchY, jint level, jintArray found, jint max) {
     const auto c = strings(env, context);
     const auto p = pointers(c);
     const jsize n = touchX && touchY ? std::min(env->GetArrayLength(touchX), env->GetArrayLength(touchY)) : 0;
@@ -398,17 +398,23 @@ FN(jbyteArray, stateFixTypo)(JNIEnv* env, jobject, jlong state, jobjectArray con
         env->GetFloatArrayRegion(touchX, 0, n, x.data());
         env->GetFloatArrayRegion(touchY, 0, n, y.data());
     }
-    int k = 0;
-    char* f = xk_state_fix_typo(as<XKState>(state), p.data(), static_cast<int>(p.size()), x.data(), y.data(), n,
-                                level, &k);
-    if (known && env->GetArrayLength(known) > 0) {
-        const jint v = k;
-        env->SetIntArrayRegion(known, 0, 1, &v);
+    int known = 0;
+    char* fix = nullptr;
+    std::vector<char*> got(static_cast<size_t>(max > 0 ? max : 0));
+    const int k = xk_state_typos(as<XKState>(state), p.data(), static_cast<int>(p.size()), x.data(), y.data(), n,
+                                 level, &fix, &known, got.data(), static_cast<int>(got.size()));
+    if (found && env->GetArrayLength(found) > 1) {
+        const jint v[2] = {known, fix ? 1 : 0};
+        env->SetIntArrayRegion(found, 0, 2, v);
     }
-    if (!f) return nullptr;
-    jbyteArray out = bytes(env, f);
-    std::free(f);
-    return out;
+    std::vector<std::string> out;
+    if (fix) out.emplace_back(fix);
+    std::free(fix);
+    for (int i = 0; i < k; ++i) {
+        out.emplace_back(got[static_cast<size_t>(i)]);
+        std::free(got[static_cast<size_t>(i)]);
+    }
+    return byte_arrays(env, out);
 }
 
 FN(jobjectArray, stateTypoList)(JNIEnv* env, jobject, jlong state, jobjectArray context, jfloatArray touchX,

@@ -366,6 +366,10 @@ char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len
  * allocated (the caller frees them); returns how many, 0 for a word. */
 int   xk_state_typo_list(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
                          const float* touch_y, int n_touches, char** out, int max);
+/* Both at once, as the strip asks after each key: Space's fix at `level` into `fixed` (as
+ * xk_state_fix_typo's, with `known`), and that list into `out`. One search instead of two. */
+int   xk_state_typos(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
+                     const float* touch_y, int n_touches, int level, char** fixed, int* known, char** out, int max);
 /* The touch keyboard's letter keys, for those fixes: a key's height in key widths (the rows are
  * that far apart; the phone's keys are taller than wide), and where the owner's taps on each
  * letter a..z land on average, as offsets like the touches' (NULL: the centres). */
