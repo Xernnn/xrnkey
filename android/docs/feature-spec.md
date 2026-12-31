@@ -853,8 +853,8 @@ Levels:
   something else than it showed (its keys as English: `wá` ends `was` after no Vietnamese word, `ò` ends `of`):
   Backspace brings back what was shown, open to go on with (`was␠` → `wá`), and the next Space
   keeps it. A second Backspace deletes as usual. A typo fix taken back so and then kept is never
-  made again: the word counts as one of the owner's from then on (where personal words are
-  learned). It used to take two.
+  made again, on the Vietnamese and the English keyboard alike (where personal words are learned;
+  see "Reverts"). It used to take two.
 - **Look-back** (decided: on, as the reference does it): after Space, the engine re-ranks the
   last three syllables typed without marks as one sequence. If the best sequence changes an
   earlier syllable, the keyboard rewrites it (`có gắng` → `cố gắng`). It does this only if all
@@ -1091,7 +1091,13 @@ of the spellings a key away, each scored down by how unlikely the slip is on the
 - **Counts of single words** are kept for listing and completing the owner's words.
 - **Where the taps land**: the taps of words that end as typed and are words teach where the
   owner's taps on each letter land, one mean offset per letter, for Space's typo fixes ("Typos").
-- **Reverts**: a word whose typo fix was taken back once is kept as typed from then on.
+- **Reverts**: a word whose typo fix was taken back once is kept as typed from then on, also where
+  counts aren't asked: on the English keyboard, whose fixes words of Vietnamese chat mustn't stop
+  ("im" typed often is still "I'm" there), and for the commonest English typos ("teh").
+  - It is kept as the pair `!fix word`, count 1000. No text gives the token `!fix`, so the pair never
+    comes up in scoring, and an app, a laptop or a hub from before it keeps and syncs it as any pair.
+  - It doesn't fade, and its word stays in the settings' list. Removing the word there, from the
+    strip, or on the laptop (`xk-dict`) has it fixed again.
 - **Strip picks**: picking a side slot over the centre pick raises that candidate in that
   context.
 - **Decay**: counts are halved every 90 days of typing (`xk_user_decay`), so old habits fade.

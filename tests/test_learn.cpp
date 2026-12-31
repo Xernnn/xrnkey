@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -166,6 +167,44 @@ TEST_CASE("forgetting a word and fading old counts", "[learn]") {
     CHECK(xk_user_count(m.user, "ngắn", "tủn") == 2.0);
     xk_user_decay(m.user, 0.2);  // 0.4: gone
     CHECK(xk_user_count(m.user, "ngắn", "tủn") == 0.0);
+}
+
+TEST_CASE("a word whose fix was refused stays refused until it is forgotten", "[learn]") {
+    Setup m;
+    const std::string before = m.type("ddooi boots ngawns turn teh the ");
+    xk_user_learn(m.user, nullptr, "teh");
+    CHECK(xk_user_refused(m.user, "teh") == 0);
+    xk_user_refuse(m.user, "Teh");
+    xk_user_refuse(m.user, "Teh");  // once is all there is to say
+    CHECK(xk_user_refused(m.user, "teh") == 1);
+    CHECK(xk_user_refused(m.user, "the") == 0);
+    CHECK(xk_user_count(m.user, nullptr, "teh") == 1.0);  // no use of the word
+    // It changes nothing in how words are weighed, or what is offered next.
+    CHECK(m.type("ddooi boots ngawns turn teh the ") == before);
+    // Years of the monthly fade leave it, and the word in the list, where it can be removed.
+    for (int i = 0; i < 100; ++i) xk_user_decay(m.user, 0.9);
+    CHECK(xk_user_refused(m.user, "teh") == 1);
+    char* list = xk_user_list(m.user);
+    CHECK(std::string(list) == "teh\t0.5\n");
+    std::free(list);
+
+    // In the file it is one more pair, which every version so far keeps and passes on.
+    const std::string path = tmp("refused.txt");
+    REQUIRE(xk_user_save(m.user, path.c_str()) == 0);
+    std::ifstream f(path);
+    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    CHECK(text.find("\n!fix teh\t1000\n") != std::string::npos);
+    XKUser* back = xk_user_new();
+    CHECK(xk_user_load(back, path.c_str()) == 2);
+    CHECK(xk_user_refused(back, "teh") == 1);
+    xk_user_forget(back, "teh");
+    CHECK(xk_user_refused(back, "teh") == 0);
+    xk_user_free(back);
+    // What is no word can't be refused.
+    xk_user_refuse(m.user, "123");
+    xk_user_refuse(m.user, "");
+    CHECK(xk_user_refused(m.user, "123") == 0);
+    CHECK(xk_user_refused(nullptr, "teh") == 0);
 }
 
 TEST_CASE("personal words survive a save and a load, and bad lines are skipped", "[learn]") {

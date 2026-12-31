@@ -297,6 +297,38 @@ class LabanParityTest {
         }
     }
 
+    /** `typed` fixed once, taken back and kept, then `later`, then typed again: what the field shows. */
+    private fun takenBack(typed: String, fixed: String, later: (PersonalWords) -> Unit = {}): String = TestModels.test().use { m ->
+        PersonalWords().use { words ->
+            m.models.user = words
+            TypingState().use { s ->
+                s.useModels(m.models)
+                val f = FakeEditor()
+                val t = Typist(s, f, m.models).also { it.reset(); it.personal = words }
+                t.text("$typed ")
+                assertEquals("$fixed ", f.text)
+                t.backspace()
+                t.text(" ")
+                t.enter()
+                later(words)
+                t.text("$typed ")
+                f.text
+            }.also { m.models.user = null }
+        }
+    }
+
+    /** The same for the commonest English typos, fixed whatever has been typed: "teh" came back every time. */
+    @Test
+    fun aCommonTyposFixTakenBackIsNotMadeAgain() = assertEquals("teh \nteh ", takenBack("teh", "the"))
+
+    /**
+     * And for good: a month's fade took a word typed twice under the two uses that make it the
+     * owner's, and its fix was back.
+     */
+    @Test
+    fun aFixTakenBackStaysAwayAfterTheFade() =
+        assertEquals("tôi khpng \ntôi khpng ", takenBack("tooi khpng", "tôi không") { it.decay(0.9) })
+
     /** Loanwords every chat has, also those whose keys spell a rare syllable: "momo" was "môm". */
     @Test
     fun spaceKeepsModernLoanwords() {

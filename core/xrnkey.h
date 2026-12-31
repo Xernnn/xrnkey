@@ -182,6 +182,12 @@ void    xk_user_keep_pairs_of_words(XKUser* user);
 /* `word` was committed after `prev` (NULL or "<s>" at the start of a
  * sentence, "<p>" after a comma). */
 void    xk_user_learn(XKUser* user, const char* prev, const char* word);
+/* The owner took the fix of `word` back and kept it as typed: it is never to
+ * be fixed again, however long ago that was, until it is forgotten. Kept in
+ * the file as the pair "!fix word", which a version that doesn't know it
+ * reads as a pair that never comes up. xk_user_refused: whether it was. */
+void    xk_user_refuse(XKUser* user, const char* word);
+int     xk_user_refused(const XKUser* user, const char* word);
 /* How often `word` was learned (after `prev`, when not NULL). */
 double  xk_user_count(const XKUser* user, const char* prev, const char* word);
 /* The words learned (not the pairs), the most used first, as
@@ -191,7 +197,7 @@ char*   xk_user_list(const XKUser* user);
 /* Remove `word` and every pair it is in. */
 void    xk_user_forget(XKUser* user, const char* word);
 /* Multiply every count by `factor` (0..1), dropping what falls below 0.5:
- * old habits fade. */
+ * old habits fade. Refusals don't, nor do their words go. */
 void    xk_user_decay(XKUser* user, double factor);
 /* Score with these personal words (NULL: none). The bundle does not own
  * them. */

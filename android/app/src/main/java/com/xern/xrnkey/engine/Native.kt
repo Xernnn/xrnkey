@@ -52,6 +52,8 @@ internal object Native {
     external fun userLoad(user: Long, path: ByteArray): Int
     external fun userSave(user: Long, path: ByteArray): Int
     external fun userLearn(user: Long, prev: ByteArray?, word: ByteArray)
+    external fun userRefuse(user: Long, word: ByteArray)
+    external fun userRefused(user: Long, word: ByteArray): Boolean
     external fun userCount(user: Long, prev: ByteArray?, word: ByteArray): Double
     external fun userForget(user: Long, word: ByteArray)
     external fun userDecay(user: Long, factor: Double)

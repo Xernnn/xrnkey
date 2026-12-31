@@ -14,6 +14,11 @@
  * "my boots" Vietnamese with the real models. The single words' counts are
  * kept for listing and completing the owner's words.
  *
+ * A word whose fix the owner took back ("teh", kept) is a pair too, "!fix teh":
+ * no text gives the token "!fix", so that pair never comes up in scoring, and
+ * a keyboard, a laptop or a server from before it was thought of keeps, syncs
+ * and forgets it as one more pair of the word.
+ *
  * The file is plain text, one entry per line: "word<TAB>count" (the laptop's
  * user-dict.txt has the same shape) or "word word<TAB>count" for a pair.
  * It is written whole to a temporary file, flushed to the disk, and renamed,
@@ -44,6 +49,11 @@ constexpr size_t kMaxWords = 50000;
 constexpr size_t kMaxPairs = 200000;
 constexpr double kPairWeight = 2.0;   /* b = n / (n + kPairWeight) */
 constexpr double kPerCount = 1000.0;  /* user-dict.txt's frequency for a count of 1 (xk-sync) */
+
+/* The "word before" of a refused fix, and its count: high, so neither a full table nor the fade of
+ * a version that knows nothing of it takes it for a pair typed once. */
+constexpr char kRefusal[] = "!fix";
+constexpr double kRefusalCount = 1000.0;
 
 double used(double count) { return std::max(count - 1.0, 0.0); }
 
@@ -114,6 +124,8 @@ void User::add_pair(const std::string& prev, const std::string& word, double n) 
         recount();
     }
 }
+
+bool User::refused(const std::string& word) const { return pairs.count(pair_key(kRefusal, word)) > 0; }
 
 void User::recount() {
     total = 0;
@@ -218,6 +230,18 @@ void xk_user_learn(XKUser* user, const char* prev, const char* word) {
     u->add_pair(p, w, 1.0);
 }
 
+void xk_user_refuse(XKUser* user, const char* word) {
+    if (!user || !word) return;
+    auto* u = reinterpret_cast<User*>(user);
+    const std::string w = xrnkey::context_token(word);
+    if (xrnkey::learnable(w) && !u->refused(w)) u->add_pair(xrnkey::kRefusal, w, xrnkey::kRefusalCount);
+}
+
+int xk_user_refused(const XKUser* user, const char* word) {
+    if (!user || !word) return 0;
+    return reinterpret_cast<const User*>(user)->refused(xrnkey::context_token(word)) ? 1 : 0;
+}
+
 double xk_user_count(const XKUser* user, const char* prev, const char* word) {
     if (!user || !word) return 0.0;
     const auto* u = reinterpret_cast<const User*>(user);
@@ -269,11 +293,17 @@ void xk_user_forget(XKUser* user, const char* word) {
 void xk_user_decay(XKUser* user, double factor) {
     if (!user || !(factor >= 0.0 && factor <= 1.0)) return;
     auto* u = reinterpret_cast<User*>(user);
-    for (auto* table : {&u->words, &u->pairs})
-        for (auto it = table->begin(); it != table->end();) {
-            it->second *= factor;
-            it = it->second < 0.5 ? table->erase(it) : std::next(it);
-        }
+    const std::string refusal = xrnkey::pair_key(xrnkey::kRefusal, "");
+    for (auto it = u->words.begin(); it != u->words.end();) {
+        it->second *= factor;
+        /* A refused word stays among the words, where the owner can remove it: the way back. */
+        if (it->second < 0.5 && u->refused(it->first)) it->second = 0.5;
+        it = it->second < 0.5 ? u->words.erase(it) : std::next(it);
+    }
+    for (auto it = u->pairs.begin(); it != u->pairs.end();) {
+        if (it->first.compare(0, refusal.size(), refusal) != 0) it->second *= factor;
+        it = it->second < 0.5 ? u->pairs.erase(it) : std::next(it);
+    }
     u->recount();
 }
 

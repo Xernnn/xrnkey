@@ -38,6 +38,20 @@ class WordsTableTest {
         for (key in listOf("<s>", "<num>", "phở <p>", "", " phở", "a\u0001b")) assertFalse(key, WordsTable.learnable(key))
     }
 
+    /**
+     * A fix the owner took back ("!fix teh") syncs as any pair does, and goes with its word when that
+     * is removed on the laptop, whose word list has no pairs to remove.
+     */
+    @Test
+    fun aRefusedFixSyncsAndGoesWithItsWord() {
+        val (text, applied) = WordsTable.patch(file, "teh\t2\n!fix teh\t1000\n!fix bún\t1000\n")
+        assertEquals(WordsTable.Applied(set = 3, deleted = 0, skipped = 0), applied)
+        assertEquals(1000.0, WordsTable.parse(text)["!fix teh"])
+        val (after, gone) = WordsTable.patch(text, "teh\t-\n")
+        assertEquals(1, gone.deleted)
+        assertEquals(WordsTable.parse(text).keys - "teh" - "!fix teh", WordsTable.parse(after).keys)
+    }
+
     @Test
     fun countsArePrintedAsTheEnginePrintsThem() {
         assertEquals("3", WordsTable.number(3.0))

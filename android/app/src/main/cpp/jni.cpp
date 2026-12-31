@@ -286,6 +286,14 @@ FN(void, userLearn)(JNIEnv* env, jobject, jlong u, jbyteArray prev, jbyteArray w
     xk_user_learn(as<XKUser>(u), prev ? p.c_str() : nullptr, text_of(env, word).c_str());
 }
 
+FN(void, userRefuse)(JNIEnv* env, jobject, jlong u, jbyteArray word) {
+    xk_user_refuse(as<XKUser>(u), text_of(env, word).c_str());
+}
+
+FN(jboolean, userRefused)(JNIEnv* env, jobject, jlong u, jbyteArray word) {
+    return xk_user_refused(as<XKUser>(u), text_of(env, word).c_str()) ? JNI_TRUE : JNI_FALSE;
+}
+
 FN(jdouble, userCount)(JNIEnv* env, jobject, jlong u, jbyteArray prev, jbyteArray word) {
     const std::string p = prev ? text_of(env, prev) : std::string();
     return xk_user_count(as<XKUser>(u), prev ? p.c_str() : nullptr, text_of(env, word).c_str());
