@@ -150,11 +150,11 @@ class Typist(
     /**
      * Where the words typed are learned (null: nowhere). Only settled words are: a word is
      * learned once look-back can no longer change it, with the word before it. Never in
-     * password, address or incognito fields ([learnHere]), never from pasted text.
+     * password or address fields, nor those that ask for it ([learnHere]), never from pasted text.
      */
     var personal: PersonalWords? = null
 
-    /** This field allows learning (off for incognito fields). */
+    /** This field may be learned from ([XrnkeyService.isUnlearned] says which may not). */
     var learnHere = true
 
     /** Abbreviations that expand when their word ends (null: none). */

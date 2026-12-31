@@ -298,6 +298,13 @@ Fields change the keyboard:
 - **Fields that ask for no personalised learning**: everything works, but nothing is learned.
   The same in xrnkey's own fields (the Try-it field, the settings' lists): what is typed there
   to try the keys, or to add a word, is not the owner's writing.
+- **Fields that ask for no suggestions** (`TYPE_TEXT_FLAG_NO_SUGGESTIONS`: a login name, a code, a
+  command) and terminals (`TYPE_NULL`): the same. Typing, fixes and the strip are as anywhere, and
+  nothing is learned: no word, pair, tap, refused fix, Japanese choice or recent emoji.
+  - **Not on web pages** (`TYPE_TEXT_VARIATION_WEB_EDIT_TEXT`), which are learned from whatever they
+    say of suggestions. Chromium's browsers and web views set the flag for `autocomplete="off"`,
+    which is about filling a field in from earlier visits, and search and chat boxes on pages have
+    it. A page's password, address and incognito fields are still left out.
 
 ## The symbols layouts
 
@@ -636,7 +643,7 @@ be typed on the 12-key kana pad instead (あ in the menu, "The 12-key pad" below
   - a word chosen before is predicted from the start of its reading, and one chosen after the
     word before comes first after it;
   - with the settings' "Learn words" (as the personal words); not in password fields, fields
-    that ask for no personalised learning, or xrnkey's own;
+    that ask for no personalised learning or no suggestions, or xrnkey's own;
   - at most 3,000 words and 3,000 pairs, the longest unused going first. Kept in
     `japanese-history.tsv` next to the personal words, written when a field is left; its parts
     of speech are the dictionary's, looked up again when another build of it comes;
@@ -1592,7 +1599,7 @@ Rules:
   the settings and the words' sync id stay.
 - **Never stored**:
   - anything typed in a password field;
-  - text from fields that ask for no personalised learning;
+  - text from fields that ask for no personalised learning, or, but for web pages', no suggestions;
   - sensitive clips;
   - whole messages. Only word counts and word-pair counts are learned, never sentences.
 - **Leaves the phone**: nothing, except the words in a move to a new phone, files the owner exports

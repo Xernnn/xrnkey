@@ -192,12 +192,16 @@ class XrnkeyService :
     /** The field that has the input is a password field (no chip there, and what is copied from it isn't kept). */
     private var maskedField = false
 
-    /** It asks that nothing typed in it be learned (incognito): what is copied from it isn't kept either, nor its emoji. */
+    /** It asks that nothing typed in it be learned (incognito): what is copied from it isn't kept either. */
     private var incognito = false
+
+    /** What is typed in it isn't learned from: no word, no tap, no emoji ([isUnlearned]). */
+    private var unlearned = false
 
     private fun privacyOf(info: EditorInfo?) {
         maskedField = info != null && isPassword(info)
         incognito = info != null && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        unlearned = info != null && isUnlearned(info)
     }
 
     /** The field that has the keyboard, as it started: what it takes besides text. */
@@ -808,7 +812,7 @@ class XrnkeyService :
 
     /** One of the panel's recents from here on; not from a field that keeps what is typed in it to itself. */
     private fun addRecent(text: String, tab: EmojiTab = EmojiTab.EMOJI) {
-        if (!maskedField && !incognito) memory.addRecent(text, tab)
+        if (!unlearned) memory.addRecent(text, tab)
     }
 
     /** A swipe left from Backspace: through the typist, so the words before the cursor stay right. */
@@ -1253,9 +1257,9 @@ class XrnkeyService :
         typist.touchSpots = if (learning && !resources.configuration.isSideways) od.spots else null
         models?.user = if (learning) od.words else null
         typist.shortcuts = if (options.shortcuts) od.shortcuts else null
-        // Incognito fields ask for nothing to be learned, and nothing typed in this app's own
-        // fields is (its Try-it field is for trying the keys, its lists hold words already).
-        typist.learnHere = !incognito && info.packageName != packageName
+        // Some fields ask for nothing to be learned, and nothing typed in this app's own fields is
+        // (its Try-it field is for trying the keys, its lists hold words already).
+        typist.learnHere = !unlearned && info.packageName != packageName
         // The Japanese keyboard's choices: used and learned as the personal words are.
         converter?.history = if (learning) od.japanese else null
         // The owner's own Japanese words: theirs to use whatever is learned.
@@ -1669,6 +1673,22 @@ class XrnkeyService :
             return variation == InputType.TYPE_TEXT_VARIATION_URI ||
                 variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+        }
+
+        /**
+         * What is typed in the field is not to be learned from: a password, a field that asks for no
+         * personalised learning (incognito), an app's field that asks for no suggestions (a login
+         * name, a code, a command), and one that takes keys rather than text (a terminal). A web
+         * page's field is learned from whatever it says of suggestions: Chromium's browsers and web
+         * views say it for `autocomplete="off"`, which is about filling the field in, and search and
+         * chat boxes on pages have it.
+         */
+        fun isUnlearned(info: EditorInfo): Boolean {
+            if (isPassword(info) || info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
+            if (info.inputType == InputType.TYPE_NULL) return true
+            if (info.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+            return info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0 &&
+                info.inputType and InputType.TYPE_MASK_VARIATION != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
         }
 
         fun enterActionOf(info: EditorInfo): EnterAction {
