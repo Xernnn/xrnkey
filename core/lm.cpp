@@ -315,12 +315,17 @@ int lm_shape_candidates_at(const Lm& m, uint64_t pos, const char** words, uint32
 
 int lm_shape_candidates(const Lm& m, std::string_view shape, const char** words, uint32_t* ids,
                         int max_out) {
-    uint64_t lo, hi;
-    if (!lm_shape_prefix_range(m, shape, &lo, &hi)) return -1;
-    /* The range's first shape is the shape itself, if the index has it: nothing sorts
-     * between a string and the strings it starts. */
-    if (lo >= hi || std::string_view(lm_shape_at(m, lo)) != shape) return 0;
-    return lm_shape_candidates_at(m, lo, words, ids, max_out);
+    const Header& h = *m.hdr;
+    if (h.shape_count == 0 || m.ignore_shape_index) return -1;
+    uint64_t lo = 0, hi = h.shape_count;
+    while (lo < hi) {
+        const uint64_t mid = lo + (hi - lo) / 2;
+        const int c = std::string_view(lm_shape_at(m, mid)).compare(shape);
+        if (c == 0) return lm_shape_candidates_at(m, mid, words, ids, max_out);
+        if (c < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    return 0;
 }
 
 float lm_unk_share(const Lm& m) {

@@ -153,6 +153,7 @@ class Resolver {
    public:
     Resolver(const XKStateImpl& s, const Models& m) : s_(s), m_(m), tones_(tone_keys(s.word)) {}
 
+    /* Quickest with one sequence after another that starts like it. */
     void words(const std::string& keys, double channel, int slips, std::vector<Cand>& out) {
         if (s_.mode == XK_MODE_PLAIN) {
             if (english(m_, keys)) add(keys, channel, slips, out);
@@ -160,14 +161,13 @@ class Resolver {
         }
         bool effect = false;
         if (!plain_keys(keys)) {
-            w_.clear();
-            w_.keys = keys;
-            word_replay(w_, s_.mode, s_.opt);
-            effect = w_.tone != XK_TONE_NONE || w_.letters.size() != keys.size();
-            for (const Letter& l : w_.letters) effect = effect || l.mark != MARK_NONE;
+            replay(keys);
+            const Word& w = at_[keys.size()];
+            effect = w.tone != XK_TONE_NONE || w.letters.size() != keys.size();
+            for (const Letter& l : w.letters) effect = effect || l.mark != MARK_NONE;
             /* One tone key taking the place of another is nobody's way to type a word: "banfk" is
              * "bàn" and a key too many, not "banfj", "bạn". */
-            if (tone_keys(w_) > std::max(tones_, 1)) return;
+            if (tone_keys(w) > std::max(tones_, 1)) return;
         }
         if (!effect) {
             /* Letters without marks: their accented readings, and themselves as English. */
@@ -182,12 +182,13 @@ class Resolver {
         }
         /* Marks typed: the syllable Telex makes of them, and the keys as English ("need"), each
          * a reading of its own for the models to weigh. */
-        const std::u32string letters = word_letters(w_);
-        if (chat_syllable_valid(letters, w_.tone)) {
-            const std::string text = apply_tone_to_syllable(utf8_of(letters), w_.tone);
+        const Word& w = at_[keys.size()];
+        const std::u32string letters = word_letters(w);
+        if (chat_syllable_valid(letters, w.tone)) {
+            const std::string text = apply_tone_to_syllable(utf8_of(letters), w.tone);
             if (known_syllable(m_, text)) add(text, channel, slips, out);
         }
-        const std::string eff = word_raw_effective(w_);
+        const std::string eff = word_raw_effective(w);
         if (english(m_, eff)) add(eff, channel, slips, out);
         if (eff != keys && english(m_, keys)) add(keys, channel, slips, out);
     }
@@ -197,6 +198,23 @@ class Resolver {
         int n = 0;
         for (const KeyRec& r : w.recs) n += r.kind == K_TONE;
         return n;
+    }
+
+    /* at_[n]: the word after the first n of `keys`. What the last sequence shares with this one is
+     * there already: replaying each from its first key was nine tenths of a fix's cost. */
+    void replay(const std::string& keys) {
+        if (at_.size() <= keys.size()) at_.resize(keys.size() + 1);
+        at_[0].mode = s_.mode;
+        size_t n = 0;
+        while (n < last_.size() && n < keys.size() && last_[n] == keys[n]) ++n;
+        for (; n < keys.size(); ++n) {
+            Word& w = at_[n + 1];
+            w = at_[n];
+            w.keys += keys[n];
+            w.recs.emplace_back();
+            word_apply_key(w, static_cast<int>(n), s_.opt);
+        }
+        last_ = keys;
     }
 
     void add(const std::string& text, double channel, int slips, std::vector<Cand>& out, uint32_t vi = kUnk - 1) {
@@ -209,7 +227,8 @@ class Resolver {
     const XKStateImpl& s_;
     const Models& m_;
     const int tones_;  /* tone keys in the word as typed */
-    Word w_;
+    std::vector<Word> at_;  /* see replay */
+    std::string last_;
     std::vector<std::pair<std::string_view, uint32_t>> readings_;
 };
 
@@ -298,7 +317,11 @@ bool find_fix(const XKStateImpl& s, const Models& m, const Context& ctx, const s
     const auto seqs = sequences(keys, w, max_slips, !chat, chat ? kChatSubFloor : kSubFloor);
     Resolver resolve(s, m);
     std::vector<Cand> cands;
-    for (const auto& [k, cost] : seqs) resolve.words(k, cost.first, cost.second, cands);
+    std::vector<const std::pair<const std::string, std::pair<double, int>>*> in_order;
+    in_order.reserve(seqs.size());
+    for (const auto& seq : seqs) in_order.push_back(&seq);
+    std::sort(in_order.begin(), in_order.end(), [](const auto* a, const auto* b) { return a->first < b->first; });
+    for (const auto* seq : in_order) resolve.words(seq->first, seq->second.first, seq->second.second, cands);
     if (cands.empty()) return false;
     /* Each word once, by its likeliest way. */
     std::unordered_map<std::string, double> best;

@@ -7,12 +7,14 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "keys.h"
 #include "xrnkey.h"
+#include "xrnkey_internal.h"
 
 namespace {
 
@@ -337,4 +339,29 @@ TEST_CASE("A slip with its marks is fixed at Space, and the strip has the fix", 
     // A last letter held for feeling stays.
     CHECK(t.best({"<s>"}, "uiii").empty());
     CHECK(t.best({"<s>"}, "helooo").empty());
+}
+
+TEST_CASE("A word goes on from its start as if replayed whole", "[typos]") {
+    /* What the search shares between key sequences that start alike: a key reads none after it. */
+    std::mt19937 random(7);
+    const std::string some[2] = {"aaeooudwwsfrxjzngthicmpy", "aeouudgnthic0123456789"};
+    for (int mode : {XK_MODE_TELEX, XK_MODE_VNI, XK_MODE_PLAIN})
+        for (int round = 0; round < 3000; ++round) {
+            const std::string& from = some[mode == XK_MODE_VNI ? 1 : 0];
+            xrnkey::Options o;
+            o.free_marking = round % 5 != 0;
+            xrnkey::Word on, whole;
+            on.mode = mode;
+            for (int i = 0; i < 10; ++i) {
+                on.keys += from[random() % from.size()];
+                on.recs.emplace_back();
+                xrnkey::word_apply_key(on, i, o);
+            }
+            whole.keys = on.keys;
+            xrnkey::word_replay(whole, mode, o);
+            INFO(on.keys);
+            REQUIRE(xrnkey::word_render(on, o) == xrnkey::word_render(whole, o));
+            REQUIRE(xrnkey::word_raw_effective(on) == xrnkey::word_raw_effective(whole));
+            REQUIRE(on.tone == whole.tone);
+        }
 }

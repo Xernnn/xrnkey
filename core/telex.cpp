@@ -100,7 +100,9 @@ void telex_apply_key(Word& w, int i, const Options& o) {
         word_add_letter(w, i);
         return;
     }
-    const Word saved = w;
+    /* The word as it is before a change that keep_if_ok may take back. Not for every key: most only
+     * add a letter, and the copy cost more than the letter did. */
+    Word saved;
     auto keep_if_ok = [&](int kind) {
         if (word_prefix_ok(w)) {
             w.recs[static_cast<size_t>(i)].kind = static_cast<uint8_t>(kind);
@@ -128,6 +130,7 @@ void telex_apply_key(Word& w, int i, const Options& o) {
             word_undo(w, i, undone);
             return;
         }
+        saved = w;
         w.tone = tone;
         w.tone_key = i;
         if (keep_if_ok(K_TONE)) return;
@@ -146,6 +149,7 @@ void telex_apply_key(Word& w, int i, const Options& o) {
             bool done = true;
             for (int k : t) done = done && marked_by(w, w.letters[static_cast<size_t>(k)], 'w');
             if (done) continue;
+            saved = w;
             for (int k : t) {
                 Letter& l = w.letters[static_cast<size_t>(k)];
                 if (marked_by(w, l, 'w')) continue;  /* keep the horn of "uw" */
@@ -184,6 +188,7 @@ void telex_apply_key(Word& w, int i, const Options& o) {
         /* With nothing to mark, w is ư where ư can go: w -> ư, tw -> tư,
          * nhw -> như (Bamboo's "Telex 2"). "new" stays new. */
         if (o.w_shortcut) {
+            saved = w;
             word_add_letter(w, i);
             Letter& u = w.letters.back();
             u.base = 'u';
@@ -226,6 +231,7 @@ void telex_apply_key(Word& w, int i, const Options& o) {
             return;
         }
         if (t.mark != mark) {  /* ă/ơ from w become â/ô: awa -> â */
+            saved = w;
             t.mark = mark;
             t.mark_key = i;
             t.soft = false;
