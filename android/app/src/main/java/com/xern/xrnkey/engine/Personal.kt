@@ -37,6 +37,14 @@ class PersonalWords private constructor(internal val handle: Long) : AutoCloseab
         unsaved++
     }
 
+    /** The owner took `word`'s fix back and kept it as typed: never to be fixed, until it is forgotten. */
+    fun refuse(word: String) {
+        Native.userRefuse(handle, word.toByteArray(Charsets.UTF_8))
+        unsaved++
+    }
+
+    fun refused(word: String): Boolean = Native.userRefused(handle, word.toByteArray(Charsets.UTF_8))
+
     /** Words learned since the last load or save. */
     var unsaved = 0
         private set

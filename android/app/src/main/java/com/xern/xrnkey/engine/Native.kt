@@ -52,6 +52,8 @@ internal object Native {
     external fun userLoad(user: Long, path: ByteArray): Int
     external fun userSave(user: Long, path: ByteArray): Int
     external fun userLearn(user: Long, prev: ByteArray?, word: ByteArray)
+    external fun userRefuse(user: Long, word: ByteArray)
+    external fun userRefused(user: Long, word: ByteArray): Boolean
     external fun userCount(user: Long, prev: ByteArray?, word: ByteArray): Double
     external fun userForget(user: Long, word: ByteArray)
     external fun userDecay(user: Long, factor: Double)
@@ -71,7 +73,7 @@ internal object Native {
     external fun fixWrongWord(models: Long, typed: ByteArray, margin: Float): ByteArray?
     external fun predictScored(models: Long, context: Array<ByteArray>, scores: FloatArray): Array<ByteArray>
     external fun complete(models: Long, context: Array<ByteArray>, typed: ByteArray, scores: FloatArray): Array<ByteArray>
-    external fun stateFixTypo(state: Long, context: Array<ByteArray>, touchX: FloatArray, touchY: FloatArray, level: Int, known: IntArray): ByteArray?
+    external fun stateTypos(state: Long, context: Array<ByteArray>, touchX: FloatArray, touchY: FloatArray, level: Int, found: IntArray, max: Int): Array<ByteArray>
     external fun stateTypoList(state: Long, context: Array<ByteArray>, touchX: FloatArray, touchY: FloatArray, max: Int): Array<ByteArray>
     external fun modelsSetKeyboard(models: Long, height: Float, sweetX: FloatArray?, sweetY: FloatArray?)
     external fun wordLanguages(models: Long, context: Array<ByteArray>, word: ByteArray, out: FloatArray)

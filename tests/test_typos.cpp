@@ -7,12 +7,14 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "keys.h"
 #include "xrnkey.h"
+#include "xrnkey_internal.h"
 
 namespace {
 
@@ -337,4 +339,56 @@ TEST_CASE("A slip with its marks is fixed at Space, and the strip has the fix", 
     // A last letter held for feeling stays.
     CHECK(t.best({"<s>"}, "uiii").empty());
     CHECK(t.best({"<s>"}, "helooo").empty());
+}
+
+TEST_CASE("Space's fix and the strip's words come from one search, as from one each", "[typos][touch]") {
+    Typing t;
+    REQUIRE(t.t.vi != nullptr);
+    const std::vector<const char*> ctx = {"<s>", "tôi"};
+    for (const char* keys : {"khoonh", "khpng", "ddowjy", "teh", "khoong", "kais", "nhoes", "uiii"})
+        for (int level : {XK_CORRECT_OFF, XK_CORRECT_FLEXIBLE, XK_CORRECT_STRONG}) {
+            INFO(keys << " at " << level);
+            t.type(keys);
+            int known = -1, both_known = -1;
+            char* fix = xk_state_fix_typo(t.s, ctx.data(), 2, nullptr, nullptr, 0, level, &known);
+            char* list[4];
+            const int n = xk_state_typo_list(t.s, ctx.data(), 2, nullptr, nullptr, 0, list, 4);
+            char* both_fix = nullptr;
+            char* both_list[4];
+            const int k = xk_state_typos(t.s, ctx.data(), 2, nullptr, nullptr, 0, level, &both_fix, &both_known, both_list, 4);
+            CHECK(std::string(fix ? fix : "-") == (both_fix ? both_fix : "-"));
+            CHECK(known == both_known);
+            /* Off looks nothing up; the list alone always does. */
+            CHECK(k == (level == XK_CORRECT_OFF ? 0 : n));
+            for (int i = 0; i < k; ++i) CHECK(std::string(list[i]) == both_list[i]);
+            for (int i = 0; i < n; ++i) std::free(list[i]);
+            for (int i = 0; i < k; ++i) std::free(both_list[i]);
+            std::free(fix);
+            std::free(both_fix);
+        }
+}
+
+TEST_CASE("A word goes on from its start as if replayed whole", "[typos]") {
+    /* What the search shares between key sequences that start alike: a key reads none after it. */
+    std::mt19937 random(7);
+    const std::string some[2] = {"aaeooudwwsfrxjzngthicmpy", "aeouudgnthic0123456789"};
+    for (int mode : {XK_MODE_TELEX, XK_MODE_VNI, XK_MODE_PLAIN})
+        for (int round = 0; round < 3000; ++round) {
+            const std::string& from = some[mode == XK_MODE_VNI ? 1 : 0];
+            xrnkey::Options o;
+            o.free_marking = round % 5 != 0;
+            xrnkey::Word on, whole;
+            on.mode = mode;
+            for (int i = 0; i < 10; ++i) {
+                on.keys += from[random() % from.size()];
+                on.recs.emplace_back();
+                xrnkey::word_apply_key(on, i, o);
+            }
+            whole.keys = on.keys;
+            xrnkey::word_replay(whole, mode, o);
+            INFO(on.keys);
+            REQUIRE(xrnkey::word_render(on, o) == xrnkey::word_render(whole, o));
+            REQUIRE(xrnkey::word_raw_effective(on) == xrnkey::word_raw_effective(whole));
+            REQUIRE(on.tone == whole.tone);
+        }
 }

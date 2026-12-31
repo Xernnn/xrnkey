@@ -130,8 +130,11 @@ data class Candidate(val text: String, val type: Int, val score: Float = 0f) {
     }
 }
 
-/** What Space's typo fix made of a word: its fix (null: it stays), and whether it is a word as typed. */
-data class TypoFix(val fix: String?, val word: Boolean)
+/**
+ * What Space's typo fix made of a word: its fix (null: it stays), whether it is a word as typed, and
+ * the words it may be with a slip or two in it, the likeliest first ([TypingState.typoList]).
+ */
+data class TypoFix(val fix: String?, val word: Boolean, val others: List<String> = emptyList())
 
 /** What a key did: text to commit, the word in progress, whether the core took the key. */
 data class KeyResult(val commit: String, val preedit: String, val consumed: Boolean, val deleteBefore: Int)
@@ -163,19 +166,21 @@ class TypingState(val mode: Int = TELEX) : AutoCloseable {
      * Space's typo fix for the word in progress (core/typos.cpp), at `level` (Models.CORRECT_*),
      * after the words in `context`: where each of its keys was touched ([touchX], [touchY]: key
      * widths across and key heights down from the key's centre; NaN where not known). The fix
-     * (null: the word stays), and whether the word as typed is a word.
+     * (null: the word stays), whether the word as typed is a word, and what else it may be, all
+     * from one search: the strip asks for the three after each key.
      */
     fun fixTypo(context: List<String>, touchX: FloatArray, touchY: FloatArray, level: Int): TypoFix {
-        val known = IntArray(1)
-        val fix = Native.stateFixTypo(handle, context.utf8(), touchX, touchY, level, known)?.text()
-        return TypoFix(fix, known[0] != 0)
+        val found = IntArray(2)
+        val words = Native.stateTypos(handle, context.utf8(), touchX, touchY, level, found, OTHERS).map { it.text() }
+        val fixed = found[1] != 0
+        return TypoFix(if (fixed) words[0] else null, found[0] != 0, if (fixed) words.drop(1) else words)
     }
 
     /**
      * The words the one in progress may be with a slip or two in it, the likeliest first, whether
      * or not Space would take one ("đợy": đợt, đợi). None for a word.
      */
-    fun typoList(context: List<String>, touchX: FloatArray, touchY: FloatArray, max: Int = 4): List<String> =
+    fun typoList(context: List<String>, touchX: FloatArray, touchY: FloatArray, max: Int = OTHERS): List<String> =
         Native.stateTypoList(handle, context.utf8(), touchX, touchY, max).map { it.text() }
 
     /**
@@ -191,6 +196,8 @@ class TypingState(val mode: Int = TELEX) : AutoCloseable {
     override fun close() = Native.stateFree(handle)
 
     companion object {
+        /** How many words a slip or two away the strip has room for. */
+        private const val OTHERS = 4
         const val TELEX = 0
         const val VNI = 1
         /** No marks: letters as typed (the English keyboard). */

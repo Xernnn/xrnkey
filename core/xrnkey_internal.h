@@ -140,6 +140,9 @@ struct XKStateImpl {
 /* word.cpp */
 /* Recompute letters and tone from w.keys. */
 void word_replay(Word& w, int mode, const Options& o);
+/* Key `i` on top of the keys before it, in w.mode: what word_replay does for each. It reads no key
+ * after `i`, so words that start alike can share the start's composition (typos.cpp). */
+void word_apply_key(Word& w, int i, const Options& o);
 /* Letters as Vietnamese spells them: lowercase, marks applied, no tone. */
 std::u32string word_letters(const Word& w);
 /* The word as Vietnamese text (marks, tone, case). */

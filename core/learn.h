@@ -15,6 +15,8 @@ struct User {
 
     void add_word(const std::string& word, double n);
     void add_pair(const std::string& prev, const std::string& word, double n);
+    /* The owner took this word's fix back and kept it: it is never fixed. */
+    bool refused(const std::string& word) const;
     /* Rebuild `total` and `left` after entries went. */
     void recount();
     /* P(word | prev) with the owner's pairs mixed into `p_models`. */

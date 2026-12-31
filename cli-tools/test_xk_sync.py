@@ -149,6 +149,17 @@ class Sync(unittest.TestCase):
         self.assertEqual((self.hub.pushes, self.hub.pulls - pulls), ([], 1))
         self.assertIn("pairs from the phone: 3", self.said[-1])
 
+    def test_a_fix_refused_on_the_phone_comes_as_one_more_pair(self):
+        # The phone keeps "never fix teh" as the pair "!fix teh", which no text ever makes: it is
+        # carried like any other, and goes when the phone forgets the word.
+        self.hub.phone(("teh", 2, 0), ("!fix teh", 1000, 0), ("<s> teh", 2, 0))
+        self.assertTrue(self.sync())
+        self.assertEqual((self.read(), self.pairs()), ("teh\t2000\n", "!fix teh\t1000\n<s> teh\t2\n"))
+        self.assertFalse(self.sync(NOW + 10))
+        self.hub.phone(("teh", None, NOW + 20), ("!fix teh", None, NOW + 20), ("<s> teh", None, NOW + 20))
+        self.sync(NOW + 30)
+        self.assertEqual((self.read(), self.pairs()), ("", ""))
+
     def test_a_state_from_before_the_pairs_reads_them_from_the_start_once(self):
         self.hub.phone(("tủn", 2, 0), ("ngắn tủn", 2, 0))
         self.write("bún\t2000\n")

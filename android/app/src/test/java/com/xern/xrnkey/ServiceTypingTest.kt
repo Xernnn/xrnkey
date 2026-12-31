@@ -264,7 +264,12 @@ class ServiceTypingTest {
         s.onDestroy()
     }
 
-    private fun field(lateKeys: Boolean = false, app: String? = null): Pair<XrnkeyService, EditText> {
+    private fun field(
+        lateKeys: Boolean = false,
+        app: String? = null,
+        type: Int? = null,
+        options: Int = 0,
+    ): Pair<XrnkeyService, EditText> {
         // The models the APK bundles (the release build copies them from this folder), opened
         // as on the phone: by descriptor, each at its offset in a file laid out as AGP lays out
         // the APK's assets.
@@ -280,6 +285,9 @@ class ServiceTypingTest {
             packageName = app
         }
         val ic = edit.onCreateInputConnection(info)!!.let { if (lateKeys) LateKeys(it) else it }
+        // After the connection, which fills in the text box's own.
+        if (type != null) info.inputType = type
+        info.imeOptions = info.imeOptions or options
         // What the framework does when a field takes the keyboard.
         val start = android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mStartedInputConnection")
         start.isAccessible = true
@@ -470,6 +478,80 @@ class ServiceTypingTest {
         val other = field(app = "com.example.chat").first
         assertEquals(true, other.typist.learnHere)
         other.onDestroy()
+    }
+
+    /**
+     * What one field leaves behind: the words and pairs the hub's sync would read, where the taps
+     * landed, the emoji and the Japanese choices. The field types as any other either way.
+     */
+    private fun leftBehind(type: Int, options: Int = 0): String {
+        val app = RuntimeEnvironment.getApplication()
+        app.filesDir.listFiles()!!.forEach { it.delete() }
+        Options.prefs(app).edit().clear().commit()
+        val (s, edit) = field(app = "com.example.chat", type = type, options = options)
+        s.type("tooi khpng ")
+        val typed = edit.text.toString()
+        "hoom nay ".forEach { c -> if (c == ' ') s.onText(" ") else s.onLetter(c.toString(), 0.1f, 0f, 1.4f) }
+        s.onEmoji("🌶️")
+        s.type(" serendipity teh ")
+        // The fix taken back, and the word kept.
+        s.onBackspace()
+        s.onText(" ")
+        val fixedAndKept = edit.text.endsWith("serendipity teh ")
+        s.onFinishInputView(true)
+        com.xern.xrnkey.ime.OnDevice.settle()
+        val files = listOf(com.xern.xrnkey.ime.OnDevice.WORDS, com.xern.xrnkey.ime.OnDevice.SPOTS, com.xern.xrnkey.ime.OnDevice.JAPANESE)
+            .map { java.io.File(s.filesDir, it) }.filter { it.exists() }
+        val held = s.typist.personal!!.words().map { it.first }
+        s.onDestroy()
+        com.xern.xrnkey.ime.OnDevice.settle()
+        val emoji = com.xern.xrnkey.ime.EmojiMemory(Options.prefs(app)).recents().take(1).filter { it == "🌶️" }
+        // A password and a terminal's keys go in as they are.
+        if (type and InputType.TYPE_MASK_VARIATION == 0 && type != InputType.TYPE_NULL) {
+            assertEquals("tôi không ", typed)
+            assertTrue(fixedAndKept)
+        }
+        return (files.flatMap { it.readLines() }.filter { !it.startsWith("#") } + held + emoji).joinToString("\n")
+    }
+
+    /**
+     * A field that asks for no suggestions (a login name, a code, a command) isn't learned from,
+     * nor one that asks for no personalised learning, a password in sight or not, or a terminal:
+     * no word, pair, tap, kept fix or emoji of it stays, so none goes with the words' sync. A login
+     * name typed in one twice was a word of the owner's from then on, on the laptop too.
+     */
+    @Test
+    fun aFieldThatAsksForNoSuggestionsIsNotLearnedFrom() {
+        val text = InputType.TYPE_CLASS_TEXT
+        val none = InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        val incognito = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        val kept = mapOf(
+            "no suggestions" to leftBehind(text or none),
+            "no suggestions, many lines" to leftBehind(text or none or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),
+            "incognito" to leftBehind(text, incognito),
+            "incognito page" to leftBehind(text or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, incognito),
+            "password" to leftBehind(text or InputType.TYPE_TEXT_VARIATION_PASSWORD),
+            "page's password" to leftBehind(text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD),
+            "password in sight" to leftBehind(text or none or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD),
+            "terminal" to leftBehind(InputType.TYPE_NULL),
+        )
+        assertEquals(emptyMap<String, String>(), kept.filterValues { it.isNotEmpty() })
+    }
+
+    /**
+     * Ordinary fields are still learned from, and so are a web page's whatever they say of
+     * suggestions: a browser says it for `autocomplete="off"`, as most search and chat boxes have.
+     */
+    @Test
+    fun aWebPagesSearchBoxIsStillLearnedFrom() {
+        val text = InputType.TYPE_CLASS_TEXT
+        val web = text or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+        val none = InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        for (type in listOf(text, web, web or none, web or none or InputType.TYPE_TEXT_FLAG_MULTI_LINE)) {
+            val left = leftBehind(type).lines()
+            for (kept in listOf("serendipity\t1", "tôi không\t1", "🌶️")) assertTrue("$type: $kept in $left", kept in left)
+            assertTrue("$type: a tap in $left", left.any { it.startsWith("h\t") })
+        }
     }
 
     /**

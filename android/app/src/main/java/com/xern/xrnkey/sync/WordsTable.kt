@@ -6,9 +6,10 @@ import java.math.MathContext
 /**
  * The personal words' file as text, in core/learn.cpp's format: a "word<TAB>count" line per word, a
  * "word word<TAB>count" line per pair (the word before, then the word; "<s>" before a sentence's
- * first word, "<p>" after a pause, "<num>" after a number), '#' lines ignored. The hub app's sync changes it through
- * [patch] without the engine, which has no call that sets a count; the engine reads the result as
- * it reads its own (bad lines skipped). No Android types here, so it is tested on the JVM.
+ * first word, "<p>" after a pause, "<num>" after a number, "!fix" for a fix the owner took back),
+ * '#' lines ignored. The hub app's sync changes it through [patch] without the engine, which has no
+ * call that sets a count; the engine reads the result as it reads its own (bad lines skipped). No
+ * Android types here, so it is tested on the JVM.
  */
 object WordsTable {
     const val HEADER = "# xrnkey: words and word pairs learned on this device"
@@ -19,6 +20,9 @@ object WordsTable {
     private const val MAX_TOKEN = 64 // bytes, as the engine learns them
     private const val MAX_COUNT = 1e9
     private val MARKS = setOf("<s>", "<p>", "<num>")
+
+    /** The pair that marks a word whose fix the owner took back: "!fix teh" (core/learn.cpp). */
+    private const val REFUSAL = "!fix "
 
     /** What a patch did: keys set, keys deleted that were there, lines it couldn't read. */
     data class Applied(val set: Int, val deleted: Int, val skipped: Int)
@@ -48,6 +52,8 @@ object WordsTable {
             }
             if (count == null) {
                 if (table.remove(key) != null) deleted++
+                // Removed on the laptop, a word whose fix was refused may be fixed again.
+                table.remove(REFUSAL + key)
             } else {
                 table[key] = count
                 set++

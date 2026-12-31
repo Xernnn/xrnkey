@@ -312,23 +312,36 @@ class TouchTypoTest {
         }
     }
 
-    /** Space's fix stays well under a few milliseconds, long Telex words with two slips too. */
+    /** This thread's processor time (ns): a clock on the wall counts whatever else the machine runs. */
+    private val busy: () -> Long = run {
+        // Not in android.jar, which these tests compile against; the JVM they run on has it.
+        val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        val time = Class.forName("java.lang.management.ThreadMXBean").getMethod("getCurrentThreadCpuTime");
+        { time.invoke(bean) as Long }
+    }
+
+    /**
+     * What the strip asks for after each key of a word, Space's fix and the words it may be, stays
+     * well under a few milliseconds, long Telex words with two slips too.
+     */
     @Test
     fun theFixIsQuick() = TestModels.best().use { m ->
         typing(m) { t, _, _ ->
             val words = listOf("dduqkqnyf", "dduwownyf", "nguqlwkf", "chuyrwnk", "khpng", "cjaof", "meetimg", "tiesng")
-            repeat(3) { for (w in words) { t.tap(w); t.typoFix(); t.text(" ") } }  // warmed up
-            val times = ArrayList<Long>()
+            repeat(3) { for (w in words) { t.tap(w); t.typoFix(); t.typoList(); t.text(" ") } }  // warmed up
+            // Each word's quickest: what else the machine runs only ever makes one slower.
+            val quickest = LongArray(words.size) { Long.MAX_VALUE }
             repeat(5) {
-                for (w in words) {
+                for ((n, w) in words.withIndex()) {
                     t.tap(w, w.indices.associateWith { (if (it % 2 == 0) 0.3f else -0.3f) to 0.1f })
-                    val start = System.nanoTime()
+                    val start = busy()
                     t.typoFix()
-                    times += System.nanoTime() - start
+                    t.typoList()
+                    quickest[n] = minOf(quickest[n], busy() - start)
                     t.text(" ")
                 }
             }
-            times.sort()
+            val times = quickest.sorted()
             val worst = times.last() / 1e6
             val median = times[times.size / 2] / 1e6
             println("typo fix: median %.2f ms, worst %.2f ms".format(median, worst))

@@ -150,11 +150,11 @@ class Typist(
     /**
      * Where the words typed are learned (null: nowhere). Only settled words are: a word is
      * learned once look-back can no longer change it, with the word before it. Never in
-     * password, address or incognito fields ([learnHere]), never from pasted text.
+     * password or address fields, nor those that ask for it ([learnHere]), never from pasted text.
      */
     var personal: PersonalWords? = null
 
-    /** This field allows learning (off for incognito fields). */
+    /** This field may be learned from ([XrnkeyService.isUnlearned] says which may not). */
     var learnHere = true
 
     /** Abbreviations that expand when their word ends (null: none). */
@@ -455,6 +455,7 @@ class Typist(
     private fun typoResult(search: Boolean = true): TypoFix? {
         val s = state ?: return null
         if (models == null || raw || !autoCorrect || composing.isEmpty() || held || keptAsTyped()) return null
+        if (personal?.refused(composing) == true) return TypoFix(null, word = true)
         val level = if (search && opened != keys()) maxOf(0, correctWrong) else 0
         followTouches(null)
         giveKeyboard()
@@ -519,12 +520,15 @@ class Typist(
 
     /**
      * Space keeps a word as typed after Backspace took its typo fix back: once is enough for it to
-     * be one of the owner's words (typed twice, as the models count them), so it is never fixed
-     * again. It used to be fixed, and taken back, every time.
+     * be one of the owner's words (typed twice, as the models count them), and never to be fixed
+     * again, on either keyboard. The count alone didn't do that: the English keyboard asks for no
+     * counts (words of Vietnamese chat would stop "im" being "I'm"), the commonest English typos
+     * ("teh") are fixed before counts are looked at, and a month's fade took the count back under two.
      */
     private fun learnRefused() {
         if (refusedFix != null && refusedFix == keys() && learnHere) {
             personal?.learn(null, composing)
+            personal?.refuse(composing)
             fixFor = null  // worked out before the word was known
             listFor = null
         }
@@ -538,6 +542,8 @@ class Typist(
     fun typoList(): List<String> {
         val s = state ?: return emptyList()
         if (models == null || raw || !autoCorrect || composing.isEmpty() || correctWrong <= 0) return emptyList()
+        // Space's fix looked through them already. Not where Space leaves the word whatever it is.
+        if (opened != keys()) typoResult()?.let { found -> return found.others.filter { it != composing } }
         followTouches(null)
         giveKeyboard()
         val ctx = context()
@@ -558,7 +564,7 @@ class Typist(
     }
 
     private fun wrongWordFix(typed: String): String? {
-        if (correctWrong <= 0 || !autoCorrect || opened == typed) return null
+        if (correctWrong <= 0 || !autoCorrect || opened == typed || personal?.refused(typed) == true) return null
         if (english) CONTRACTIONS[typed.lowercase()]?.let { fix ->
             return if (typed.first().isUpperCase() && fix.first().isLowerCase()) fix.replaceFirstChar { it.uppercase() } else fix
         }

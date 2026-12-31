@@ -1,6 +1,7 @@
 package com.xern.xrnkey
 
 import com.xern.xrnkey.engine.Models
+import com.xern.xrnkey.engine.PersonalWords
 import com.xern.xrnkey.engine.TypingState
 import com.xern.xrnkey.ime.StripMaker
 import com.xern.xrnkey.ime.Typist
@@ -232,6 +233,90 @@ class AutoCorrectTest {
                 assertEquals("I don't think I'm ok, Don't vieetj ", f.text)
                 t.backspace()
                 assertEquals("vieetj", f.composing)
+            }
+        }
+    }
+
+    /** A field on the English keyboard, with the owner's [words]. */
+    private fun english(m: TestModels.Opened, words: PersonalWords?, learnHere: Boolean = true, body: (Typist, FakeEditor) -> Unit) =
+        Models(null, m.en).use { en ->
+            TypingState(TypingState.PLAIN).use { s ->
+                s.useModels(en)
+                val f = FakeEditor()
+                body(Typist(s, f, en).also { it.english = true; it.personal = words; it.learnHere = learnHere; it.reset() }, f)
+            }
+        }
+
+    /**
+     * One Backspace after a fix, and Space, teaches the English keyboard the word as it does the
+     * Vietnamese one: it was fixed again every time, a common typo ("teh"), a missing apostrophe
+     * ("dont") or "i". The next field, a restart and years of the monthly fade change nothing;
+     * the word stays in the settings' list, and removing it there has it fixed again.
+     */
+    @Test
+    fun anEnglishFixTakenBackOnceIsNotMadeAgain() = TestModels.test().use { m ->
+        val file = java.io.File.createTempFile("personal", ".tsv").also { it.deleteOnExit() }
+        PersonalWords().use { words ->
+            for ((typed, fixed) in listOf("teh" to "the", "dont" to "don't", "i" to "I")) {
+                english(m, words) { t, f ->
+                    t.text("$typed ")
+                    assertEquals("$fixed ", f.text)
+                    t.backspace()
+                    t.text(" $typed ")
+                    assertEquals("$typed $typed ", f.text)
+                    t.enter()
+                }
+                english(m, words) { t, f ->
+                    t.text(typed)
+                    assertEquals(null, t.preview())  // nor does the strip say Space will
+                    t.text(" im ")
+                    assertEquals("$typed I'm ", f.text)  // the others are fixed as ever
+                    t.enter()
+                    t.text(typed)
+                    t.enter()
+                    assertEquals("$typed I'm \n$typed\n", f.text)
+                }
+            }
+            repeat(60) { words.decay(0.9) }
+            assertTrue(words.save(file))
+        }
+        PersonalWords().use { words ->
+            words.load(file)
+            english(m, words) { t, f ->
+                t.text("teh dont i ")
+                assertEquals("teh dont i ", f.text)
+            }
+            assertEquals(setOf("teh", "dont", "i"), words.words().map { it.first }.toSet())
+            words.forget("teh")
+            english(m, words) { t, f ->
+                t.text("teh dont ")
+                assertEquals("the dont ", f.text)
+            }
+        }
+    }
+
+    /**
+     * Only a fix taken back stops it: words of Vietnamese chat typed often ("im", quiet) don't stop
+     * "I'm" on the English keyboard. And where nothing is learned, no refusal is kept either.
+     */
+    @Test
+    fun wordsTypedOftenDontStopTheEnglishKeyboardsFixes() = TestModels.test().use { m ->
+        PersonalWords().use { words ->
+            repeat(9) { words.learn("<s>", "im") }
+            english(m, words) { t, f ->
+                t.text("im ")
+                assertEquals("I'm ", f.text)
+            }
+            english(m, words, learnHere = false) { t, f ->
+                t.text("teh ")
+                t.backspace()
+                t.text(" ")
+                assertEquals("teh ", f.text)
+            }
+            assertEquals(listOf("im"), words.words().map { it.first })
+            english(m, words) { t, f ->
+                t.text("teh ")
+                assertEquals("the ", f.text)
             }
         }
     }

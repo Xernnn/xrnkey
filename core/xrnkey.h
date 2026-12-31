@@ -182,6 +182,12 @@ void    xk_user_keep_pairs_of_words(XKUser* user);
 /* `word` was committed after `prev` (NULL or "<s>" at the start of a
  * sentence, "<p>" after a comma). */
 void    xk_user_learn(XKUser* user, const char* prev, const char* word);
+/* The owner took the fix of `word` back and kept it as typed: it is never to
+ * be fixed again, however long ago that was, until it is forgotten. Kept in
+ * the file as the pair "!fix word", which a version that doesn't know it
+ * reads as a pair that never comes up. xk_user_refused: whether it was. */
+void    xk_user_refuse(XKUser* user, const char* word);
+int     xk_user_refused(const XKUser* user, const char* word);
 /* How often `word` was learned (after `prev`, when not NULL). */
 double  xk_user_count(const XKUser* user, const char* prev, const char* word);
 /* The words learned (not the pairs), the most used first, as
@@ -191,7 +197,7 @@ char*   xk_user_list(const XKUser* user);
 /* Remove `word` and every pair it is in. */
 void    xk_user_forget(XKUser* user, const char* word);
 /* Multiply every count by `factor` (0..1), dropping what falls below 0.5:
- * old habits fade. */
+ * old habits fade. Refusals don't, nor do their words go. */
 void    xk_user_decay(XKUser* user, double factor);
 /* Score with these personal words (NULL: none). The bundle does not own
  * them. */
@@ -366,6 +372,10 @@ char* xk_state_typo_best(XKState* state, const char* const* context, int ctx_len
  * allocated (the caller frees them); returns how many, 0 for a word. */
 int   xk_state_typo_list(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
                          const float* touch_y, int n_touches, char** out, int max);
+/* Both at once, as the strip asks after each key: Space's fix at `level` into `fixed` (as
+ * xk_state_fix_typo's, with `known`), and that list into `out`. One search instead of two. */
+int   xk_state_typos(XKState* state, const char* const* context, int ctx_len, const float* touch_x,
+                     const float* touch_y, int n_touches, int level, char** fixed, int* known, char** out, int max);
 /* The touch keyboard's letter keys, for those fixes: a key's height in key widths (the rows are
  * that far apart; the phone's keys are taller than wide), and where the owner's taps on each
  * letter a..z land on average, as offsets like the touches' (NULL: the centres). */

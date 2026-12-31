@@ -298,6 +298,13 @@ Fields change the keyboard:
 - **Fields that ask for no personalised learning**: everything works, but nothing is learned.
   The same in xrnkey's own fields (the Try-it field, the settings' lists): what is typed there
   to try the keys, or to add a word, is not the owner's writing.
+- **Fields that ask for no suggestions** (`TYPE_TEXT_FLAG_NO_SUGGESTIONS`: a login name, a code, a
+  command) and terminals (`TYPE_NULL`): the same. Typing, fixes and the strip are as anywhere, and
+  nothing is learned: no word, pair, tap, refused fix, Japanese choice or recent emoji.
+  - **Not on web pages** (`TYPE_TEXT_VARIATION_WEB_EDIT_TEXT`), which are learned from whatever they
+    say of suggestions. Chromium's browsers and web views set the flag for `autocomplete="off"`,
+    which is about filling a field in from earlier visits, and search and chat boxes on pages have
+    it. A page's password, address and incognito fields are still left out.
 
 ## The symbols layouts
 
@@ -636,7 +643,7 @@ be typed on the 12-key kana pad instead (あ in the menu, "The 12-key pad" below
   - a word chosen before is predicted from the start of its reading, and one chosen after the
     word before comes first after it;
   - with the settings' "Learn words" (as the personal words); not in password fields, fields
-    that ask for no personalised learning, or xrnkey's own;
+    that ask for no personalised learning or no suggestions, or xrnkey's own;
   - at most 3,000 words and 3,000 pairs, the longest unused going first. Kept in
     `japanese-history.tsv` next to the personal words, written when a field is left; its parts
     of speech are the dictionary's, looked up again when another build of it comes;
@@ -853,8 +860,8 @@ Levels:
   something else than it showed (its keys as English: `wá` ends `was` after no Vietnamese word, `ò` ends `of`):
   Backspace brings back what was shown, open to go on with (`was␠` → `wá`), and the next Space
   keeps it. A second Backspace deletes as usual. A typo fix taken back so and then kept is never
-  made again: the word counts as one of the owner's from then on (where personal words are
-  learned). It used to take two.
+  made again, on the Vietnamese and the English keyboard alike (where personal words are learned;
+  see "Reverts"). It used to take two.
 - **Look-back** (decided: on, as the reference does it): after Space, the engine re-ranks the
   last three syllables typed without marks as one sequence. If the best sequence changes an
   earlier syllable, the keyboard rewrites it (`có gắng` → `cố gắng`). It does this only if all
@@ -1091,7 +1098,13 @@ of the spellings a key away, each scored down by how unlikely the slip is on the
 - **Counts of single words** are kept for listing and completing the owner's words.
 - **Where the taps land**: the taps of words that end as typed and are words teach where the
   owner's taps on each letter land, one mean offset per letter, for Space's typo fixes ("Typos").
-- **Reverts**: a word whose typo fix was taken back once is kept as typed from then on.
+- **Reverts**: a word whose typo fix was taken back once is kept as typed from then on, also where
+  counts aren't asked: on the English keyboard, whose fixes words of Vietnamese chat mustn't stop
+  ("im" typed often is still "I'm" there), and for the commonest English typos ("teh").
+  - It is kept as the pair `!fix word`, count 1000. No text gives the token `!fix`, so the pair never
+    comes up in scoring, and an app, a laptop or a hub from before it keeps and syncs it as any pair.
+  - It doesn't fade, and its word stays in the settings' list. Removing the word there, from the
+    strip, or on the laptop (`xk-dict`) has it fixed again.
 - **Strip picks**: picking a side slot over the centre pick raises that candidate in that
   context.
 - **Decay**: counts are halved every 90 days of typing (`xk_user_decay`), so old habits fade.
@@ -1586,7 +1599,7 @@ Rules:
   the settings and the words' sync id stay.
 - **Never stored**:
   - anything typed in a password field;
-  - text from fields that ask for no personalised learning;
+  - text from fields that ask for no personalised learning, or, but for web pages', no suggestions;
   - sensitive clips;
   - whole messages. Only word counts and word-pair counts are learned, never sentences.
 - **Leaves the phone**: nothing, except the words in a move to a new phone, files the owner exports

@@ -77,7 +77,9 @@ void vni_apply_key(Word& w, int i, const Options& o) {
     }
     const int digit = c - '0';
     KeyRec& rec = w.recs[static_cast<size_t>(i)];
-    const Word saved = w;
+    /* The word as it is before a change that keep_if_ok may take back. Not for every key: most only
+     * add a letter, and the copy cost more than the letter did. */
+    Word saved;
     auto keep_if_ok = [&](int kind) {
         if (word_prefix_ok(w)) {
             w.recs[static_cast<size_t>(i)].kind = static_cast<uint8_t>(kind);
@@ -99,6 +101,7 @@ void vni_apply_key(Word& w, int i, const Options& o) {
                 word_undo(w, i, undone);
                 return;
             }
+            saved = w;
             w.tone = digit;
             w.tone_key = i;
             if (keep_if_ok(K_TONE)) return;
@@ -122,6 +125,7 @@ void vni_apply_key(Word& w, int i, const Options& o) {
         bool done = true;
         for (int k : t) done = done && marked_by(w, w.letters[static_cast<size_t>(k)], c);
         if (done) continue;
+        saved = w;
         for (int k : t) {
             Letter& l = w.letters[static_cast<size_t>(k)];
             if (marked_by(w, l, c)) continue;  /* keep the horn of "u7o" */

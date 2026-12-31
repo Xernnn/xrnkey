@@ -41,11 +41,13 @@ void word_replay(Word& w, int mode, const Options& o) {
     w.tone_key = -1;
     w.locked = 0;
     w.recs.assign(w.keys.size(), KeyRec{});
-    for (int i = 0; i < static_cast<int>(w.keys.size()); ++i) {
-        if (w.literal || mode == XK_MODE_PLAIN) word_add_letter(w, i);
-        else if (mode == XK_MODE_VNI) vni_apply_key(w, i, o);
-        else telex_apply_key(w, i, o);
-    }
+    for (int i = 0; i < static_cast<int>(w.keys.size()); ++i) word_apply_key(w, i, o);
+}
+
+void word_apply_key(Word& w, int i, const Options& o) {
+    if (w.literal || w.mode == XK_MODE_PLAIN) word_add_letter(w, i);
+    else if (w.mode == XK_MODE_VNI) vni_apply_key(w, i, o);
+    else telex_apply_key(w, i, o);
 }
 
 void word_add_letter(Word& w, int key_index) {
@@ -74,6 +76,7 @@ static bool soft_horn_hidden(const Word& w, size_t i) {
 
 std::u32string word_letters(const Word& w) {
     std::u32string out;
+    out.reserve(w.letters.size());
     for (size_t i = 0; i < w.letters.size(); ++i) {
         const Letter& l = w.letters[i];
         bool plain = l.soft && soft_horn_hidden(w, i);
